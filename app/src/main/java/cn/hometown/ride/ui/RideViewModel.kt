@@ -1,0 +1,114 @@
+package cn.hometown.ride.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import cn.hometown.ride.data.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import retrofit2.HttpException
+
+data class RideState(
+    val initialized: Boolean = false, val busy: Boolean = false, val user: User? = null,
+    val server: String = "http://10.0.2.2:8000/", val message: String? = null,
+    val trips: List<Trip> = emptyList(), val demands: List<Demand> = emptyList(),
+    val myTrips: List<Trip> = emptyList(), val myDemands: List<Demand> = emptyList(),
+    val agreements: List<Agreement> = emptyList(), val transfers: List<Transfer> = emptyList(),
+    val notices: List<Notice> = emptyList(), val posts: List<Post> = emptyList(),
+    val drivers: List<User> = emptyList(), val candidates: List<User> = emptyList(), val adminUsers: List<User> = emptyList(),
+    val profile: User? = null, val places: List<Place> = emptyList(),
+    val interests: List<Interest> = emptyList(), val routeSummary: List<RouteSummary> = emptyList()
+)
+
+class RideViewModel(app: Application) : AndroidViewModel(app) {
+    private val repository = RideRepository(app)
+    private val mutable = MutableStateFlow(RideState())
+    val state = mutable.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            try {
+                repository.initialize()
+                mutable.update { it.copy(server = repository.baseUrl) }
+                if (repository.token.isNotEmpty()) loadAll()
+            } catch (e: Exception) { handle(e) }
+            finally { mutable.update { it.copy(initialized = true) } }
+        }
+    }
+
+    private fun handle(e: Exception) {
+        if (e is CancellationException) throw e
+        val message = if (e is HttpException) {
+            val raw = e.response()?.errorBody()?.string()
+            try {
+                val detail = repository.gson.fromJson(raw, com.google.gson.JsonObject::class.java).get("detail")
+                if (detail.isJsonPrimitive) detail.asString else "信息填写不完整或格式不正确，请检查日期、手机号和人数"
+            } catch (_: Exception) { "请求失败（${e.code()}），请稍后重试" }
+        } else if (e is java.io.IOException) "无法连接服务，请检查服务地址、电脑后端和网络" else e.message ?: "操作失败，请重试"
+        if (e is HttpException && e.code() == 401) mutable.update { RideState(initialized = true, server = it.server, message = message) }
+        else mutable.update { it.copy(message = message) }
+    }
+
+    private suspend fun loadAll() {
+        val user = repository.decode<User>(repository.get("me"))
+        // Publish one complete snapshot so a failed refresh cannot mix accounts or versions.
+        val next = RideState(initialized = true, busy = true, server = repository.baseUrl, user = user,
+            trips = repository.decode(repository.get("trips")), demands = repository.decode(repository.get("demands")),
+            myTrips = repository.decode(repository.get("trips", mapOf("mine" to "true"))),
+            myDemands = repository.decode(repository.get("demands", mapOf("mine" to "true"))),
+            agreements = repository.decode(repository.get("agreements")), transfers = repository.decode(repository.get("transfers")),
+            notices = repository.decode(repository.get("notices")), posts = repository.decode(repository.get("posts")),
+            interests = repository.decode(repository.get("interests")),
+            drivers = repository.decode(repository.get("drivers")),
+            candidates = if (user.isDriver) repository.decode(repository.get("drivers/candidates")) else emptyList(),
+            adminUsers = if (user.isAdmin) repository.decode(repository.get("admin/users")) else emptyList())
+        mutable.value = next
+    }
+
+    private fun task(success: String? = null, refresh: Boolean = true, block: suspend () -> Unit) {
+        if (mutable.value.busy) return
+        mutable.update { it.copy(busy = true) }
+        viewModelScope.launch {
+            try {
+                block()
+                if (refresh) loadAll()
+                if (success != null) mutable.update { it.copy(message = success) }
+            } catch (e: Exception) { handle(e) }
+            finally { mutable.update { it.copy(busy = false) } }
+        }
+    }
+
+    fun clearMessage() = mutable.update { it.copy(message = null) }
+    fun message(text: String) = mutable.update { it.copy(message = text) }
+    fun refresh() = task { }
+    fun login(server: String, phone: String, password: String, name: String?) = task {
+        repository.server(server)
+        mutable.value = RideState(initialized = true, busy = true, server = repository.baseUrl)
+        repository.authenticate(phone.trim(), password, name?.trim())
+    }
+    fun logout() = task(refresh = false) {
+        try { repository.logout() }
+        finally { mutable.value = RideState(initialized = true, server = repository.baseUrl) }
+    }
+    fun post(path: String, body: Any = emptyMap<String, String>(), success: String = "已保存") = task(success) { repository.post(path, body) }
+    fun put(path: String, body: Any, success: String = "已更新并通知乘客") = task(success) { repository.put(path, body) }
+    fun profile(id: Int) = task(refresh = false) { mutable.update { it.copy(profile = repository.decode(repository.get("users/$id"))) } }
+    fun closeProfile() = mutable.update { it.copy(profile = null) }
+    fun searchPlaces(keyword: String) = task(refresh = false) {
+        val places = repository.decode<List<Place>>(repository.get("places", mapOf("keyword" to keyword)))
+        mutable.update { it.copy(places = places) }
+    }
+    fun routeSummary(tripId: Int) = task(refresh = false) {
+        mutable.update { it.copy(routeSummary = repository.decode(repository.get("trips/$tripId/route-summary"))) }
+    }
+    fun createAndApply(trip: Trip, people: Int, pickup: String, dropoff: String, phone: Boolean) = task("申请已发送，车主确认后才算约好") {
+        val existing = mutable.value.myDemands.firstOrNull { it.date == trip.date && it.origin == trip.origin && it.destination == trip.destination && it.status in listOf("open", "matched") }
+        require(existing?.status != "matched") { "这次出行已有约定，请先到我的安排查看" }
+        val items = listOf(mapOf("date" to trip.date, "time_window" to trip.time_window, "origin" to trip.origin, "destination" to trip.destination, "people" to people, "pickup" to pickup, "dropoff" to dropoff))
+        val occurrenceId = existing?.id ?: repository.decode<List<Demand>>(repository.post("demands", mapOf("title" to "搭乘申请", "items" to items))).first().id
+        repository.post("trips/${trip.id}/applications", mapOf("occurrence_id" to occurrenceId, "source" to if (phone) "phone" else "app"))
+    }
+}

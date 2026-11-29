@@ -1,0 +1,37 @@
+from sqlalchemy import select
+from .models import User, Trip, Occurrence, Vouch
+
+
+def user_view(user, own=False):
+    data = {k: getattr(user, k) for k in ("id", "name", "role", "driver_status", "vehicle")}
+    if own:
+        data["phone"] = user.phone
+        data["vehicle_evidence"] = user.vehicle_evidence
+        data["blocked"] = user.blocked
+    return data
+
+
+def trip_view(db, trip):
+    return {**{k: getattr(trip, k) for k in ("id", "driver_id", "date", "time_window", "origin", "destination", "capacity", "reserved", "status", "note", "updated_at")}, "remaining": trip.capacity - trip.reserved, "driver_name": db.get(User, trip.driver_id).name}
+
+
+def occurrence_view(db, item, user):
+    data = {k: getattr(item, k) for k in ("id", "group_id", "owner_id", "date", "time_window", "origin", "destination", "people", "visibility", "status")}
+    data["passenger_name"] = db.get(User, item.owner_id).name
+    if item.owner_id == user.id:
+        data.update(pickup=item.pickup, dropoff=item.dropoff, selected_drivers=item.selected_drivers)
+    return data
+
+
+def agreement_view(db, a, user):
+    trip = db.get(Trip, a.trip_id)
+    data = {k: getattr(a, k) for k in ("id", "trip_id", "occurrence_id", "passenger_id", "people", "status", "source", "updated_at", "note")}
+    data.update(date=trip.date, origin=trip.origin, destination=trip.destination, time_window=trip.time_window, driver_name=db.get(User, trip.driver_id).name, driver_id=trip.driver_id)
+    passenger = db.get(User, a.passenger_id) if a.passenger_id else None
+    data["passenger_name"] = passenger.name if passenger else a.guest_name
+    # Precise locations and phones are shared only with the parties after confirmation.
+    if a.status in ("confirmed", "completed") or user.id == a.passenger_id:
+        data.update(pickup=a.pickup, dropoff=a.dropoff, pickup_time=a.pickup_time)
+    if a.status in ("confirmed", "completed"):
+        data["contact_phone"] = (passenger.phone if passenger else a.guest_phone) if user.id == trip.driver_id else db.get(User, trip.driver_id).phone
+    return data

@@ -1,0 +1,116 @@
+from datetime import date
+from fastapi import HTTPException
+from sqlalchemy import select, update
+from sqlalchemy.orm import Session
+from .models import User, Trip, Occurrence, Agreement, Notice, Audit, Transfer, now, today
+
+
+def get(db, model, key):
+    obj = db.get(model, key)
+    if obj is None:
+        raise HTTPException(404, "记录不存在")
+    return obj
+
+
+def future(day):
+    if str(day) < today().isoformat():
+        raise HTTPException(400, "不能操作已过去的出行日期")
+
+
+def notify(db, user_id, text):
+    if user_id:
+        db.add(Notice(user_id=user_id, text=text))
+
+
+def audit(db, actor, agreement, text):
+    db.add(Audit(actor_id=actor.id, agreement_id=agreement.id if agreement else None, action=text))
+
+
+def visible(occurrence, user):
+    return occurrence.owner_id == user.id or occurrence.visibility == "all" or (
+        user.driver_status == "approved" and (occurrence.visibility == "drivers" or user.id in occurrence.selected_drivers))
+
+
+def require_trip_owner(trip, user):
+    if trip.driver_id != user.id:
+        raise HTTPException(403, "只能管理自己的行程")
+
+
+def reserve(db, trip_id, people):
+    # Conditional UPDATE takes a row lock on PostgreSQL and is atomic on SQLite.
+    result = db.execute(update(Trip).where(Trip.id == trip_id, Trip.status == "open", Trip.capacity - Trip.reserved >= people).values(reserved=Trip.reserved + people, updated_at=now()))
+    if result.rowcount != 1:
+        raise HTTPException(409, "余座不足或行程已暂停，请重新协调")
+
+
+def confirm(db: Session, agreement_id: int, user: User):
+    a = get(db, Agreement, agreement_id)
+    trip = get(db, Trip, a.trip_id)
+    owner = get(db, User, trip.driver_id)
+    if owner.blocked or owner.driver_status != "approved":
+        raise HTTPException(409, "车主账号暂不可承接新的乘车约定")
+    if a.source == "driver_offer":
+        if a.passenger_id != user.id:
+            raise HTTPException(403, "承接邀请需要乘客本人同意")
+    else:
+        require_trip_owner(trip, user)
+    future(trip.date)
+    if a.status == "confirmed":
+        return a
+    if a.status != "pending":
+        raise HTTPException(409, "申请状态已变化，请刷新")
+    # Lock order: trip -> occurrence -> agreement. Competing confirmations for
+    # one occurrence must wait BEFORE locking their own agreement rows.
+    db.execute(update(Trip).where(Trip.id == trip.id).values(updated_at=now()))
+    if a.occurrence_id:
+        claimed_occurrence = db.execute(update(Occurrence).where(Occurrence.id == a.occurrence_id, Occurrence.status == "open").values(status="matched"))
+        if claimed_occurrence.rowcount != 1:
+            raise HTTPException(409, "这次出行已约好其他车主或已取消")
+    # Claim the request first, so repeat confirmations cannot deduct twice.
+    claimed = db.execute(update(Agreement).where(Agreement.id == a.id, Agreement.status == "pending").values(status="confirmed", updated_at=now()))
+    if claimed.rowcount != 1:
+        raise HTTPException(409, "申请已处理，请刷新")
+    reserve(db, trip.id, a.people)
+    if a.occurrence_id:
+        others = db.scalars(select(Agreement).where(Agreement.occurrence_id == a.occurrence_id, Agreement.id != a.id, Agreement.status == "pending")).all()
+        for other in others:
+            other.status = "withdrawn"
+            notify(db, get(db, Trip, other.trip_id).driver_id, "一份待处理申请已在其他行程约好，已自动撤回。")
+    notify(db, a.passenger_id, f"已约好：{trip.date} {trip.origin} → {trip.destination}。接人时间可稍后补充。")
+    audit(db, user, a, "确认乘车，计入座位")
+    db.flush()
+    db.refresh(a)
+    return a
+
+
+def cancel(db, a, user, reason="取消乘车约定"):
+    trip = get(db, Trip, a.trip_id)
+    if user.id not in (trip.driver_id, a.passenger_id):
+        raise HTTPException(403, "无权变更此约定")
+    if a.status in ("cancelled", "withdrawn", "rejected"):
+        return
+    if a.status == "completed":
+        raise HTTPException(409, "已完成的乘车不能取消")
+    db.execute(update(Trip).where(Trip.id == trip.id).values(updated_at=now()))
+    db.refresh(a)
+    if a.trip_id != trip.id:
+        raise HTTPException(409, "承接行程已变化，请刷新后操作")
+    if a.status in ("cancelled", "withdrawn", "rejected"):
+        return
+    if a.status == "completed":
+        raise HTTPException(409, "已完成的乘车不能取消")
+    if a.occurrence_id:
+        db.execute(update(Occurrence).where(Occurrence.id == a.occurrence_id).values(status=Occurrence.status))
+    old_status = a.status
+    changed = db.execute(update(Agreement).where(Agreement.id == a.id, Agreement.status == old_status).values(status="cancelled", updated_at=now()))
+    if changed.rowcount != 1:
+        raise HTTPException(409, "状态已变化，请刷新")
+    if old_status == "confirmed":
+        db.execute(update(Trip).where(Trip.id == trip.id).values(reserved=Trip.reserved - a.people, updated_at=now()))
+        if a.occurrence_id:
+            get(db, Occurrence, a.occurrence_id).status = "open"
+    for transfer in db.scalars(select(Transfer).where(Transfer.agreement_id == a.id, Transfer.status == "pending")):
+        transfer.status = "cancelled"
+    notify(db, a.passenger_id, f"{trip.date}：{reason}，如仍需出行可继续找车。")
+    notify(db, trip.driver_id, f"{trip.date}：{reason}。")
+    audit(db, user, a, reason)

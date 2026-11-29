@@ -1,0 +1,105 @@
+# 家乡顺风车 Android App
+
+面向河源老乡往返广州的原生安卓应用，包含 Kotlin + Jetpack Compose 客户端、FastAPI 后端和 PostgreSQL 数据库配置。
+
+## 明天先这样验收
+
+1. 安装本机的 `artifacts/HometownSharedRide-1.0.0-debug.apk`，或从 Android Studio 打开项目根目录并运行 `app`。
+2. 在项目目录打开 PowerShell，运行 `./scripts/Start-PostgresDemo.ps1 -SkipInstall`。本次任务已在 `.tools/` 准备 PostgreSQL 便携环境。保持这个终端运行。
+3. 模拟器使用默认地址 `http://10.0.2.2:8000/`。真机与电脑连同一 Wi-Fi，在登录页“连接设置”填写 `http://电脑局域网IP:8000/`。电脑防火墙需允许该本机服务被手机访问。
+4. 使用下表账号。数据均为虚构；车主认证仅为课堂演示。
+
+| 角色 | 手机号 | 密码 |
+|---|---|---|
+| 乘客小谢 | 13800000001 | Hometown123! |
+| 阿林师傅 | 13800000002 | Hometown123! |
+| 陈师傅 | 13800000003 | Hometown123! |
+| 圈管理员 | 13800000009 | Hometown123! |
+
+完整路径见 [验收清单](docs/ACCEPTANCE.md)，设计取舍见 [设计文档](docs/DESIGN.md)，后续开发规则见 [AGENTS.md](AGENTS.md)。
+
+## 主要功能
+
+- 找顺风车与找乘客分栏，按日期、出发区域和目的区域筛选；车主主页显示未来行程、余座和熟人认识依据。
+- 发布单次、往返、每周定期出行；发布前核对日期，每次分别承接或取消。
+- 乘客申请 / 车主邀请，由另一方确认；确认才占座，接人时间可后补。
+- 电话与微信补记、站外乘客登记、已有申请关联和重复登记检查。
+- 我的安排、具体接送位置、联系电话、取消恢复找车、整趟取消、车主接替和变更记录。
+- 长期意向不独占需求；仅车主/指定车主可见的私密需求由后端过滤。
+- 站内通知、社区留言、认识依据、车主准入审核、成员停用与留言隐藏。
+- 腾讯原生地图选点与地点提示接口；未提供 Key 时可使用手工地址完成核心约车流程。
+
+## 从 Git 源码启动
+
+需要 Python 3.11+、JDK 17+（本机用 Android Studio JBR 25）、Android SDK 36，以及网络下载锁定依赖。Gradle Wrapper 已提交，无需自行安装 Gradle。
+
+### 快速本机演示
+
+```powershell
+./scripts/Start-Demo.ps1
+```
+
+脚本自动创建虚拟环境、安装锁定依赖、迁移数据库、创建演示账号，并启动 API。默认使用 `.runtime/demo.db` SQLite，方便不安装 PostgreSQL 的同学运行。如果已有 `DATABASE_URL`，脚本使用指定数据库。正式共享数据使用 PostgreSQL。
+
+### PostgreSQL（跨机器可复现）
+
+有 Docker 时，把 `.env.example` 复制为 `.env`，设置随机 `POSTGRES_PASSWORD`，在根目录运行：
+
+```powershell
+docker compose up --build -d
+docker compose exec api python -m app.seed
+```
+
+API 在 8000 端口。容器启动时自动执行 Alembic 迁移。`seed` 只在首次创建虚构演示数据，不在每次服务启动时自动创建演示账号。
+
+本机没有 Docker 时，提供 PostgreSQL 的 `bin` 路径：
+
+```powershell
+./scripts/Start-PostgresDemo.ps1 -PostgresBin 'D:/PostgreSQL/bin'
+```
+
+脚本在项目 `.tools/pgdata` 创建仅监听 `127.0.0.1:55432` 的独立开发实例，建立 `hometown_demo` 库，然后运行后端。该便携实例使用本机 trust 认证，只用于本机课程演示。多人部署使用上面的密码认证容器或自行配置 PostgreSQL。
+
+### 构建 APK
+
+```powershell
+./scripts/Build-Android.ps1
+```
+
+生成的 APK 在 `artifacts/`。也可以执行：
+
+```powershell
+./gradlew.bat :app:assembleDebug
+```
+
+Debug 包名为 `cn.hometown.ride.debug`，支持 Android 8.0（API 26）及以上。Release 包名为 `cn.hometown.ride`，未配置发布签名，不作为应用商店发布包。
+
+## 地图配置
+
+地图 SDK Key 与 WebService Key 需要在腾讯位置服务中分别创建：
+
+- 安卓 Key：将 `tencent.map.key=你的安卓Key` 写入不提交的 `local.properties`，或设置环境变量 `TENCENT_ANDROID_MAP_KEY`，重新构建 APK。腾讯控制台绑定对应包名和签名 SHA1；可运行 `./gradlew.bat :app:signingReport` 查看本机 Debug SHA1。
+- 地点提示 Key：后端环境变量 `TENCENT_MAP_KEY`；Docker 使用 `.env` 同名配置。需要启用腾讯 WebService 权限，必要时设置服务 IP 白名单。
+- 未配置时界面会明确提示，手填地址可以继续。地图不请求后台位置权限；打开原生地图前显示腾讯服务信息并由用户选择。
+
+## 测试
+
+```powershell
+./scripts/Test-Backend.ps1
+./scripts/Test-Backend.ps1 -DatabaseUrl 'postgresql+psycopg://hometown@127.0.0.1:55432/hometown_test'
+./scripts/Test-Android.ps1 -Serial '你的专用模拟器序列号'
+```
+
+后端测试会重建表，务必使用独立的 `*_test` 或 `test_*` 数据库。安卓测试使用电脑 8001 端口创建隔离后端与数据库，清除指定模拟器上本应用的数据，再运行完整跨账号流程。不要指定日常使用的手机。
+
+本次任务的独立模拟器通过专用 ADB 服务连接时可用：
+
+```powershell
+./scripts/Test-Android.ps1 -Serial '127.0.0.1:5581' -AdbPort 5038
+```
+
+API 文档：服务运行后访问 [本机 OpenAPI](http://127.0.0.1:8000/docs)。
+
+## 提交内容
+
+仓库提交源码、测试、规则与文档、Gradle Wrapper、安卓 `gradle.lockfile` 和后端 `requirements.lock.txt`。不提交虚拟环境、数据库、密钥、签名文件、模拟器、下载的 PostgreSQL 工具、Gradle 缓存和 APK。APK 是本机构建产物，验收可直接安装，重新克隆后可按脚本再构建。

@@ -1,0 +1,149 @@
+from datetime import datetime, timezone, timedelta
+from sqlalchemy import String, Integer, ForeignKey, CheckConstraint, UniqueConstraint, Text, JSON, Index, text
+from sqlalchemy.orm import Mapped, mapped_column
+from .db import Base
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def today():
+    return datetime.now(timezone(timedelta(hours=8))).date()
+
+
+class User(Base):
+    __tablename__ = "users"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    phone: Mapped[str] = mapped_column(String(20), unique=True)
+    name: Mapped[str] = mapped_column(String(40))
+    password: Mapped[str] = mapped_column(Text)
+    role: Mapped[str] = mapped_column(String(20), default="passenger")
+    driver_status: Mapped[str] = mapped_column(String(20), default="none")
+    vehicle: Mapped[str] = mapped_column(String(100), default="")
+    vehicle_evidence: Mapped[str] = mapped_column(Text, default="")
+    blocked: Mapped[bool] = mapped_column(default=False)
+
+
+class Token(Base):
+    __tablename__ = "tokens"
+    digest: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    expires: Mapped[str] = mapped_column(String(40))
+
+
+class Vouch(Base):
+    __tablename__ = "vouches"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    source_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    target_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    note: Mapped[str] = mapped_column(String(200))
+    __table_args__ = (UniqueConstraint("source_id", "target_id"),)
+
+
+class Trip(Base):
+    __tablename__ = "trips"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    driver_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    date: Mapped[str] = mapped_column(String(10), index=True)
+    time_window: Mapped[str] = mapped_column(String(50))
+    origin: Mapped[str] = mapped_column(String(100))
+    destination: Mapped[str] = mapped_column(String(100))
+    capacity: Mapped[int] = mapped_column(Integer)
+    reserved: Mapped[int] = mapped_column(Integer, default=0)
+    status: Mapped[str] = mapped_column(String(20), default="open")
+    note: Mapped[str] = mapped_column(Text, default="")
+    updated_at: Mapped[str] = mapped_column(String(40), default=now)
+    __table_args__ = (CheckConstraint("capacity >= 1 AND capacity <= 7"), CheckConstraint("reserved >= 0 AND reserved <= capacity"))
+
+
+class DemandGroup(Base):
+    __tablename__ = "demand_groups"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    title: Mapped[str] = mapped_column(String(100))
+
+
+class Occurrence(Base):
+    __tablename__ = "occurrences"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    group_id: Mapped[int] = mapped_column(ForeignKey("demand_groups.id"))
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    date: Mapped[str] = mapped_column(String(10), index=True)
+    time_window: Mapped[str] = mapped_column(String(50))
+    origin: Mapped[str] = mapped_column(String(100))
+    destination: Mapped[str] = mapped_column(String(100))
+    people: Mapped[int] = mapped_column(Integer)
+    visibility: Mapped[str] = mapped_column(String(20), default="all")
+    selected_drivers: Mapped[list] = mapped_column(JSON, default=list)
+    pickup: Mapped[str] = mapped_column(String(300), default="")
+    dropoff: Mapped[str] = mapped_column(String(300), default="")
+    status: Mapped[str] = mapped_column(String(20), default="open")
+    __table_args__ = (
+        CheckConstraint("people >= 1 AND people <= 7"),
+        Index("uq_open_occurrence", "owner_id", "date", "time_window", "origin", "destination", unique=True,
+              sqlite_where=text("status IN ('open', 'matched')"), postgresql_where=text("status IN ('open', 'matched')")),
+    )
+
+
+class Agreement(Base):
+    __tablename__ = "agreements"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    trip_id: Mapped[int] = mapped_column(ForeignKey("trips.id"), index=True)
+    occurrence_id: Mapped[int | None] = mapped_column(ForeignKey("occurrences.id"), nullable=True)
+    passenger_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    guest_name: Mapped[str] = mapped_column(String(40), default="")
+    guest_phone: Mapped[str] = mapped_column(String(20), default="")
+    people: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(20), default="pending")
+    source: Mapped[str] = mapped_column(String(20), default="app")
+    pickup: Mapped[str] = mapped_column(String(300), default="")
+    dropoff: Mapped[str] = mapped_column(String(300), default="")
+    pickup_time: Mapped[str] = mapped_column(String(50), default="")
+    note: Mapped[str] = mapped_column(Text, default="")
+    updated_at: Mapped[str] = mapped_column(String(40), default=now)
+    __table_args__ = (CheckConstraint("people >= 1 AND people <= 7"),)
+
+
+class Transfer(Base):
+    __tablename__ = "transfers"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    agreement_id: Mapped[int] = mapped_column(ForeignKey("agreements.id"))
+    target_trip_id: Mapped[int] = mapped_column(ForeignKey("trips.id"))
+    status: Mapped[str] = mapped_column(String(20), default="pending")
+    note: Mapped[str] = mapped_column(Text, default="")
+
+
+class Notice(Base):
+    __tablename__ = "notices"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    text: Mapped[str] = mapped_column(Text)
+    read: Mapped[bool] = mapped_column(default=False)
+    created_at: Mapped[str] = mapped_column(String(40), default=now)
+
+
+class Interest(Base):
+    __tablename__ = "interests"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    driver_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    occurrence_id: Mapped[int] = mapped_column(ForeignKey("occurrences.id"))
+    __table_args__ = (UniqueConstraint("driver_id", "occurrence_id"),)
+
+
+class Audit(Base):
+    __tablename__ = "audits"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    actor_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    agreement_id: Mapped[int | None] = mapped_column(ForeignKey("agreements.id"), nullable=True)
+    action: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[str] = mapped_column(String(40), default=now)
+
+
+class Post(Base):
+    __tablename__ = "posts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    text: Mapped[str] = mapped_column(String(1000))
+    hidden: Mapped[bool] = mapped_column(default=False)
+    created_at: Mapped[str] = mapped_column(String(40), default=now)
