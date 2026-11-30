@@ -18,6 +18,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.Lifecycle
 import androidx.navigation.compose.*
 import cn.hometown.ride.data.displayTime
 
@@ -27,12 +29,15 @@ import cn.hometown.ride.data.displayTime
     MaterialTheme(colorScheme = colors) {
         val snackbar = remember { SnackbarHostState() }
         LaunchedEffect(state.message) { state.message?.let { snackbar.showSnackbar(it); vm.clearMessage() } }
-        val nav = key(state.user?.id) { rememberNavController() }
+        val nav = key(state.user?.id, state.user?.role, state.user?.driver_status) { rememberNavController() }
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (state.user != null) vm.refresh() }
+        val admin = state.user?.isAdmin == true
+        val driver = state.user?.isDriver == true
         val entry by nav.currentBackStackEntryAsState()
         val active = entry?.destination?.route ?: "explore"
-        val routes = listOf("explore", "publish", "plans", "notices", "me")
-        val labels = listOf("出行", "发布", "安排", "消息", "我的")
-        val icons = listOf(Icons.Outlined.Explore, Icons.Outlined.AddCircleOutline, Icons.AutoMirrored.Outlined.EventNote, Icons.Outlined.NotificationsNone, Icons.Outlined.PersonOutline)
+        val routes = if (admin) listOf("me", "notices") else listOf("explore", "publish", "plans", "notices", "me")
+        val labels = if (admin) listOf("管理", "消息") else listOf(if (driver) "找乘客" else "出行", "发布", if (driver) "车主管理" else "安排", "消息", "我的")
+        val icons = if (admin) listOf(Icons.Outlined.PersonOutline, Icons.Outlined.NotificationsNone) else listOf(Icons.Outlined.Explore, Icons.Outlined.AddCircleOutline, Icons.AutoMirrored.Outlined.EventNote, Icons.Outlined.NotificationsNone, Icons.Outlined.PersonOutline)
         Scaffold(snackbarHost = { SnackbarHost(snackbar) }, bottomBar = {
             if (state.user != null) NavigationBar(containerColor = Color.White) {
                 routes.forEachIndexed { i, route -> NavigationBarItem(selected = active == route, onClick = {
@@ -44,13 +49,13 @@ import cn.hometown.ride.data.displayTime
                 if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (!state.initialized) Box(Modifier.padding(40.dp)) { CircularProgressIndicator() }
                 else if (state.user == null) LoginScreen(state, vm)
-                else NavHost(nav, "explore") {
+                else key(state.user?.id, state.user?.role, state.user?.driver_status) { NavHost(nav, if (admin) "me" else "explore") {
                     composable("explore") { ExploreScreen(state, vm) }
                     composable("publish") { PublishScreen(state, vm) }
                     composable("plans") { PlansScreen(state, vm) }
                     composable("notices") { NoticesScreen(state, vm) }
                     composable("me") { MeScreen(state, vm) }
-                }
+                } }
             }
         }
         state.profile?.let { DriverProfile(it, state.trips, vm::closeProfile) }

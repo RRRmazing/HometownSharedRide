@@ -22,13 +22,14 @@ import cn.hometown.ride.data.*
     var confirmation by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         SectionTitle("你好，${user.name}", "家乡是起点，也是彼此认识的地方")
+        TextButton(onClick = vm::refresh, enabled = !state.busy) { Text("刷新身份与审核状态") }
         Panel {
             Text(user.phone, color = Muted)
             Tag(if (user.isAdmin) "圈管理员" else if (user.isDriver) "已通过准入的车主" else "乘客")
             if (user.vehicle.isNotBlank()) Text(user.vehicle)
             TextButton(onClick = { vm.profile(user.id) }, enabled = !state.busy) { Text("查看我的公开主页") }
         }
-        Choices(if (user.isAdmin) listOf("社区留言", "成员管理", "账号") else listOf("社区留言", "车主准入", "账号"), page) { page = it }
+        Choices(if (user.isAdmin) listOf("社区留言", "成员管理", "账号") else if (user.isDriver) listOf("社区留言", "车辆与准入", "账号") else listOf("社区留言", "申请成为车主", "账号"), page) { page = it }
         when (page) {
             0 -> {
                 Text("家乡留言墙", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -66,15 +67,19 @@ import cn.hometown.ride.data.*
                 Panel {
                     Text("车主准入", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Tag(statusText(user.driver_status))
-                    if (!user.isDriver) {
+                    if (user.isPassenger) {
                         Field("车辆说明（车型、颜色、车牌部分信息）", vehicle, { vehicle = it })
                         Field("车辆核查说明（如何向管理员出示人车关系资料）", evidence, { evidence = it }, lines = 3)
                         Text("车辆原始证件通过线下核查，不在公开主页展示。提交说明后，还需熟人认识依据和管理员审核。", color = Muted, style = MaterialTheme.typography.bodySmall)
-                        Text("通过准入后，圈内成员可在车主主页电话联系你。", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        Text("审核通过后将转换为车主身份，不能再作为乘客；请先处理完我的安排中的需求和约定。圈内成员可在车主主页电话联系你。", color = Muted, style = MaterialTheme.typography.bodySmall)
                         Button(onClick = { vm.post("drivers/apply", mapOf("vehicle" to vehicle, "evidence" to evidence), "申请已提交，请联系圈管理员核查") }, enabled = !state.busy && vehicle.length >= 2 && evidence.length >= 5) { Text("提交准入申请") }
-                    } else Text("你已可以发布行程、承接需求和为认识的车主提供依据。")
+                    } else {
+                        Text(user.vehicle.ifBlank { "暂无车辆资料" })
+                        Text(user.vehicle_evidence.ifBlank { "暂无车辆核查说明" })
+                        Text(if (user.canDrive) "你已可以发布行程、承接需求和为认识的车主提供依据。" else "当前准入不可用，请联系圈管理员；账号仍为车主身份。")
+                    }
                 }
-                if (user.isDriver) {
+                if (user.canDrive) {
                     Text("待加入的车主", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     if (state.candidates.isEmpty()) EmptyState("暂无待审核车主。")
                     state.candidates.forEach { candidate -> Panel {

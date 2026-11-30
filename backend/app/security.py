@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
+from sqlalchemy import update
 from .db import session
 from .models import User, Token
 
@@ -36,8 +37,19 @@ def current_user(auth: HTTPAuthorizationCredentials | None = Depends(bearer), db
 
 
 def driver(user: User):
-    if user.driver_status != "approved":
+    if user.role != "driver" or user.driver_status != "approved":
         raise HTTPException(403, "仅已通过准入的车主可操作")
+
+
+def passenger(user: User):
+    if user.role != "passenger":
+        raise HTTPException(403, "仅乘客身份可操作，车主不能作为乘客")
+
+
+def lock_account(db: Session, user: User):
+    # Shared by approval and every operation that can create passenger work.
+    db.execute(update(User).where(User.id == user.id).values(role=User.role))
+    db.refresh(user)
 
 
 def admin(user: User):

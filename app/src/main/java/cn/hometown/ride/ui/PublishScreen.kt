@@ -13,12 +13,13 @@ import java.time.LocalDate
 import cn.hometown.ride.data.rideToday
 
 @Composable fun PublishScreen(state: RideState, vm: RideViewModel) {
-    var type by rememberSaveable { mutableIntStateOf(0) }
+    val user = state.user ?: return
+    val type = if (user.isDriver) 1 else 0
     var date by rememberSaveable { mutableStateOf(rideToday().plusDays(1).toString()) }
     var time by rememberSaveable { mutableStateOf("下午") }
     var origin by rememberSaveable { mutableStateOf("") }
     var destination by rememberSaveable { mutableStateOf("") }
-    var people by rememberSaveable { mutableStateOf("1") }
+    var people by rememberSaveable { mutableStateOf(if (user.isDriver) "3" else "1") }
     var pickup by rememberSaveable { mutableStateOf("") }
     var dropoff by rememberSaveable { mutableStateOf("") }
     var note by rememberSaveable { mutableStateOf("") }
@@ -32,9 +33,8 @@ import cn.hometown.ride.data.rideToday
     var placeTarget by remember { mutableStateOf("") }
     var mapTarget by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        SectionTitle("发布出行", "一次发布，清楚安排每一程")
-        Choices(listOf("我要坐车", "我要出车"), type) { type = it; people = if (it == 1) "3" else "1" }
-        if (type == 1 && state.user?.isDriver != true) {
+        SectionTitle(if (user.isDriver) "发布车主行程" else "发布乘车需求", "一次发布，清楚安排每一程")
+        if (user.isAdmin || (type == 1 && !user.canDrive)) {
             EmptyState("发布车主行程需要先通过准入。请到“我的”提交车辆信息，由圈管理员审核。")
         } else {
             Panel {

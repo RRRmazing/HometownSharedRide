@@ -56,14 +56,14 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
         val user = repository.decode<User>(repository.get("me"))
         // Publish one complete snapshot so a failed refresh cannot mix accounts or versions.
         val next = RideState(initialized = true, busy = true, server = repository.baseUrl, user = user,
-            trips = repository.decode(repository.get("trips")), demands = repository.decode(repository.get("demands")),
-            myTrips = repository.decode(repository.get("trips", mapOf("mine" to "true"))),
-            myDemands = repository.decode(repository.get("demands", mapOf("mine" to "true"))),
-            agreements = repository.decode(repository.get("agreements")), transfers = repository.decode(repository.get("transfers")),
+            trips = if (!user.isAdmin) repository.decode(repository.get("trips")) else emptyList(), demands = if (user.isDriver) repository.decode(repository.get("demands")) else emptyList(),
+            myTrips = if (user.isDriver) repository.decode(repository.get("trips", mapOf("mine" to "true"))) else emptyList(),
+            myDemands = if (user.isPassenger) repository.decode(repository.get("demands", mapOf("mine" to "true"))) else emptyList(),
+            agreements = repository.decode(repository.get("agreements")), transfers = if (user.isDriver) repository.decode(repository.get("transfers")) else emptyList(),
             notices = repository.decode(repository.get("notices")), posts = repository.decode(repository.get("posts")),
             interests = repository.decode(repository.get("interests")),
             drivers = repository.decode(repository.get("drivers")),
-            candidates = if (user.isDriver) repository.decode(repository.get("drivers/candidates")) else emptyList(),
+            candidates = if (user.canDrive) repository.decode(repository.get("drivers/candidates")) else emptyList(),
             adminUsers = if (user.isAdmin) repository.decode(repository.get("admin/users")) else emptyList())
         mutable.value = next
     }
@@ -76,7 +76,10 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
                 block()
                 if (refresh) loadAll()
                 if (success != null) mutable.update { it.copy(message = success) }
-            } catch (e: Exception) { handle(e) }
+            } catch (e: Exception) {
+                if (e is HttpException && e.code() == 403 && repository.token.isNotBlank()) runCatching { loadAll() }
+                handle(e)
+            }
             finally { mutable.update { it.copy(busy = false) } }
         }
     }

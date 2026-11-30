@@ -37,7 +37,16 @@ try {
     $result = & $adbPath -P $AdbPort -s $Serial shell am instrument -w cn.hometown.ride.debug.test/androidx.test.runner.AndroidJUnitRunner
     $result | Tee-Object -FilePath (Join-Path $artifactPath 'android-instrumentation.txt')
     if (($result -join "`n") -notmatch 'OK \(1 test\)') { throw 'Android integration test failed. See artifacts/android-instrumentation.txt.' }
-    & $adbPath -P $AdbPort -s $Serial pull /sdcard/Android/data/cn.hometown.ride.debug/files (Join-Path $artifactPath 'screenshots')
+    $screenshotPath = Join-Path $artifactPath 'screenshots'
+    New-Item -ItemType Directory -Force -Path $screenshotPath | Out-Null
+    $remoteScreenshots = & $adbPath -P $AdbPort -s $Serial shell ls /sdcard/Android/data/cn.hometown.ride.debug/files/*.png
+    foreach ($remoteScreenshot in $remoteScreenshots) {
+        $remoteFile = $remoteScreenshot.Trim()
+        if ($remoteFile.EndsWith('.png')) {
+            & $adbPath -P $AdbPort -s $Serial pull $remoteFile (Join-Path $screenshotPath ($remoteFile -split '/')[-1])
+            if ($LASTEXITCODE -ne 0) { throw 'Screenshot extraction failed.' }
+        }
+    }
 } finally {
     # Stop only the process started by this invocation.
     if (-not $serverProcess.HasExited) {

@@ -6,7 +6,9 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 data class User(val id: Int = 0, val name: String = "", val phone: String = "", val role: String = "passenger", val driver_status: String = "none", val vehicle: String = "", val vehicle_evidence: String = "", val blocked: Boolean = false, val vouch_count: Int = 0, val vouches: List<Vouch> = emptyList(), val contact_phone: String = "") {
-    val isDriver get() = driver_status == "approved"
+    val isDriver get() = role == "driver"
+    val canDrive get() = isDriver && driver_status == "approved"
+    val isPassenger get() = role == "passenger"
     val isAdmin get() = role == "admin"
 }
 data class Vouch(val name: String, val note: String)

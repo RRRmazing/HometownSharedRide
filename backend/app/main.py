@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from .db import Base, engine, session
 from .models import User, Token, Trip, DemandGroup, Occurrence, Agreement, Transfer, Notice, Vouch, Post, Audit, Interest, now, today
 from .schemas import Login, Register, DriverApply, TripCreate, DemandCreate, Apply, Offer, Offline, Arrangement, TransferCreate, TextBody
-from .security import current_user, password_hash, verify, driver, admin
+from .security import current_user, password_hash, verify, driver, passenger, admin, lock_account
 from .services import get, future, notify, audit, visible, require_trip_owner, confirm, cancel, reserve
 from .presenters import user_view, trip_view, occurrence_view, agreement_view
 
@@ -93,11 +93,13 @@ def me(u: User = Depends(current_user)):
 def profile(user_id: int, u: User = Depends(current_user), db: Session = Depends(session)):
     target = get(db, User, user_id)
     vouches = db.scalars(select(Vouch).where(Vouch.target_id == user_id)).all()
-    return {**user_view(target, target.id == u.id or u.role == "admin"), "contact_phone": target.phone if target.driver_status == "approved" and not target.blocked else "", "vouches": [{"name": get(db, User, v.source_id).name, "note": v.note} for v in vouches]}
+    return {**user_view(target, target.id == u.id or u.role == "admin"), "contact_phone": target.phone if target.role == "driver" and target.driver_status == "approved" and not target.blocked else "", "vouches": [{"name": get(db, User, v.source_id).name, "note": v.note} for v in vouches]}
 
 
 @app.post("/drivers/apply")
 def apply_driver(body: DriverApply, u: User = Depends(current_user), db: Session = Depends(session)):
+    lock_account(db, u)
+    passenger(u)
     if u.driver_status == "approved":
         raise HTTPException(409, "已通过准入，请联系管理员变更车辆资料")
     u.vehicle, u.vehicle_evidence, u.driver_status = body.vehicle, body.evidence, "pending"
@@ -107,7 +109,7 @@ def apply_driver(body: DriverApply, u: User = Depends(current_user), db: Session
 
 @app.get("/drivers")
 def drivers(u: User = Depends(current_user), db: Session = Depends(session)):
-    return [user_view(x) for x in db.scalars(select(User).where(User.driver_status == "approved", User.blocked == False))]
+    return [user_view(x) for x in db.scalars(select(User).where(User.role == "driver", User.driver_status == "approved", User.blocked == False))]
 
 
 @app.get("/drivers/candidates")
@@ -239,6 +241,8 @@ def withdraw_interest(interest_id: int, u: User = Depends(current_user), db: Ses
 
 @app.post("/demands", status_code=201)
 def create_demand(body: DemandCreate, u: User = Depends(current_user), db: Session = Depends(session)):
+    lock_account(db, u)
+    passenger(u)
     if body.visibility == "selected" and not body.selected_drivers:
         raise HTTPException(400, "请选择可见车主")
     for key in body.selected_drivers:
@@ -263,6 +267,7 @@ def create_demand(body: DemandCreate, u: User = Depends(current_user), db: Sessi
 
 @app.post("/demands/{occurrence_id}/cancel")
 def cancel_demand(occurrence_id: int, u: User = Depends(current_user), db: Session = Depends(session)):
+    passenger(u)
     o = get(db, Occurrence, occurrence_id)
     if o.owner_id != u.id:
         raise HTTPException(403, "只能取消自己的需求")
@@ -281,6 +286,9 @@ def cancel_demand(occurrence_id: int, u: User = Depends(current_user), db: Sessi
 def offer(occurrence_id: int, body: Offer, u: User = Depends(current_user), db: Session = Depends(session)):
     driver(u)
     o, t = get(db, Occurrence, occurrence_id), get(db, Trip, body.trip_id)
+    owner = get(db, User, o.owner_id)
+    lock_account(db, owner)
+    passenger(owner)
     require_trip_owner(t, u)
     future(t.date)
     if not visible(o, u):
@@ -299,6 +307,8 @@ def offer(occurrence_id: int, body: Offer, u: User = Depends(current_user), db: 
 
 @app.post("/trips/{trip_id}/applications", status_code=201)
 def application(trip_id: int, body: Apply, u: User = Depends(current_user), db: Session = Depends(session)):
+    lock_account(db, u)
+    passenger(u)
     t, o = get(db, Trip, trip_id), get(db, Occurrence, body.occurrence_id)
     if o.owner_id != u.id:
         raise HTTPException(403, "只能提交自己的出行需求")
@@ -321,9 +331,13 @@ def offline(trip_id: int, body: Offline, u: User = Depends(current_user), db: Se
     t = get(db, Trip, trip_id)
     require_trip_owner(t, u)
     future(t.date)
-    # Serialize offline deduplication with other updates for this trip.
-    db.execute(update(Trip).where(Trip.id == t.id).values(updated_at=now()))
     passenger = db.scalar(select(User).where(User.phone == body.phone))
+    if passenger:
+        lock_account(db, passenger)
+        if passenger.role != "passenger":
+            raise HTTPException(403, "该手机号属于车主或管理员，不能登记为乘客")
+    # Account before trip: same order as approval / passenger work creation.
+    db.execute(update(Trip).where(Trip.id == t.id).values(updated_at=now()))
     if passenger and passenger.id == u.id:
         raise HTTPException(400, "不能登记自己为乘客")
     occurrence = None
@@ -388,6 +402,7 @@ def accept(agreement_id: int, u: User = Depends(current_user), db: Session = Dep
 def reject(agreement_id: int, u: User = Depends(current_user), db: Session = Depends(session)):
     a = get(db, Agreement, agreement_id)
     if a.source == "driver_offer":
+        passenger(u)
         if a.passenger_id != u.id:
             raise HTTPException(403, "仅乘客可处理承接邀请")
     else:
@@ -537,23 +552,32 @@ def post(body: TextBody, u: User = Depends(current_user), db: Session = Depends(
 @app.get("/admin/users")
 def admin_users(u: User = Depends(current_user), db: Session = Depends(session)):
     admin(u)
-    return [{**user_view(x, True), "vouch_count": len(db.scalars(select(Vouch).join(User, Vouch.source_id == User.id).where(Vouch.target_id == x.id, User.blocked == False, User.driver_status == "approved")).all())} for x in db.scalars(select(User).order_by(User.id))]
+    return [{**user_view(x, True), "vouch_count": len(db.scalars(select(Vouch).join(User, Vouch.source_id == User.id).where(Vouch.target_id == x.id, User.blocked == False, User.role == "driver", User.driver_status == "approved")).all())} for x in db.scalars(select(User).order_by(User.id))]
 
 
 @app.post("/admin/users/{user_id}/{action}")
 def admin_user(user_id: int, action: str, u: User = Depends(current_user), db: Session = Depends(session)):
     admin(u)
     target = get(db, User, user_id)
+    lock_account(db, target)
     if target.id == u.id:
         raise HTTPException(400, "不能审核或停用自己")
     if action == "approve":
+        passenger(target)
         if target.driver_status != "pending":
             raise HTTPException(409, "没有待审核申请")
-        count = len(db.scalars(select(Vouch).join(User, Vouch.source_id == User.id).where(Vouch.target_id == target.id, User.blocked == False, User.driver_status == "approved")).all())
+        count = len(db.scalars(select(Vouch).join(User, Vouch.source_id == User.id).where(Vouch.target_id == target.id, User.blocked == False, User.role == "driver", User.driver_status == "approved")).all())
         if count < int(os.getenv("MIN_DRIVER_VOUCHES", "2")):
             raise HTTPException(409, "认识依据不足，尚不能通过准入")
+        outstanding = db.scalar(select(Occurrence.id).where(Occurrence.owner_id == target.id, Occurrence.status.in_(["open", "matched"])).limit(1))
+        pending_ride = db.scalar(select(Agreement.id).where(Agreement.passenger_id == target.id, Agreement.status.in_(["pending", "confirmed"])).limit(1))
+        if outstanding or pending_ride:
+            raise HTTPException(409, "请先在我的安排中处理完乘客需求、搭乘申请和乘车约定，再转换为车主")
         target.driver_status = "approved"
+        target.role = "driver"
     elif action == "reject":
+        if target.role != "passenger" or target.driver_status != "pending":
+            raise HTTPException(409, "只能退回待审核的车主申请，不能将车主转回乘客")
         target.driver_status = "rejected"
     elif action in ("block", "unblock"):
         target.blocked = action == "block"

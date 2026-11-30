@@ -21,7 +21,8 @@ import cn.hometown.ride.data.*
 import java.time.LocalDate
 
 @Composable fun ExploreScreen(state: RideState, vm: RideViewModel) {
-    var mode by rememberSaveable { mutableIntStateOf(0) }
+    val user = state.user ?: return
+    var mode by rememberSaveable { mutableIntStateOf(if (user.isDriver) 1 else 0) }
     var origin by rememberSaveable { mutableStateOf("") }
     var destination by rememberSaveable { mutableStateOf("") }
     var date by rememberSaveable { mutableStateOf("") }
@@ -48,7 +49,10 @@ import java.time.LocalDate
                 }
             }
         }
-        item { Choices(listOf("找顺风车", "找乘客"), mode) { mode = it } }
+        item {
+            if (user.isDriver) Choices(listOf("车主行程", "找乘客"), mode) { mode = it }
+            else SectionTitle("找顺风车", "查看顺路行程，或发布自己的乘车需求")
+        }
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(if (mode == 0) "顺路行程 · ${trips.size}" else "乘客需求 · ${demands.size}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -69,7 +73,7 @@ import java.time.LocalDate
                     RouteLine(trip.origin, trip.destination)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         TextButton(onClick = { vm.profile(trip.driver_id) }) { Icon(Icons.Outlined.AccountCircle, null, Modifier.size(22.dp)); Spacer(Modifier.width(6.dp)); Text(trip.driver_name) }
-                        Button(onClick = { selected = trip }, enabled = !state.busy) { Text(if (trip.driver_id == state.user?.id) "查看行程" else "查看 / 申请") }
+                        Button(onClick = { selected = trip }, enabled = !state.busy) { Text(if (!user.isPassenger) "查看行程" else "查看 / 申请") }
                     }
                     Text("座位更新 ${displayTime(trip.updated_at)}", style = MaterialTheme.typography.labelSmall, color = Muted)
                 }
@@ -80,9 +84,9 @@ import java.time.LocalDate
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Tag(item.date); Tag("${item.people} 人 · ${item.time_window}") }
                 RouteLine(item.origin, item.destination)
                 Text("${item.passenger_name} · 计划 #${item.group_id}", color = Muted)
-                if (state.user?.isDriver == true && item.owner_id != state.user.id) Button(onClick = { demand = item }, enabled = !state.busy) { Text("选择行程承接") }
+                if (state.user?.canDrive == true && item.owner_id != state.user.id) Button(onClick = { demand = item }, enabled = !state.busy) { Text("选择行程承接") }
                 else Text(if (item.owner_id == state.user?.id) "这是你的需求" else "车主可选择行程承接，约好后共享联系方式", style = MaterialTheme.typography.bodySmall, color = Muted)
-                if (state.user?.isDriver == true && item.owner_id != state.user.id) TextButton(onClick = { vm.post("demands/${item.id}/interest", success = "已表达意向，不占座也不独占需求") }, enabled = !state.busy && state.interests.none { it.driver_id == state.user.id && it.occurrence_id == item.id }) { Text("有意向，暂未确定") }
+                if (state.user?.canDrive == true && item.owner_id != state.user.id) TextButton(onClick = { vm.post("demands/${item.id}/interest", success = "已表达意向，不占座也不独占需求") }, enabled = !state.busy && state.interests.none { it.driver_id == state.user.id && it.occurrence_id == item.id }) { Text("有意向，暂未确定") }
             } }
         }
         item { Text("余座是车主最近维护的信息。申请不占座，确认后才算约好。", style = MaterialTheme.typography.bodySmall, color = Muted) }
@@ -110,7 +114,7 @@ import java.time.LocalDate
             state.routeSummary.forEach { route -> Text("${route.origin}${if (route.destination.isBlank()) "" else " → ${route.destination}"} · ${route.people} 人", style = MaterialTheme.typography.bodySmall) }
             Text("路线概况不包含私密位置，具体接人顺序可联系车主了解。", style = MaterialTheme.typography.bodySmall, color = Muted)
             TextButton(onClick = { vm.profile(trip.driver_id) }, enabled = !state.busy) { Text("查看车主 / 电话询问") }
-            if (trip.driver_id != state.user?.id) {
+            if (state.user?.isPassenger == true) {
                 Text("关联同一次出行，避免多辆车重复确认。", color = Muted, style = MaterialTheme.typography.bodySmall)
                 candidates.forEach { item -> FilterChip(demandId == item.id, { demandId = item.id }, label = { Text("需求 #${item.id} · ${item.origin} → ${item.destination} · ${item.people} 人") }) }
                 FilterChip(demandId == null, { demandId = null }, label = { Text("创建一份新需求") })
@@ -124,7 +128,7 @@ import java.time.LocalDate
             }
         }
     }, confirmButton = {
-        if (trip.driver_id != state.user?.id) TextButton(onClick = {
+        if (state.user?.isPassenger == true) TextButton(onClick = {
             if (demandId != null) vm.post("trips/${trip.id}/applications", mapOf("occurrence_id" to demandId, "source" to if (phone) "phone" else "app"), "已发送，等待车主确认")
             else vm.createAndApply(trip, people.toInt(), pickup, dropoff, phone)
             close()

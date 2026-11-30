@@ -24,8 +24,8 @@ import java.time.LocalDate
     val context = LocalContext.current
     val user = state.user ?: return
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item { SectionTitle("我的安排", "约好了就记下来，接人时间可以稍后再补") }
-        item { Choices(listOf("乘车约定", "我的发布", "接替请求"), tab) { tab = it } }
+        item { SectionTitle(if (user.isDriver) "车主管理" else "我的安排", "约好了就记下来，接人时间可以稍后再补") }
+        item { Choices(if (user.isDriver) listOf("乘客名单", "行程与余座", "接替请求") else listOf("乘车约定", "我的需求"), tab) { tab = it } }
         item { TextButton(onClick = vm::refresh, enabled = !state.busy) { Text("刷新安排") } }
         if (tab == 0) {
             if (state.agreements.isEmpty()) item { EmptyState("还没有乘车约定。先去“出行”看看顺路信息吧。") }
@@ -81,7 +81,7 @@ import java.time.LocalDate
                     TextButton(onClick = { confirmation = "取消该趟行程会取消其待处理申请与已约乘客，释放座位并通知相关乘客。" to { vm.post("trips/${t.id}/status/cancelled", success = "行程已取消，受影响需求恢复找车") } }, enabled = !state.busy) { Text("取消整趟行程", color = MaterialTheme.colorScheme.error) }
                 }
             } }
-            items(state.myDemands, key = { "demand${it.id}" }) { d -> Panel {
+            items(if (user.isPassenger) state.myDemands else emptyList(), key = { "demand${it.id}" }) { d -> Panel {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Tag("需求 #${d.id}"); Tag(statusText(d.status)) }
                 Text("${d.date} · ${d.time_window} · ${d.people} 人")
                 RouteLine(d.origin, d.destination)

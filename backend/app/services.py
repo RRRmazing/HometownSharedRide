@@ -3,6 +3,7 @@ from fastapi import HTTPException
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 from .models import User, Trip, Occurrence, Agreement, Notice, Audit, Transfer, now, today
+from .security import driver, passenger
 
 
 def get(db, model, key):
@@ -28,10 +29,11 @@ def audit(db, actor, agreement, text):
 
 def visible(occurrence, user):
     return occurrence.owner_id == user.id or occurrence.visibility == "all" or (
-        user.driver_status == "approved" and (occurrence.visibility == "drivers" or user.id in occurrence.selected_drivers))
+        user.role == "driver" and user.driver_status == "approved" and (occurrence.visibility == "drivers" or user.id in occurrence.selected_drivers))
 
 
 def require_trip_owner(trip, user):
+    driver(user)
     if trip.driver_id != user.id:
         raise HTTPException(403, "只能管理自己的行程")
 
@@ -47,9 +49,10 @@ def confirm(db: Session, agreement_id: int, user: User):
     a = get(db, Agreement, agreement_id)
     trip = get(db, Trip, a.trip_id)
     owner = get(db, User, trip.driver_id)
-    if owner.blocked or owner.driver_status != "approved":
+    if owner.blocked or owner.role != "driver" or owner.driver_status != "approved":
         raise HTTPException(409, "车主账号暂不可承接新的乘车约定")
     if a.source == "driver_offer":
+        passenger(user)
         if a.passenger_id != user.id:
             raise HTTPException(403, "承接邀请需要乘客本人同意")
     else:

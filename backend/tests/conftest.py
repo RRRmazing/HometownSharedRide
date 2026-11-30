@@ -33,7 +33,7 @@ def setup(tmp_path):
                 raise
     app.dependency_overrides[session] = override
     with factory() as db:
-        for idx, (name, driver, role) in enumerate([("乘客甲", "none", "passenger"), ("乘客乙", "none", "passenger"), ("车主甲", "approved", "passenger"), ("车主乙", "approved", "passenger"), ("管理员", "none", "admin")], 1):
+        for idx, (name, driver, role) in enumerate([("乘客甲", "none", "passenger"), ("乘客乙", "none", "passenger"), ("车主甲", "approved", "driver"), ("车主乙", "approved", "driver"), ("管理员", "none", "admin")], 1):
             db.add(User(id=idx, phone=f"1380000000{idx}", name=name, driver_status=driver, role=role, password=password_hash("test12345")))
         db.commit()
         if engine.dialect.name == "postgresql":

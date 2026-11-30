@@ -12,7 +12,7 @@ def seed():
         if db.scalar(select(User).where(User.phone == "13800000001")):
             print("演示账号已存在，未修改数据。")
             return
-        names = [("13800000001", "小谢", "passenger", "none"), ("13800000002", "阿林师傅", "passenger", "approved"), ("13800000003", "陈师傅", "passenger", "approved"), ("13800000009", "圈管理员", "admin", "none")]
+        names = [("13800000001", "小谢", "passenger", "none"), ("13800000002", "阿林师傅", "driver", "approved"), ("13800000003", "陈师傅", "driver", "approved"), ("13800000009", "圈管理员", "admin", "none")]
         users = []
         for phone, name, role, status in names:
             u = User(phone=phone, name=name, role=role, driver_status=status, password=password_hash("Hometown123!"), vehicle="白色七座商务车 · 粤P · 尾号 268" if status == "approved" else "", vehicle_evidence="课堂演示车主，未进行现实身份核验" if status == "approved" else "")
