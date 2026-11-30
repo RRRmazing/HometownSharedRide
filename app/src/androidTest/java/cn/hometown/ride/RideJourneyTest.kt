@@ -1,6 +1,9 @@
 package cn.hometown.ride
 
 import android.graphics.Bitmap
+import android.os.ParcelFileDescriptor
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
@@ -17,12 +20,68 @@ class RideJourneyTest {
     }
 
     private fun screenshot(name: String) {
+        compose.waitUntil(15000) {
+            compose.onAllNodes(SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.ProgressBarRangeInfo)).fetchSemanticsNodes().isEmpty()
+        }
         compose.waitForIdle()
         val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.waitForIdleSync()
+        // Wait for SurfaceFlinger to present the frame whose semantics we checked.
+        Thread.sleep(250)
         val file = File(instrumentation.targetContext.getExternalFilesDir(null), "$name.png")
         instrumentation.uiAutomation.takeScreenshot().let { bitmap ->
             file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
             bitmap.recycle()
+        }
+    }
+
+    private fun shell(command: String) {
+        ParcelFileDescriptor.AutoCloseInputStream(InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)).use { it.readBytes() }
+    }
+
+    private fun checkTextFits(text: String) {
+        compose.onAllNodesWithText(text, useUnmergedTree = true)[0].performSemanticsAction(SemanticsActions.GetTextLayoutResult) { action ->
+            val layouts = mutableListOf<TextLayoutResult>()
+            check(action(layouts) && layouts.isNotEmpty())
+            // Compose can reuse a wider paragraph for centered text; its glyph
+            // coordinates retain that paragraph's alignment offset. Measure the
+            // visible span per line instead of counting the cached blank margin.
+            for (layout in layouts) {
+                val lines = layout.layoutInput.text.text.indices.filter { !layout.layoutInput.text.text[it].isWhitespace() }.groupBy { layout.getLineForOffset(it) }
+                for (indices in lines.values) {
+                    val boxes = indices.map { layout.getBoundingBox(it) }
+                    val span = boxes.maxOf { it.right } - boxes.minOf { it.left }
+                    check(span <= layout.size.width + 1f && boxes.minOf { it.top } >= -1f && boxes.maxOf { it.bottom } <= layout.size.height + 1f) {
+                        "Text clipped: $text visibleWidth=$span size=${layout.size}"
+                    }
+                }
+            }
+        }
+    }
+
+    private fun checkResponsiveHome(driver: Boolean = false) {
+        val density = compose.activity.resources.displayMetrics.density
+        try {
+            for ((width, scale) in listOf(360 to 1f, 320 to 1f, 320 to 1.3f)) {
+                shell("wm size ${(width * density).toInt()}x${(820 * density).toInt()}")
+                shell("settings put system font_scale $scale")
+                compose.waitUntil(15000) {
+                    val config = compose.activity.resources.configuration
+                    kotlin.math.abs(config.screenWidthDp - width) <= 2 && kotlin.math.abs(config.fontScale - scale) < .02f
+                }
+                waitFor(if (driver) "找乘客" else "找顺风车")
+                if (!driver) compose.onAllNodesWithText("查看 / 申请")[0].performScrollTo()
+                screenshot("responsive-${if (driver) "driver" else "passenger"}-${width}-${scale}")
+                val texts = if (driver) listOf("车主行程", "车主管理", "我的") else listOf("河源 · 家乡镇", "广州 · 大学城", "查看 / 申请", "我的")
+                for (text in texts) checkTextFits(text)
+            }
+        } finally {
+            shell("settings put system font_scale 1.0")
+            shell("wm size reset")
+            compose.waitUntil(15000) { compose.activity.resources.configuration.screenWidthDp > 360 && compose.activity.resources.configuration.fontScale < 1.02f }
+            compose.waitForIdle()
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            Thread.sleep(350)
         }
     }
 
@@ -53,7 +112,9 @@ class RideJourneyTest {
         screenshot("01-login")
         login("13800000001", true)
         screenshot("02-explore")
-        compose.onAllNodesWithText("查看 / 申请")[0].performClick()
+        checkResponsiveHome()
+        compose.waitUntil(15000) { !compose.onAllNodesWithText("查看 / 申请")[0].fetchSemanticsNode().config.contains(androidx.compose.ui.semantics.SemanticsProperties.Disabled) }
+        compose.onAllNodesWithText("查看 / 申请")[0].performScrollTo().performClick()
         waitFor("需求 #1")
         compose.onNodeWithText("需求 #1", substring = true).performScrollTo().performClick()
         compose.onNodeWithTag("applicationConsent").performScrollTo().performClick()
@@ -66,6 +127,7 @@ class RideJourneyTest {
         login("13800000002", false)
         compose.onNodeWithText("找顺风车", substring = false).assertDoesNotExist()
         screenshot("09-driver-home")
+        checkResponsiveHome(driver = true)
         compose.onNodeWithText("发布", substring = false).performClick()
         waitFor("发布车主行程")
         compose.onNodeWithText("往返与定期出行").assertDoesNotExist()

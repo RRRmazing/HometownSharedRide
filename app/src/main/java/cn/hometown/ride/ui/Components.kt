@@ -4,6 +4,10 @@ import android.app.DatePickerDialog
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -13,6 +17,12 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -22,60 +32,119 @@ import androidx.compose.ui.unit.dp
 import cn.hometown.ride.data.*
 import java.time.LocalDate
 
-val Pine = Color(0xFF176A55)
-val Ink = Color(0xFF203B34)
-val Muted = Color(0xFF70827B)
-val Cream = Color(0xFFF6F7F1)
-
 @Composable fun SectionTitle(title: String, subtitle: String = "") {
-    Column(Modifier.padding(vertical = 8.dp)) {
-        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Ink)
-        if (subtitle.isNotEmpty()) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = Muted, modifier = Modifier.padding(top = 6.dp))
+    Column(Modifier.padding(vertical = RideSpace.small)) {
+        Text(title, style = MaterialTheme.typography.headlineSmall, color = TextPrimary)
+        if (subtitle.isNotEmpty()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = TextSecondary, modifier = Modifier.padding(top = 4.dp))
     }
 }
 
 @Composable fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = Color.White, tonalElevation = 0.dp) {
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
+    Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = CardSurface, border = BorderStroke(1.dp, Border)) {
+        Column(Modifier.padding(RideSpace.card), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
     }
 }
 
-@Composable fun Tag(text: String, color: Color = Pine) {
-    Text(text, color = color, style = MaterialTheme.typography.labelMedium, modifier = Modifier.background(color.copy(alpha = .09f), RoundedCornerShape(7.dp)).padding(horizontal = 9.dp, vertical = 5.dp))
+@Composable fun Tag(text: String, color: Color = Brand) {
+    Text(text, color = color, style = MaterialTheme.typography.labelMedium, modifier = Modifier.background(color.copy(alpha = .08f), RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 4.dp))
+}
+
+@Composable fun StatusTag(status: String) {
+    Tag(statusText(status), when (status) {
+        "confirmed", "matched", "completed", "approved", "accepted" -> Success
+        "pending", "paused" -> Attention
+        "cancelled", "rejected" -> Danger
+        else -> TextSecondary
+    })
+}
+
+@Composable fun CommunityAvatar(name: String, modifier: Modifier = Modifier, size: Dp = 36.dp) {
+    Box(modifier.size(size).background(BrandSoft, CircleShape), contentAlignment = Alignment.Center) {
+        Text(name.trim().take(1).ifEmpty { "乡" }, style = MaterialTheme.typography.titleMedium, color = Brand, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable fun WrapRow(content: @Composable FlowRowScope.() -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(RideSpace.small), verticalArrangement = Arrangement.spacedBy(4.dp), content = content)
+}
+
+@Composable fun ActionButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
+    Button(onClick, modifier.heightIn(min = RideSpace.control), enabled, shape = MaterialTheme.shapes.small, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp), content = content)
+}
+
+@Composable fun SecondaryButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, shape: Shape = MaterialTheme.shapes.small, contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 10.dp), content: @Composable RowScope.() -> Unit) {
+    OutlinedButton(onClick, modifier.heightIn(min = RideSpace.control), enabled, shape = shape, border = BorderStroke(1.dp, Border), contentPadding = contentPadding, content = content)
 }
 
 @Composable fun RouteLine(origin: String, destination: String) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(origin, Modifier.weight(1f), fontWeight = FontWeight.SemiBold, color = Ink, style = MaterialTheme.typography.titleMedium)
-        Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, tint = Pine, modifier = Modifier.size(20.dp))
-        Text(destination, Modifier.weight(1f), fontWeight = FontWeight.SemiBold, color = Ink, style = MaterialTheme.typography.titleMedium)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(Modifier.size(8.dp).background(Brand, CircleShape))
+            Text(origin, Modifier.weight(1f), fontWeight = FontWeight.SemiBold, color = TextPrimary, style = MaterialTheme.typography.titleMedium)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(Modifier.size(8.dp).background(Success, CircleShape))
+            Text(destination, Modifier.weight(1f), fontWeight = FontWeight.SemiBold, color = TextPrimary, style = MaterialTheme.typography.titleMedium)
+        }
     }
 }
 
+private fun shortLabel(label: String) = when (label) {
+    "车辆说明（车型、颜色、车牌部分信息）" -> "车辆说明"
+    "车辆核查说明（如何向管理员出示人车关系资料）" -> "车辆核查说明"
+    "时间范围，例如下午 / 14:00—16:00" -> "出发时间范围"
+    "每周同一天出行，共几周（1—12）" -> "重复周数（1—12）"
+    "具体上车地点（约好后向车主展示）" -> "具体上车地点"
+    else -> label
+}
+
 @Composable fun Field(label: String, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, numeric: Boolean = false, lines: Int = 1) {
-    OutlinedTextField(value, onChange, modifier.fillMaxWidth().testTag(label), label = { Text(label) }, shape = RoundedCornerShape(14.dp), singleLine = lines == 1, minLines = lines, keyboardOptions = KeyboardOptions(keyboardType = if (numeric) KeyboardType.Number else KeyboardType.Text))
+    val helper = when (label) {
+        "车辆说明（车型、颜色、车牌部分信息）" -> "填写车型、颜色及部分车牌信息"
+        "车辆核查说明（如何向管理员出示人车关系资料）" -> "说明如何向管理员出示人车关系资料"
+        "时间范围，例如下午 / 14:00—16:00" -> "例如下午，或 14:00—16:00"
+        "每周同一天出行，共几周（1—12）" -> "按每周相同日期生成，发布前可核对"
+        else -> null
+    }
+    OutlinedTextField(value, onChange, modifier.fillMaxWidth().testTag(label), label = { Text(shortLabel(label)) }, shape = MaterialTheme.shapes.small, singleLine = lines == 1, minLines = lines,
+        colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = CardSurface, focusedContainerColor = CardSurface, unfocusedBorderColor = Border),
+        supportingText = if (helper == null) null else ({ Text(helper) }),
+        keyboardOptions = KeyboardOptions(keyboardType = if (numeric) KeyboardType.Number else KeyboardType.Text))
 }
 
 @Composable fun DateField(value: String, onChange: (String) -> Unit, label: String = "出行日期") {
     val context = LocalContext.current
-    OutlinedButton(onClick = {
+    SecondaryButton(onClick = {
         val date = runCatching { LocalDate.parse(value) }.getOrDefault(rideToday().plusDays(1))
         DatePickerDialog(context, { _, y, m, d -> onChange(LocalDate.of(y, m + 1, d).toString()) }, date.year, date.monthValue - 1, date.dayOfMonth).apply { datePicker.minDate = System.currentTimeMillis() - 1000; show() }
-    }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), contentPadding = PaddingValues(16.dp)) {
-        Icon(Icons.Outlined.CalendarMonth, null); Spacer(Modifier.width(10.dp)); Text("$label   $value"); Spacer(Modifier.weight(1f))
+    }, modifier = Modifier.fillMaxWidth()) {
+        Icon(Icons.Outlined.CalendarMonth, null, Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) { Text(label, style = MaterialTheme.typography.labelMedium, color = TextSecondary); Text(value, color = TextPrimary) }
     }
 }
 
 @Composable fun Choices(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         options.forEachIndexed { index, text ->
-            FilterChip(selected == index, { onSelect(index) }, label = { Text(text) }, modifier = Modifier.weight(1f))
+            Surface(onClick = { onSelect(index) }, modifier = Modifier.weight(1f).semantics { this.selected = selected == index },
+                shape = MaterialTheme.shapes.small, color = if (selected == index) BrandSoft else CardSurface, border = BorderStroke(1.dp, if (selected == index) BrandSoft else Border)) {
+                Box(Modifier.heightIn(min = RideSpace.control).padding(horizontal = 8.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
+                    Text(text, color = if (selected == index) Brand else TextSecondary, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge)
+                }
+            }
         }
     }
 }
 
 @Composable fun EmptyState(text: String) {
-    Panel { Text(text, color = Muted, modifier = Modifier.padding(vertical = 22.dp)) }
+    Panel {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            CommunityAvatar("乡")
+            Text(text, color = TextSecondary, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(vertical = 12.dp))
+        }
+    }
 }
 
 @Composable fun ConfirmDialog(title: String, text: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
@@ -85,18 +154,18 @@ val Cream = Color(0xFFF6F7F1)
 @Composable fun DriverProfile(user: User, trips: List<Trip>, onDismiss: () -> Unit) {
     val context = LocalContext.current
     AlertDialog(onDismissRequest = onDismiss, title = { Text(user.name) }, text = {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Tag(statusText(user.driver_status))
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            StatusTag(user.driver_status)
             Text(user.vehicle.ifBlank { "尚无车辆信息" })
-            if (user.contact_phone.isNotBlank()) OutlinedButton(onClick = { dial(context, user.contact_phone) }) { Text("电话联系 · ${user.contact_phone}") }
+            if (user.contact_phone.isNotBlank()) SecondaryButton(onClick = { dial(context, user.contact_phone) }) { Text("电话联系 · ${user.contact_phone}") }
             Text("未来行程", fontWeight = FontWeight.Bold)
             val schedule = trips.filter { it.driver_id == user.id }
-            if (schedule.isEmpty()) Text("暂无公开行程", color = Muted)
+            if (schedule.isEmpty()) Text("暂无公开行程", color = TextSecondary)
             schedule.take(8).forEach { Text("${it.date} · ${it.time_window}\n${it.origin} → ${it.destination} · 余 ${it.remaining} 座", style = MaterialTheme.typography.bodySmall) }
             Text("熟人认识依据", fontWeight = FontWeight.Bold)
-            if (user.vouches.isEmpty()) Text("暂无公开认识记录", color = Muted)
+            if (user.vouches.isEmpty()) Text("暂无公开认识记录", color = TextSecondary)
             user.vouches.forEach { Text("${it.name}：${it.note}") }
-            Text("认识依据表示熟人关系，车辆准入由圈管理员审核。", style = MaterialTheme.typography.bodySmall, color = Muted)
+            Text("认识依据表示熟人关系，车辆准入由圈管理员审核。", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
         }
     }, confirmButton = { TextButton(onClick = onDismiss) { Text("关闭") } })
 }

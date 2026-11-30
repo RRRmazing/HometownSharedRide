@@ -8,6 +8,7 @@
 - 后端：FastAPI、SQLAlchemy 2、Alembic。正式共享数据库使用 PostgreSQL；SQLite 只作为本机演示和快速测试的可选配置。
 - `app/` 是安卓客户端，`backend/` 是服务端，`scripts/` 是构建和验收脚本，`docs/` 保存需求、设计和验证记录。
 - 页面不能直接访问数据库或调用 Retrofit；业务权限必须由服务端校验。
+- UI 采用暖橙社区风，颜色、字体、形状和间距集中在 `RideTheme.kt`，沿用 `docs/UI_STYLE.md`；修改布局要检查窄屏、大字体和原有流程，不得用改颜色代替页面层级设计。
 
 ## 不可破坏的业务规则
 

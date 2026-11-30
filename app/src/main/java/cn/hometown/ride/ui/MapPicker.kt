@@ -32,10 +32,10 @@ import com.tencent.tencentmap.mapsdk.maps.model.MarkerOptions
             } else if (!consent) {
                 Text("打开地图将联网向腾讯位置服务请求地图资源，服务可能处理网络及设备信息。本页不请求你的实时定位。")
                 TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://lbs.qq.com/userAgreements/agreements/privacy"))) }) { Text("查看腾讯位置服务隐私政策") }
-                Button(onClick = { consent = true }) { Text("同意并打开地图") }
+                ActionButton(onClick = { consent = true }) { Text("同意并打开地图") }
             } else {
                 NativeMap(Modifier.fillMaxWidth().height(300.dp)) { selected = it }
-                Text(selected?.let { "已选：%.5f, %.5f".format(it.latitude, it.longitude) } ?: "点击地图选择上车或下车位置", color = Muted)
+                Text(selected?.let { "已选：%.5f, %.5f".format(it.latitude, it.longitude) } ?: "点击地图选择上车或下车位置", color = TextSecondary)
                 Field("补充地点名称或接人说明", label, { label = it })
             }
         }

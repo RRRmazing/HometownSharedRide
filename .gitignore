@@ -6,6 +6,7 @@ __pycache__/
 .env
 local.properties
 .gradle/
+.kotlin/
 **/build/
 artifacts/screenshots/
 *.log

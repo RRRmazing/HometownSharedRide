@@ -35,7 +35,7 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
                 mutable.update { it.copy(server = repository.baseUrl) }
                 if (repository.token.isNotEmpty()) loadAll()
             } catch (e: Exception) { handle(e) }
-            finally { mutable.update { it.copy(initialized = true) } }
+            finally { mutable.update { it.copy(initialized = true, busy = false) } }
         }
     }
 

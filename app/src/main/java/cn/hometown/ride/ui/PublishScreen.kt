@@ -32,7 +32,7 @@ import cn.hometown.ride.data.rideToday
     var preview by remember { mutableStateOf<List<Map<String, Any>>?>(null) }
     var placeTarget by remember { mutableStateOf("") }
     var mapTarget by remember { mutableStateOf("") }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(RideSpace.page), verticalArrangement = Arrangement.spacedBy(RideSpace.gap)) {
         SectionTitle(if (user.isDriver) "发布车主行程" else "发布乘车需求", "一次发布，清楚安排每一程")
         if (user.isAdmin || (type == 1 && !user.canDrive)) {
             EmptyState("发布车主行程需要先通过准入。请到“我的”提交车辆信息，由圈管理员审核。")
@@ -48,7 +48,7 @@ import cn.hometown.ride.data.rideToday
             if (type == 0) {
                 Panel {
                     Text("具体接送位置", fontWeight = FontWeight.Bold)
-                    Text("仅自己及已约好的承接车主可见。", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    Text("仅自己及已约好的承接车主可见。", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
                     Field("具体上车地点", pickup, { pickup = it })
                     TextButton(onClick = { placeTarget = "pickup" }) { Text("搜索上车地点") }
                     TextButton(onClick = { mapTarget = "pickup" }) { Text("地图选择上车位置") }
@@ -61,7 +61,7 @@ import cn.hometown.ride.data.rideToday
                     Field("每周同一天出行，共几周（1—12）", weeks, { weeks = it }, numeric = true)
                     Row { Switch(roundTrip, { roundTrip = it }); Text("包含返程", Modifier.padding(12.dp)) }
                     if (roundTrip) { DateField(returnDate, { returnDate = it }, "首周返程日期"); Field("返程时间范围", returnTime, { returnTime = it }) }
-                    Text("发布后，每个日期可以分别承接和取消。", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    Text("发布后，每个日期可以分别承接和取消。", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
                 }
                 Panel {
                     Text("谁可以看见", fontWeight = FontWeight.Bold)
@@ -74,10 +74,10 @@ import cn.hometown.ride.data.rideToday
                     }
                 }
             } else Panel { Field("行程说明（行李、沿途区域等）", note, { note = it }, lines = 3) }
-            Button(onClick = {
+            ActionButton(onClick = {
                 if (type == 1) vm.post("trips", mapOf("date" to date, "time_window" to time, "origin" to origin.trim(), "destination" to destination.trim(), "capacity" to people.toInt(), "note" to note), "行程已发布")
                 else {
-                    if (roundTrip && (returnDate < date || returnDate > LocalDate.parse(date).plusDays(6).toString())) { vm.message("首周返程需在去程当天至之后 6 天内"); return@Button }
+                    if (roundTrip && (returnDate < date || returnDate > LocalDate.parse(date).plusDays(6).toString())) { vm.message("首周返程需在去程当天至之后 6 天内"); return@ActionButton }
                     preview = (0 until weeks.toInt()).flatMap { week ->
                         val out = mapOf<String, Any>("date" to LocalDate.parse(date).plusWeeks(week.toLong()).toString(), "time_window" to time, "origin" to origin.trim(), "destination" to destination.trim(), "people" to people.toInt(), "pickup" to pickup, "dropoff" to dropoff)
                         if (!roundTrip) listOf(out) else listOf(out, mapOf("date" to LocalDate.parse(returnDate).plusWeeks(week.toLong()).toString(), "time_window" to returnTime, "origin" to destination.trim(), "destination" to origin.trim(), "people" to people.toInt(), "pickup" to dropoff, "dropoff" to pickup))
@@ -101,8 +101,8 @@ import cn.hometown.ride.data.rideToday
     AlertDialog(onDismissRequest = close, title = { Text("搜索地点") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Field("地点名称（含城市更准确）", keyword, { keyword = it })
-            Button(onClick = { vm.searchPlaces(keyword) }, enabled = keyword.isNotBlank() && !state.busy) { Text("搜索") }
-            Text("需由服务端配置腾讯地图 Key；未配置时可直接填写地址。", style = MaterialTheme.typography.bodySmall, color = Muted)
+            ActionButton(onClick = { vm.searchPlaces(keyword) }, enabled = keyword.isNotBlank() && !state.busy) { Text("搜索") }
+            Text("需由服务端配置腾讯地图 Key；未配置时可直接填写地址。", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
             state.places.forEach { p -> TextButton(onClick = { select("${p.title} ${p.address} (${p.latitude},${p.longitude})") }) { Text("${p.title}\n${p.address}") } }
         }
     }, confirmButton = { TextButton(onClick = close) { Text("返回") } })

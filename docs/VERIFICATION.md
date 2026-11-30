@@ -10,11 +10,13 @@ Android Lint：0 个错误，17 个警告，主要是可更新的依赖/目标 S
 
 实际环境：Gradle 9.5.0、AGP 9.3.3、Android SDK 36、Android Studio JBR 25。测试库仅供 androidTest，采用支持现有系统镜像的 AndroidX Test / Espresso 版本，不进入产品运行依赖。
 
-交付 APK：`artifacts/HometownSharedRide-1.0.0-debug.apk`，42,477,687 字节。
+交付 APK：`artifacts/HometownSharedRide-1.0.0-debug.apk`，42,709,351 字节。
 
-SHA-256：`9C651B01B604B4516F55A282B7C151B5D1DF4B996DB9ED18C24410C667344061`。
+SHA-256：`47EF950A73ED023732BB9388967120BD826A3DA004AF401164CF2BFED9613352`。
 
 ## PostgreSQL 业务检查
+
+本次暖橙 UI 改版未修改服务端；以下保留已完成的业务测试记录，本次另行重跑安卓真实接口操作流程。
 
 PostgreSQL 17.11、本机独立 `hometown_test` 库：**35 passed**，0 failures，0 errors。
 
@@ -30,7 +32,7 @@ PostgreSQL 17.11、本机独立 `hometown_test` 库：**35 passed**，0 failures
 
 ## 安卓模拟器集成检查
 
-独立 Android 37.1 x86_64 / 16 KB 页模拟器：**OK (1 test)**，60.631 秒。包含完整约车和身份转换流程。
+独立 Android 37.1 x86_64 / 16 KB 页模拟器：**OK (1 test)**，62.346 秒。包含完整约车和身份转换流程。
 
 结果：[android-instrumentation.txt](test-results/android-instrumentation.txt)。这个测试实际通过原生页面完成：
 
@@ -47,6 +49,8 @@ PostgreSQL 17.11、本机独立 `hometown_test` 库：**35 passed**，0 failures
 
 自动化测试使用独立的 8001 端口服务和每次新建的测试数据库，不修改 8000 端口的明天验收数据。
 
+本次新增乘客和车主首页的 360dp、320dp 窄屏及 320dp / 1.3 倍字体检查，断言路线、主要操作及导航关键文字的可见宽高，并保存截图。恢复默认显示设置后继续执行约车流程，验证配置变化后操作仍可用。修复了恢复已有登录状态时 `busy` 未复位、按钮不可用的问题。
+
 已查看真实截图，首页、乘车安排、发布页与社区页未见明显重叠、遮挡或截断关键操作；发布和社区长内容可滚动。
 
 ![首页](screenshots/02-explore.png)
@@ -56,6 +60,10 @@ PostgreSQL 17.11、本机独立 `hometown_test` 库：**35 passed**，0 failures
 ![车主找乘客首页](screenshots/09-driver-home.png)
 
 ![车主独立发布页](screenshots/10-driver-publish.png)
+
+![乘客 320dp / 1.3 倍字体](screenshots/responsive-passenger-320-1.3.png)
+
+![车主 320dp / 1.3 倍字体](screenshots/responsive-driver-320-1.3.png)
 
 ## 数据迁移与启动检查
 

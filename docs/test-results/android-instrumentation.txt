@@ -1,5 +1,5 @@
 cn.hometown.ride.RideJourneyTest:.
 
-Time: 60.631
+Time: 62.346
 
 OK (1 test)
