@@ -110,28 +110,29 @@ import cn.hometown.ride.data.*
 @Composable private fun MissingPage(back: () -> Unit) { Column { PageBar("记录已更新", back); EmptyState("记录暂不可见，请返回后刷新") } }
 
 @Composable private fun SearchHome(state: RideState, vm: RideViewModel, origin: String, setOrigin: (String) -> Unit, destination: String, setDestination: (String) -> Unit, date: String, setDate: (String) -> Unit, people: Int, setPeople: (Int) -> Unit, open: (String) -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).background(Brush.verticalGradient(listOf(SkyMist, CardSurface, MintSoft))).padding(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("家乡顺风车", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(SkyMist, CardSurface, MintSoft)))) {
+        PageBar("家乡顺风车", action = {
             Text("河源老乡圈", style = MaterialTheme.typography.labelLarge, color = TextSecondary)
             IconButton(onClick = vm::refresh, enabled = !state.busy) { Icon(Icons.Outlined.Refresh, "刷新列表") }
+        })
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            Text("这次，去哪里？", style = MaterialTheme.typography.displaySmall)
+            HomeRouteInput("出发区域", origin, setOrigin, Brand)
+            TextButton(onClick = { val old = origin; setOrigin(destination); setDestination(old) }, modifier = Modifier.align(Alignment.End)) { Icon(Icons.Outlined.SwapVert, null); Text("交换起终点") }
+            HomeRouteInput("到达区域", destination, setDestination, Success)
+            HomeDateInput(date, setDate)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("同行人数", Modifier.weight(1f))
+                IconButton(onClick = { setPeople(people - 1) }, enabled = people > 1) { Icon(Icons.Outlined.Remove, "减少人数") }
+                Text("$people 人", style = MaterialTheme.typography.titleMedium)
+                IconButton(onClick = { setPeople(people + 1) }, enabled = people < 7) { Icon(Icons.Outlined.Add, "增加人数") }
+            }
+            ActionButton(onClick = { open("results") }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) { Text("查找顺路行程") }
+            TextButton(onClick = { open("publish") }, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("发布乘车需求") }
+            HorizontalDivider(color = Border)
+            MenuRow("定期往返", "${state.myDemands.map { it.group_id }.distinct().size} 份出行计划") { open("calendar") }
+            state.agreements.firstOrNull { it.status == "confirmed" }?.let { a -> MenuRow("下一程 · ${a.date}", "${a.driver_name} · ${a.pickup_time.ifBlank { "接人时间待补" }}") { open("ride/${a.id}") } }
         }
-        Text("这次，去哪里？", style = MaterialTheme.typography.displaySmall)
-        HomeRouteInput("出发区域", origin, setOrigin, Brand)
-        TextButton(onClick = { val old = origin; setOrigin(destination); setDestination(old) }, modifier = Modifier.align(Alignment.End)) { Icon(Icons.Outlined.SwapVert, null); Text("交换起终点") }
-        HomeRouteInput("到达区域", destination, setDestination, Success)
-        HomeDateInput(date, setDate)
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("同行人数", Modifier.weight(1f))
-            IconButton(onClick = { setPeople(people - 1) }, enabled = people > 1) { Icon(Icons.Outlined.Remove, "减少人数") }
-            Text("$people 人", style = MaterialTheme.typography.titleMedium)
-            IconButton(onClick = { setPeople(people + 1) }, enabled = people < 7) { Icon(Icons.Outlined.Add, "增加人数") }
-        }
-        ActionButton(onClick = { open("results") }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) { Text("查找顺路行程") }
-        TextButton(onClick = { open("publish") }, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("发布乘车需求") }
-        HorizontalDivider(color = Border)
-        MenuRow("定期往返", "${state.myDemands.map { it.group_id }.distinct().size} 份出行计划") { open("calendar") }
-        state.agreements.firstOrNull { it.status == "confirmed" }?.let { a -> MenuRow("下一程 · ${a.date}", "${a.driver_name} · ${a.pickup_time.ifBlank { "接人时间待补" }}") { open("ride/${a.id}") } }
     }
 }
 

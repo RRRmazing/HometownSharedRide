@@ -13,7 +13,7 @@
 | 管理员 | 独立管理首页、成员列表、单人审核详情、留言管理与账号处理 |
 | 所有角色 | 浅色登录与连接设置、独立公开主页、消息、社区、账号；新版 adaptive / monochrome 图标 |
 
-页面以路线、日期、时间、人数和状态为主。列表使用分隔行，已约安排突出接人时间，定期计划使用月历，车主按具体行程进入名单。申请、补记、接替和审核进入各自页面；有后果的取消/确认仍使用简短确认框。
+页面以路线、日期、时间、人数和状态为主。列表使用分隔行，已约安排突出接人时间，定期计划使用月历，车主按具体行程进入名单。申请、补记、接替和审核进入各自页面；有后果的取消/确认仍使用简短确认框。底部导航的首页顶栏与“行程”页复用同一个 `PageBar`，标题距屏幕上沿一致。
 
 申请、补记、安排保存与接替请求在服务端成功后才返回，失败时保留当前输入。列表不自行推导精确地点或联系电话；车主未确认时的隐私字段缺失已加入客户端反序列化回归测试。
 
@@ -33,10 +33,10 @@
 
 ## 本次验证
 
-- 2026-12-28 在 Codex 中断处接续完成验收，未改动后端。`scripts/Build-Android.ps1`（`:app:assembleDebug :app:lintDebug :app:testDebugUnitTest`）通过，最终应用构建 59 秒，Lint 0 errors / 19 warnings；3 项隐私字段反序列化回归测试通过，见 `test-results/android-ui-1.1.0-unit.xml`；`:app:assembleDebugAndroidTest` 与 `:app:assembleDeviceCheck` 通过。
+- 2026-12-28 在 Codex 中断处接续完成验收，未改动后端。`scripts/Build-Android.ps1`（`:app:assembleDebug :app:lintDebug :app:testDebugUnitTest`）通过，最终应用构建 53 秒，Lint 0 errors / 19 warnings；3 项隐私字段反序列化回归测试通过，见 `test-results/android-ui-1.1.0-unit.xml`；`:app:assembleDebugAndroidTest` 与 `:app:assembleDeviceCheck` 通过。
 - 后端：独立 PostgreSQL 回归通过 35 项（108.91 秒），包含座位竞争和角色转换并发，见 `test-results/postgresql-ui-1.1.0.xml`。
-- 模拟器：2026-12-28 03:03–03:06 在专用模拟器 `emulator-5556`（`sdk_gphone16k_x86_64`）上，使用独立数据库 `test_android_20261228_030314` 和 18002 端口后端，对同一份 Debug APK（SHA-256 `B6654129F50811B45F739BAABEB443E7B713C2C448795F0316FAD6904D36A09C`）完成两套 UI 测试：`RedesignJourneyTest` `OK (1 test)`，124.619 秒；`RedesignLayoutTest` `OK (1 test)`，37.727 秒。运行截图与日志保存在 `artifacts/redesign/20261228_030314/`。
-- 角色全流程覆盖登录与导航、申请/确认、电话补记与去重、接替交接、往返日历逐次取消、发布步骤及车主准入。布局测试在 360dp 宽、1.5 倍字体下验证首页、结果页、详情页、系统返回、真实弹出的软键盘与发布步骤、月历，以及自适应与单色图标。测试只在专用模拟器上临时修改并在结束后恢复显示尺寸、字体与软键盘设置；未连接或操作任何真机。期间修复的两处均为测试脚本问题：返回首页时保留滚动位置需要允许向上查找标题；无头模拟器默认不弹软键盘，需临时开启硬件键盘下显示软键盘后再验证。
+- 模拟器：2026-12-28 03:29–03:32 在专用模拟器 `emulator-5556`（`sdk_gphone16k_x86_64`）上，使用独立数据库 `test_android_20261228_032933` 和 18002 端口后端，对同一份 Debug APK（SHA-256 `DE4085FA86F165D57963D690B04A171328D1F750A27C21717A5018B633116C7F`）完成两套 UI 测试：`RedesignJourneyTest` `OK (1 test)`，127.911 秒；`RedesignLayoutTest` `OK (1 test)`，38.209 秒。运行截图与日志保存在 `artifacts/redesign/20261228_032933/`。
+- 角色全流程覆盖登录与导航、申请/确认、电话补记与去重、接替交接、往返日历逐次取消、发布步骤及车主准入。布局测试在 360dp 宽、1.5 倍字体下验证首页顶栏与“行程”页顶栏的标题纵向位置一致（相差不超过 2px）、结果页、详情页、系统返回、真实弹出的软键盘与发布步骤、月历，以及自适应与单色图标。测试只在专用模拟器上临时修改并在结束后恢复显示尺寸、字体与软键盘设置；未操作用户真机。期间修复的两处均为测试脚本问题：返回首页时保留滚动位置需要允许向上查找标题；无头模拟器默认不弹软键盘，需临时开启硬件键盘下显示软键盘后再验证。
 - 仍未进行的验证：1.1.0 新界面在自己的真机上的手工验收（旧版 2026-12-26 真机记录不能代替）；腾讯地图 Key 配置后的在线地图与地点搜索。
 
 ## 安装包
@@ -46,9 +46,9 @@
 | 常规 Debug | `artifacts/HometownSharedRide-1.1.0-debug.apk` | `cn.hometown.ride.debug` | 1.1.0 / code 2 |
 | 当前手机独立验收包覆盖更新 | `artifacts/HometownSharedRide-1.1.0-devicecheck.apk` | `cn.hometown.ride.devicecheck` | 1.1.0-devicecheck / code 2 |
 
-Debug SHA-256：`B6654129F50811B45F739BAABEB443E7B713C2C448795F0316FAD6904D36A09C`。
+Debug SHA-256：`DE4085FA86F165D57963D690B04A171328D1F750A27C21717A5018B633116C7F`。
 
-独立验收包 SHA-256：`543D3F1DDA209D400D6FBF83350B33C2D9B738141F13EBD11F529ACC671C864F`。
+独立验收包 SHA-256：`92845A2BA9F63FCC7ADAB1B2F01F51F6CA9195FBA3088BDBD724B96E7D955EA5`。
 
 旧 1.0.0 Debug APK 保留原文件与原哈希。覆盖更新请保持相同包名与签名，不要卸载或清除数据。安装新界面不要求重建后端数据库。
 

@@ -38,6 +38,11 @@ class RedesignLayoutTest : NativeUiHarness() {
             Thread.sleep(1500)
             find("这次，去哪里？")
             screenshot("17-narrow-large-home")
+            val homeHeaderTop = Rect().also { find("家乡顺风车").getBoundsInScreen(it) }.top
+            nav("行程")
+            val journeyHeaderTop = Rect().also { find("我的出行").getBoundsInScreen(it) }.top
+            check(kotlin.math.abs(homeHeaderTop - journeyHeaderTop) <= 2) { "Home header top ($homeHeaderTop) must match 行程 header top ($journeyHeaderTop)" }
+            nav("找车"); find("这次，去哪里？")
             click("查找顺路行程")
             find("顺路行程")
             screenshot("18-narrow-large-results")
