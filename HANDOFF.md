@@ -218,3 +218,18 @@
 - “全部已读”在“全部”标签下发送空对象标记全部；在具体标签下只标记该分类；标签未读数由客户端已加载的最近 200 条通知计算。
 - 高德 Key 仍需用户本地填写；`local.properties`/`.env` 已被忽略，无真实 Key 入库。2026-12-28 05:4x 已把最新的 deviceCheck 包（含本次全部新功能，SHA-256 `E9B849F5...`，无高德 Key 的构建）覆盖到真机 `/sdcard/Download/HometownSharedRide-1.1.0-devicecheck.apk`，等待用户手动安装；在线地图仍需用户配置 Key 后重建并验证。
 - 2026-12-28 05:4x 已将本机演示库 `hometown_demo` 从 `7e34c110e04a` 迁移到 `f1a2b3c4d5e6`，并重启 18001 后端（新 PID，`/health` 返回 ok、未登录访问 `/drivers/discover` 返回 401，确认新代码已加载）；未清空演示数据。若之后新增 `.env` 的 `AMAP_WEB_KEY`，需再次重启后端使其生效。
+
+## 10. 06:00 高德 Android Key 接入与带 Key 构建
+
+- 用户提供了高德 Android 平台 Key。该值只写入项目根目录被 `.gitignore:7` 忽略的 `local.properties`（`amap.android.key=...`），同时补了本机 `sdk.dir`；**真实 Key 未写入任何被跟踪文件、文档、测试或提交历史**。`git check-ignore` 已确认忽略，提交前检查了 `git ls-files` 无 `local.properties`/`.env`。
+- 用该 Key 实测高德 Web 输入提示接口返回 `status=0, info=USERKEY_PLAT_NOMATCH`，说明它是 Android 平台 Key，不能作为后端 `AMAP_WEB_KEY` 使用；未把该 Key 写入 `.env`。在线地点搜索仍需用户在高德控制台另建“Web服务”平台 Key，并填入本地 `.env`。
+- 使用本地 Android Key 重新构建并复跑完整隔离验收：`scripts/Test-Android.ps1` 三轮测试全部通过（结果目录 `artifacts/redesign/20261228_055710/`，`summary.json` 为 `passed=true, layoutPassed=true, featurePassed=true, database=test_android_20261228_055710, apkSha256=16FCB8ACAB8B749EFB4A1758C897C139F543E2999B663888346C2DCDF72D8A39`）：
+  - `RedesignJourneyTest` `OK (1 test)`，127.404 秒；
+  - `RedesignLayoutTest` `OK (1 test)`，39.216 秒；
+  - `FeatureJourneyTest` `OK (1 test)`，44.851 秒。
+  带 Key 的构建中发布页地点搜索/地图入口已显示；模拟器为 x86_64，不执行地图 native 库，未验证真实底图渲染。
+- 最终 APK：
+  - Debug：`artifacts/HometownSharedRide-1.1.0-debug.apk`，SHA-256 `16FCB8ACAB8B749EFB4A1758C897C139F543E2999B663888346C2DCDF72D8A39`。
+  - deviceCheck：`artifacts/HometownSharedRide-1.1.0-devicecheck.apk`，SHA-256 `D34CD8EDA91B4C136C87A60F8A7B57E63E32CAA5230435E5FB265CCA00F9048C`。
+- 已把带 Key 的 deviceCheck 包推送到真机 `/sdcard/Download/HometownSharedRide-1.1.0-devicecheck.apk`，真机端 `sha256sum` 为 `d34cd8eda91b4c136c87a60f8a7b57e63e32caa5230435e5fb265cca00f9048c`，与本地一致；未自动安装。最近一次只读检查显示真机已安装版本仍是 03:39 的旧包，用户需手动点击新文件并同意安装。
+- 下一步真机验收：安装后以乘客 `13800000001` 登录 → 发布乘车需求 → 下一步，应出现“搜索上车地点/地图选择上车位置”等入口；地图选点要求高德 Key 的 PackageName 为 `cn.hometown.ride.devicecheck` 且 SHA1 为项目调试签名 SHA1。若地图白屏/无底图，先核对控制台包名与 SHA1；地点搜索需另配 Web 服务 Key 并重启 18001 后端。

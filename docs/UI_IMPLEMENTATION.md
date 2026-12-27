@@ -31,7 +31,7 @@
 
 ## 边界
 
-- 当前未配置高德地图 Key，发布页提供完整手工地点输入；不显示不可用地图入口。地图客户端已切换为高德原生 Android SDK，后端地点提示已切换为高德 Web 服务；配 Key 后的真实联网地图与地点搜索仍需单独验收。
+- 本地已配置高德 **Android 平台 Key**（只写入被 Git 忽略的 `local.properties`，不记录在仓库），发布页会显示地点搜索/地图选点入口。该 Key 经实际调用高德 Web 接口返回 `USERKEY_PLAT_NOMATCH`，不能用于后端地点搜索；在线地点搜索还需单独申请并配置“Web服务”平台 Key。没有 Web Key 时，发布页地点搜索会提示未配置，手工输入和地图选点不受影响。
 - 不提供支付、实时定位、轨迹、到达预估、短信验证、厂商后台推送或多圈切换。
 - 方向稿不等于逐像素截图；实际页面只使用当前接口能够返回的数据，不虚构地图、车主身份、车辆资质或路线进度。
 - 旧版 2026-12-26 真机验收记录继续保留，不能据此宣称新版已完成真机全流程。
@@ -41,9 +41,9 @@
 
 - 2026-12-28 在 Codex 中断处接续完成验收；新增行程/需求编辑、约定快照、行程备注与批量预排、车主列表/活跃度/红心/日期筛选、乘客推送需求、消息分类与按分类已读；后端地点提示切换为高德 Web 服务，数据库新增 Alembic 迁移 `f1a2b3c4d5e6`（约定快照字段、通知分类字段、红心收藏表）。`scripts/Build-Android.ps1`（`:app:assembleDebug :app:lintDebug :app:testDebugUnitTest`）通过，构建 49 秒，Lint 0 errors / 18 warnings；3 项隐私字段反序列化回归测试通过；测试包与 deviceCheck 构建通过。
 - 后端：最终回归 SQLite **43 passed**，独立 PostgreSQL 测试库 `test_features_20261228` 同样 **43 passed**（51.68 秒，含座位竞争和角色转换并发）；新增用例覆盖行程/需求编辑规则、约定快照、消息分类与分类已读、车主发现/活跃度/红心排序、推送确认占座、私有需求显式推送、批量行程。SQLite/PostgreSQL 均通过；PostgreSQL 最新迁移执行成功且 `alembic check` 返回无差异。
-- 模拟器：2026-12-28 05:35–05:39 在专用模拟器 `emulator-5556` 上，使用独立数据库 `test_android_20261228_053522` 和 18002 端口后端，对同一份未配置高德 Key 的 Debug APK（SHA-256 `10FC17FF0D2D5172900376E6A1B0BDC28DE5D0ECA1CE97CB76355286CAA0E639`）完成三套 UI 测试：`RedesignJourneyTest` `OK (1 test)`，130.346 秒；`RedesignLayoutTest` `OK (1 test)`，39.555 秒；`FeatureJourneyTest` `OK (1 test)`，45.619 秒。运行截图与日志保存在 `artifacts/redesign/20261228_053522/`。
+- 模拟器：2026-12-28 05:57–06:01 在专用模拟器 `emulator-5556` 上，使用独立数据库 `test_android_20261228_055710` 和 18002 端口后端，对同一份已配置本地高德 Android Key 的 Debug APK（SHA-256 `16FCB8ACAB8B749EFB4A1758C897C139F543E2999B663888346C2DCDF72D8A39`）完成三套 UI 测试：`RedesignJourneyTest` `OK (1 test)`，127.404 秒；`RedesignLayoutTest` `OK (1 test)`，39.216 秒；`FeatureJourneyTest` `OK (1 test)`，44.851 秒。运行截图与日志保存在 `artifacts/redesign/20261228_055710/`。
 - 角色全流程覆盖登录与导航、申请/确认、电话补记与去重、接替交接、往返日历逐次取消、发布步骤及车主准入；新功能测试覆盖需求编辑、行程编辑与备注、消息分类标签与当前分类全部已读、车主列表、活跃度排序、按日期筛选、推送需求并由车主纳入占座。布局测试在 360dp 宽、1.5 倍字体下验证首页顶栏与“行程”页顶栏的标题纵向位置一致（相差不超过 2px）、结果页、详情页、系统返回、真实弹出的软键盘与发布步骤、月历，以及自适应与单色图标。高德 SDK 使安装包增大约 58 MB（Debug APK 约 96.9 MB）；无 Key 时发布页不显示地图/搜索入口，手工地点流程通过。测试只在专用模拟器上临时修改并在结束后恢复显示尺寸、字体与软键盘设置；未操作用户真机。
-- 仍未进行的验证：1.1.0 新界面在自己的真机上的手工验收（旧版 2026-12-26 真机记录不能代替）；高德地图 Key 配置后的在线地图与地点搜索（x86_64 模拟器无高德地图 native 库，需 ARM 真机/模拟器验收）。
+- 仍未进行的验证：1.1.0 新界面在自己的真机上的手工验收（旧版 2026-12-26 真机记录不能代替）；高德在线地图与地点搜索的真机验证（x86_64 模拟器无高德地图 native 库；当前只有 Android Key，Web 服务 Key 尚未配置）。
 
 ## 安装包
 
@@ -52,9 +52,9 @@
 | 常规 Debug | `artifacts/HometownSharedRide-1.1.0-debug.apk` | `cn.hometown.ride.debug` | 1.1.0 / code 2 |
 | 当前手机独立验收包覆盖更新 | `artifacts/HometownSharedRide-1.1.0-devicecheck.apk` | `cn.hometown.ride.devicecheck` | 1.1.0-devicecheck / code 2 |
 
-Debug SHA-256：`10FC17FF0D2D5172900376E6A1B0BDC28DE5D0ECA1CE97CB76355286CAA0E639`。
+Debug SHA-256：`16FCB8ACAB8B749EFB4A1758C897C139F543E2999B663888346C2DCDF72D8A39`。
 
-独立验收包 SHA-256：`E9B849F51E4C3C20EE588CD79B6E8E174392885FC027A0B498A201495BAFF999`。
+独立验收包 SHA-256：`D34CD8EDA91B4C136C87A60F8A7B57E63E32CAA5230435E5FB265CCA00F9048C`。
 
 旧 1.0.0 Debug APK 保留原文件与原哈希。覆盖更新请保持相同包名与签名，不要卸载或清除数据。安装新界面不要求重建后端数据库。
 
