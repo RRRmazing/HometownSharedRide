@@ -26,7 +26,8 @@ def occurrence_view(db, item, user):
 def agreement_view(db, a, user):
     trip = db.get(Trip, a.trip_id)
     data = {k: getattr(a, k) for k in ("id", "trip_id", "occurrence_id", "passenger_id", "people", "status", "source", "updated_at", "note")}
-    data.update(date=trip.date, origin=trip.origin, destination=trip.destination, time_window=trip.time_window, driver_name=db.get(User, trip.driver_id).name, driver_id=trip.driver_id)
+    data.update(date=a.date or trip.date, origin=a.origin or trip.origin, destination=a.destination or trip.destination,
+                time_window=a.time_window or trip.time_window, driver_name=db.get(User, trip.driver_id).name, driver_id=trip.driver_id)
     passenger = db.get(User, a.passenger_id) if a.passenger_id else None
     data["passenger_name"] = passenger.name if passenger else a.guest_name
     # Precise locations and phones are shared only with the parties after confirmation.

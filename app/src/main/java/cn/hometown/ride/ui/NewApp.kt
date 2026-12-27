@@ -76,7 +76,11 @@ import cn.hometown.ride.data.*
                     else SearchHome(state, vm, origin, { origin = it }, destination, { destination = it }, date, { date = it }, people, { people = it }, open)
                 }
                 composable("results") { Column { PageBar("顺路行程", back); DiscoveryResults(state, vm, false, origin, { origin = it }, destination, { destination = it }, date, { date = it }, open, people) } }
+                composable("drivers") { DriversScreen(state, vm, back, open) }
+                composable("driver/{id}") { e -> DriverScheduleScreen(e.arguments?.getString("id")?.toIntOrNull() ?: 0, state, vm, back) }
                 composable("publish") { PublishScreen(state, vm, back) }
+                composable("edit-trip/{id}") { e -> state.myTrips.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { PublishScreen(state, vm, back, editTrip = it) } ?: MissingPage(back) }
+                composable("edit-demand/{id}") { e -> state.myDemands.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { PublishScreen(state, vm, back, editDemand = it) } ?: MissingPage(back) }
                 composable("plans") { JourneyIndex(state, vm, open) }
                 composable("notices") { NoticesScreen(state, vm) }
                 composable("me") { AccountHome(state, vm, open) }
@@ -128,6 +132,7 @@ import cn.hometown.ride.data.*
                 IconButton(onClick = { setPeople(people + 1) }, enabled = people < 7) { Icon(Icons.Outlined.Add, "增加人数") }
             }
             ActionButton(onClick = { open("results") }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) { Text("查找顺路行程") }
+            TextButton(onClick = { open("drivers") }, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("按车主找车") }
             TextButton(onClick = { open("publish") }, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("发布乘车需求") }
             HorizontalDivider(color = Border)
             MenuRow("定期往返", "${state.myDemands.map { it.group_id }.distinct().size} 份出行计划") { open("calendar") }

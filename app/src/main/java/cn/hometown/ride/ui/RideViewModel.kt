@@ -21,7 +21,8 @@ data class RideState(
     val drivers: List<User> = emptyList(), val candidates: List<User> = emptyList(), val adminUsers: List<User> = emptyList(),
     val profile: User? = null, val places: List<Place> = emptyList(),
     val interests: List<Interest> = emptyList(), val routeSummary: List<RouteSummary> = emptyList(),
-    val history: List<HistoryEntry> = emptyList(), val historyId: Int? = null, val routeTripId: Int? = null
+    val history: List<HistoryEntry> = emptyList(), val historyId: Int? = null, val routeTripId: Int? = null,
+    val discoverDrivers: List<DiscoverDriver> = emptyList(), val driverSchedule: DriverSchedule? = null
 )
 
 class RideViewModel(app: Application) : AndroidViewModel(app) {
@@ -115,6 +116,22 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
     fun history(id: Int) = task(refresh = false) {
         val rows = repository.decode<List<HistoryEntry>>(repository.get("agreements/$id/history"))
         mutable.update { it.copy(history = rows, historyId = id) }
+    }
+    fun discoverDrivers(q: String = "", date: String = "", favoritesFirst: Boolean = false) = task(refresh = false) {
+        val rows = repository.decode<List<DiscoverDriver>>(repository.get("drivers/discover", buildMap {
+            put("q", q); if (date.isNotBlank()) put("date", date); put("favorites_first", favoritesFirst.toString())
+        }))
+        mutable.update { it.copy(discoverDrivers = rows) }
+    }
+    fun driverSchedule(id: Int) = task(refresh = false) {
+        mutable.update { it.copy(driverSchedule = repository.decode(repository.get("drivers/$id/schedule"))) }
+    }
+    fun favoriteDriver(id: Int, active: Boolean, q: String, date: String, favoritesFirst: Boolean) = task(success = if (active) "已取消红心" else "已标记红心", refresh = false) {
+        if (active) repository.delete("me/favorite-drivers/$id") else repository.put("me/favorite-drivers/$id", emptyMap<String, String>())
+        val rows = repository.decode<List<DiscoverDriver>>(repository.get("drivers/discover", buildMap {
+            put("q", q); if (date.isNotBlank()) put("date", date); put("favorites_first", favoritesFirst.toString())
+        }))
+        mutable.update { it.copy(discoverDrivers = rows, driverSchedule = it.driverSchedule?.let { s -> if (s.driver.id == id) s.copy(favorite = !active) else s }) }
     }
     fun createAndApply(trip: Trip, people: Int, pickup: String, dropoff: String, phone: Boolean, onSuccess: () -> Unit = {}) = task("申请已发送，车主确认后才算约好", onSuccess = onSuccess) {
         val existing = mutable.value.myDemands.firstOrNull { it.date == trip.date && it.origin == trip.origin && it.destination == trip.destination && it.status in listOf("open", "matched") }

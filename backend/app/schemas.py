@@ -26,6 +26,14 @@ class TripCreate(BaseModel):
     note: str = Field(default="", max_length=1000)
 
 
+class TripUpdate(TripCreate):
+    pass
+
+
+class TripBatchCreate(BaseModel):
+    items: list[TripCreate] = Field(min_length=1, max_length=60)
+
+
 class DemandItem(BaseModel):
     date: date
     time_window: str = Field(min_length=1, max_length=50)
@@ -41,6 +49,11 @@ class DemandCreate(BaseModel):
     visibility: Literal["all", "drivers", "selected"] = "all"
     selected_drivers: list[int] = Field(default_factory=list, max_length=50)
     items: list[DemandItem] = Field(min_length=1, max_length=60)
+
+
+class DemandUpdate(DemandItem):
+    visibility: Literal["all", "drivers", "selected"] = "all"
+    selected_drivers: list[int] = Field(default_factory=list, max_length=50)
 
 
 class Apply(BaseModel):
@@ -82,3 +95,11 @@ class TextBody(BaseModel):
         if not value.strip():
             raise ValueError("内容不能为空")
         return value.strip()
+
+
+class NoticeRead(BaseModel):
+    category: Literal["request", "change", "account", "other"] | None = None
+
+
+class PushRequest(BaseModel):
+    occurrence_id: int

@@ -18,9 +18,14 @@ def future(day):
         raise HTTPException(400, "不能操作已过去的出行日期")
 
 
-def notify(db, user_id, text):
+NOTICE_CATEGORIES = ("request", "change", "account", "other")
+
+
+def notify(db, user_id, text, category="other"):
+    if category not in NOTICE_CATEGORIES:
+        raise ValueError(f"unknown notice category: {category}")
     if user_id:
-        db.add(Notice(user_id=user_id, text=text))
+        db.add(Notice(user_id=user_id, text=text, category=category))
 
 
 def audit(db, actor, agreement, text):
@@ -48,6 +53,9 @@ def reserve(db, trip_id, people):
 def confirm(db: Session, agreement_id: int, user: User):
     a = get(db, Agreement, agreement_id)
     trip = get(db, Trip, a.trip_id)
+    # Serialize with trip edits before reading/using the trip fields.
+    db.execute(select(Trip).where(Trip.id == trip.id).with_for_update())
+    db.refresh(trip)
     owner = get(db, User, trip.driver_id)
     if owner.blocked or owner.role != "driver" or owner.driver_status != "approved":
         raise HTTPException(409, "车主账号暂不可承接新的乘车约定")
@@ -78,8 +86,8 @@ def confirm(db: Session, agreement_id: int, user: User):
         others = db.scalars(select(Agreement).where(Agreement.occurrence_id == a.occurrence_id, Agreement.id != a.id, Agreement.status == "pending")).all()
         for other in others:
             other.status = "withdrawn"
-            notify(db, get(db, Trip, other.trip_id).driver_id, "一份待处理申请已在其他行程约好，已自动撤回。")
-    notify(db, a.passenger_id, f"已约好：{trip.date} {trip.origin} → {trip.destination}。接人时间可稍后补充。")
+            notify(db, get(db, Trip, other.trip_id).driver_id, "一份待处理申请已在其他行程约好，已自动撤回。", "change")
+    notify(db, a.passenger_id, f"已约好：{trip.date} {trip.origin} → {trip.destination}。接人时间可稍后补充。", "change")
     audit(db, user, a, "确认乘车，计入座位")
     db.flush()
     db.refresh(a)
@@ -114,6 +122,6 @@ def cancel(db, a, user, reason="取消乘车约定"):
             get(db, Occurrence, a.occurrence_id).status = "open"
     for transfer in db.scalars(select(Transfer).where(Transfer.agreement_id == a.id, Transfer.status == "pending")):
         transfer.status = "cancelled"
-    notify(db, a.passenger_id, f"{trip.date}：{reason}，如仍需出行可继续找车。")
-    notify(db, trip.driver_id, f"{trip.date}：{reason}。")
+    notify(db, a.passenger_id, f"{trip.date}：{reason}，如仍需出行可继续找车。", "change")
+    notify(db, trip.driver_id, f"{trip.date}：{reason}。", "change")
     audit(db, user, a, reason)

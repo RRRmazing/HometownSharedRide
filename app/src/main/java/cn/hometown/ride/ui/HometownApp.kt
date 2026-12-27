@@ -1,6 +1,7 @@
 package cn.hometown.ride.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -58,19 +59,36 @@ import cn.hometown.ride.data.displayTime
 }
 
 @Composable fun NoticesScreen(state: RideState, vm: RideViewModel) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(RideSpace.page), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionTitle("消息")
-        Row { TextButton(onClick = vm::refresh, enabled = !state.busy) { Text("刷新") }; TextButton(onClick = { vm.post("notices/read", success = "已全部标为已读") }, enabled = !state.busy) { Text("全部已读") } }
-        if (state.notices.isEmpty()) EmptyState("暂无新消息。约定有进展时，会在这里通知你。")
-        state.notices.forEach { n -> Panel {
-            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Outlined.NotificationsNone, null, tint = Brand, modifier = Modifier.size(20.dp))
-                Text("出行动态", style = MaterialTheme.typography.labelLarge)
-                if (!n.read) Tag("未读")
+    var tab by rememberSaveable { mutableStateOf("all") }
+    val categories = listOf("all" to "全部", "request" to "约车请求", "change" to "行程变动", "account" to "账号", "other" to "其他")
+    val visible = state.notices.filter { tab == "all" || it.category == tab }
+    val unreadInTab = visible.count { !it.read }
+    Column(Modifier.fillMaxSize()) {
+        PageBar("消息", action = {
+            IconButton(onClick = vm::refresh, enabled = !state.busy) { Icon(Icons.Outlined.Refresh, "刷新消息") }
+            TextButton(onClick = {
+                val label = categories.firstOrNull { it.first == tab }?.second ?: "全部"
+                val body = if (tab == "all") emptyMap<String, String>() else mapOf("category" to tab)
+                vm.post("notices/read", body, if (tab == "all") "已将全部消息标为已读" else "已将「$label」标为已读")
+            }, enabled = !state.busy && unreadInTab > 0) { Text("全部已读") }
+        })
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            categories.forEach { (value, label) ->
+                val unread = state.notices.count { !it.read && (value == "all" || it.category == value) }
+                FilterChip(selected = tab == value, onClick = { tab = value }, label = { Text(if (unread > 0) "$label $unread" else label) }, modifier = Modifier.testTag("notice-$value"))
             }
-            Text(n.text)
-            Text(displayTime(n.created_at), color = TextSecondary, style = MaterialTheme.typography.labelSmall)
-        } }
-
+        }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = RideSpace.page, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (visible.isEmpty()) EmptyState("暂无该分类消息。约定有进展时，会在这里通知你。")
+            visible.forEach { n -> Panel {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Outlined.NotificationsNone, null, tint = Brand, modifier = Modifier.size(20.dp))
+                    Text("出行动态", style = MaterialTheme.typography.labelLarge)
+                    if (!n.read) Tag("未读")
+                }
+                Text(n.text)
+                Text(displayTime(n.created_at), color = TextSecondary, style = MaterialTheme.typography.labelSmall)
+            } }
+        }
     }
 }

@@ -88,8 +88,8 @@ class RedesignJourneyTest : NativeUiHarness() {
         login("13800000009"); click("成员管理"); click("PhoneDriver")
         click("通过准入"); click("确认", scroll = false); find("已通过车主准入", partial = true); screenshot("15-admin-approved"); logout(admin = true)
         login("13900000111"); click("发布车主行程")
-        fill("出发区域（公开展示）", "NewTown"); fill("到达区域（公开展示）", "NewCity"); click("下一步")
-        fill("行程说明（行李、沿途区域等）", "Small bags welcome"); click("发布车主行程")
+        fill("出发区域（公开展示）", "NewTown"); fill("到达区域（公开展示）", "NewCity")
+        fill("备注（选填）", "Small bags welcome"); click("发布车主行程")
         rootPage(); nav("行程"); find("NewTown"); screenshot("16-converted-driver")
         status("Native navigation, confirmation, offline de-duplication, transfer, calendar, publishing and role admission passed")
     }

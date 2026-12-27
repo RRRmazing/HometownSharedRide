@@ -58,13 +58,18 @@ try {
     $result = & $adbPath -P $AdbPort -s $Serial shell am instrument -w -e class cn.hometown.ride.RedesignJourneyTest -e backendUrl "http://127.0.0.1:$ApiPort/" cn.hometown.ride.debug.test/androidx.test.runner.AndroidJUnitRunner | Tee-Object -FilePath (Join-Path $resultPath 'instrumentation.txt')
     $passed = ($result -join "`n") -match 'OK \(1 test\)'
     $layoutPassed = $false
+    $featurePassed = $false
     if ($passed) {
         $layout = & $adbPath -P $AdbPort -s $Serial shell am instrument -w -e class cn.hometown.ride.RedesignLayoutTest -e backendUrl "http://127.0.0.1:$ApiPort/" cn.hometown.ride.debug.test/androidx.test.runner.AndroidJUnitRunner | Tee-Object -FilePath (Join-Path $resultPath 'layout-instrumentation.txt')
         $layoutPassed = ($layout -join "`n") -match 'OK \(1 test\)'
     }
-    $passed = $passed -and $layoutPassed
+    if ($layoutPassed) {
+        $feature = & $adbPath -P $AdbPort -s $Serial shell am instrument -w -e class cn.hometown.ride.FeatureJourneyTest -e backendUrl "http://127.0.0.1:$ApiPort/" cn.hometown.ride.debug.test/androidx.test.runner.AndroidJUnitRunner | Tee-Object -FilePath (Join-Path $resultPath 'feature-instrumentation.txt')
+        $featurePassed = ($feature -join "`n") -match 'OK \(1 test\)'
+    }
+    $passed = $passed -and $layoutPassed -and $featurePassed
     & $adbPath -P $AdbPort -s $Serial pull /sdcard/Android/data/cn.hometown.ride.debug/files/. $resultPath
-    [ordered]@{ date=(Get-Date -Format o); passed=$passed; layoutPassed=$layoutPassed; database=$database; serial=$Serial; apkSha256=(Get-FileHash app/build/outputs/apk/debug/app-debug.apk -Algorithm SHA256).Hash; type='isolated-emulator'; apiPort=$ApiPort } | ConvertTo-Json | Set-Content (Join-Path $resultPath 'summary.json') -Encoding utf8
+    [ordered]@{ date=(Get-Date -Format o); passed=$passed; layoutPassed=$layoutPassed; featurePassed=$featurePassed; database=$database; serial=$Serial; apkSha256=(Get-FileHash app/build/outputs/apk/debug/app-debug.apk -Algorithm SHA256).Hash; type='isolated-emulator'; apiPort=$ApiPort } | ConvertTo-Json | Set-Content (Join-Path $resultPath 'summary.json') -Encoding utf8
     if (-not $passed) { throw "Native UI integration failed. Results: $resultPath" }
     Write-Output "Native UI integration passed. Results: $resultPath"
 } finally {

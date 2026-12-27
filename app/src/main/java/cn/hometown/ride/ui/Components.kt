@@ -105,6 +105,14 @@ private fun shortLabel(label: String) = when (label) {
         keyboardOptions = KeyboardOptions(keyboardType = if (numeric) KeyboardType.Number else if (label == "后端服务地址") KeyboardType.Uri else KeyboardType.Text))
 }
 
+@Composable fun RemarkField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
+    OutlinedTextField(value, { onChange(it.take(1000)) }, modifier.fillMaxWidth().testTag("行程备注"),
+        label = { Text("备注（选填）") },
+        placeholder = { Text("备注：行李情况、沿途可停靠区域、是否可带宠物等（选填）", color = TextSecondary) },
+        shape = MaterialTheme.shapes.small, minLines = 3, maxLines = 6,
+        colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = CardSurface, focusedContainerColor = CardSurface, unfocusedBorderColor = Border))
+}
+
 @Composable fun DateField(value: String, onChange: (String) -> Unit, label: String = "出行日期") {
     val context = LocalContext.current
     SecondaryButton(onClick = {

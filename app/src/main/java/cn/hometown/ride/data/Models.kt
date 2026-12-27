@@ -11,10 +11,12 @@ data class User(val id: Int = 0, val name: String = "", val phone: String = "", 
     val isPassenger get() = role == "passenger"
     val isAdmin get() = role == "admin"
 }
+data class DiscoverDriver(val id: Int = 0, val name: String = "", val role: String = "", val driver_status: String = "", val vehicle: String = "", val activity: Double = 0.0, val favorite: Boolean = false, val next_trip_date: String = "", val trip_count: Int = 0, val recent_agreements: Int = 0, val completed_agreements: Int = 0, val upcoming_open_trips: Int = 0)
+data class DriverSchedule(val driver: User = User(), val trips: List<Trip> = emptyList(), val activity: Double = 0.0, val favorite: Boolean = false, val recent_agreements: Int = 0, val completed_agreements: Int = 0, val upcoming_open_trips: Int = 0)
 data class Vouch(val name: String, val note: String)
 data class Auth(val token: String, val user: User)
 data class Trip(val id: Int, val driver_id: Int, val driver_name: String, val date: String, val time_window: String, val origin: String, val destination: String, val capacity: Int, val reserved: Int, val remaining: Int, val status: String, val note: String, val updated_at: String)
-data class Demand(val id: Int, val group_id: Int, val owner_id: Int, val passenger_name: String, val date: String, val time_window: String, val origin: String, val destination: String, val people: Int, val visibility: String, val status: String, val pickup: String = "", val dropoff: String = "") {
+data class Demand(val id: Int, val group_id: Int, val owner_id: Int, val passenger_name: String, val date: String, val time_window: String, val origin: String, val destination: String, val people: Int, val visibility: String, val status: String, val pickup: String = "", val dropoff: String = "", val selected_drivers: List<Int> = emptyList()) {
     constructor() : this(id = 0, group_id = 0, owner_id = 0, passenger_name = "", date = "", time_window = "",
         origin = "", destination = "", people = 0, visibility = "", status = "")
 }
@@ -24,7 +26,7 @@ data class Agreement(val id: Int, val trip_id: Int, val driver_id: Int, val pass
         passenger_name = "", driver_name = "", date = "", time_window = "", origin = "", destination = "",
         people = 0, status = "", source = "")
 }
-data class Notice(val id: Int, val text: String, val read: Boolean, val created_at: String)
+data class Notice(val id: Int, val text: String, val read: Boolean, val created_at: String, val category: String = "other")
 data class Post(val id: Int, val name: String, val text: String, val created_at: String)
 data class Transfer(val id: Int, val agreement_id: Int, val target_trip_id: Int, val target_driver_id: Int, val date: String, val people: Int, val status: String, val note: String, val origin: String, val destination: String)
 data class Place(val title: String, val address: String, val latitude: Double, val longitude: Double)

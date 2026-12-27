@@ -169,3 +169,52 @@
   - Debug：`HometownSharedRide-1.1.0-debug.apk`，SHA-256 `5C795AD2027CB0EAF98B522E997573B91C502226D6EDC63ABDD2F21FF7C2D475`，约 101.6 MB（高德 native 库使体积增加约 58 MB）。
   - devicecheck：`HometownSharedRide-1.1.0-devicecheck.apk`，SHA-256 `6B82079E7A7BFC1A70DAB178335270C142ECFDC6536CA44374E2FCCC0C254D5A`，约 100.8 MB。
 - **尚未验证**：没有真实 Key，因此高德在线底图、地点输入提示和真实账号授权未在设备上验收；高德 SDK 只有 ARM native 地图库，x86_64 模拟器无法运行在线地图，需要用户在真机上填写 Key 后重建安装包验收。真机 `Download/` 中仍是 03:34 推送的旧的非高德包（SHA-256 `92845A...`），本次没有把无 Key 新包推给用户；等用户填好 Key、重建后再推送新的 deviceCheck 包。
+
+## 9. 05:15 后补齐三项需求与行程备注
+
+用户追问“为什么卡住了”后，确认不是技术阻塞，而是上一轮把方案停在等确认；随后直接按方案实现了三项需求和车主发布行程备注框。
+
+### 实现内容
+
+- **行程/需求编辑**
+  - 后端 `PUT /trips/{id}`、`PUT /demands/{id}`：仅本人、仅在规则内可编辑。
+  - 行程：已取消/已过去/有完成记录不可编辑；有待确认或已确认约定时禁止改日期、时间、起终点；容量可在 1—7 且不低于已占座位数时调整；备注可改。
+  - 需求：仅 `open` 且该次需求没有待确认/已确认约定时可改日期、时间、路线、人数、接送地点、可见范围、指定车主；只改单次 Occurrence，不改同组其他日期；`matched/completed/cancelled` 不可改。
+  - 约定新增 `date/time_window/origin/destination` 快照（迁移 `f1a2b3c4d5e6`），之后编辑行程不会改写历史约定展示；新约定和手机补记创建时写入快照，接替成功时更新为目标行程快照。
+  - 并发：编辑对 Trip/Occurrence 加行锁并重查活动约定；确认、申请、承接邀请、补记也加行程锁/刷新，保持原来的锁顺序；后端新增编辑/快照测试，PostgreSQL 并发回归通过。
+  - Android：名单页“编辑行程”、需求详情“编辑”；复用 `PublishScreen` 编辑模式并预填；只修改单条需求，不暴露周数/往返结构修改。
+- **发布行程备注与批量预排**
+  - 车主发布行程改为单页表单，新增“备注（选填）”多行框，灰色占位提示为“备注：行李情况、沿途可停靠区域、是否可带宠物等（选填）”；仍保存 `Trip.note`，不新增字段。
+  - 车主发布页增加“每周同一天重复，共几周（1—8）”，大于 1 时调用 `POST /trips/batch` 一次创建多趟独立行程（事务内全成或全败）；编辑行程时隐藏重复字段。
+- **车主列表、活跃度、红心、筛选与推送**
+  - 新表 `driver_favorites`（`passenger_id/driver_id` 唯一）；`PUT/DELETE /me/favorite-drivers/{id}`，仅乘客可点红心，不能收藏非已通过/停用车手；红心只影响本人排序，不公开、不通知车主、不改变审核结果。
+  - `GET /drivers/discover?q=&date=&favorites_first=`：只返回已通过且未停用的车主；`q` 匹配车主姓名/车辆；`date` 只保留该日有未取消行程（open/paused）的车主；支持红心车主分组置顶。
+  - 活跃度公式实现在后端 `driver_activity`：`100 × (0.4×min(近30天 confirmed/completed 约定数,10)/10 + 0.3×min(近90天 completed 约定数,10)/10 + 0.3×min(未来30天 open 行程数,5)/5)`；同分按下一次行程日期、车主 ID 排序；接口返回分项计数便于解释。
+  - `GET /drivers/{id}/schedule`：返回车主公开信息、活跃度、红心和未来 open/paused 行程，按 `date, id` 升序；Android 新增“找车首页 → 按车主找车”入口、车主列表页、车主行程页。
+  - `POST /trips/{id}/push-requests`（body `occurrence_id`）：乘客把自己的 open 同日需求推送给目标车主，创建 `source=passenger_push` 的 pending 约定，不占座；车主在约定详情用“纳入行程/不纳入”确认或拒绝；确认复用原子占座、需求 matched、其他待确认撤回、通知与历史逻辑。显式推送视为乘客对该车主的一次性授权，即使原需求为“指定车主”也可推送；精确地点/电话仍只在确认后开放。重复推送同一行程/需求返回已有约定。
+  - 车主列表页红心按钮、搜索框（姓名/车辆）、日期筛选、“红心车主优先”筛选芯片；车主行程页展示活跃度分项和可推送的需求入口。
+- **消息分类与按分类全部已读**
+  - `Notice.category`（迁移同 `f1a2b3c4d5e6`）：`request` 约车请求、`change` 行程变动、`account` 账号、`other` 其他/旧数据；全部 `notify()` 调用点已写入分类。
+  - `GET /notices?category=...` 支持按分类；`POST /notices/read` body 选项 `category`，不传/`{}` 标记全部，传分类则只标记当前用户该分类；`/notices` 返回 `category`。
+  - Android 消息页顶部右侧“刷新”和“全部已读”，下方横向可滚动标签 `全部/约车请求/行程变动/账号/其他`；当前标签标签显示未读数；全部已读只作用于当前标签（“全部”下才是全量），旧通知默认归“其他”。
+
+### 本次验证（2026-12-28 05:15–05:40）
+
+- 后端：SQLite 全量 **43 passed**；独立 PostgreSQL 测试库 `test_features_20261228` 全量 **43 passed**（51.68 秒）；最新迁移 `f1a2b3c4d5e6` 在专用 PostgreSQL 库升级成功，`alembic check` 输出 `No new upgrade operations detected.`。
+- Android：`:app:assembleDebug`、`:app:assembleDeviceCheck`、`:app:assembleDebugAndroidTest`、`:app:lintDebug`、`:app:testDebugUnitTest` 通过；`Build-Android.ps1` 49 秒，Lint **0 errors / 18 warnings**，单元测试 3 项通过。
+- 模拟器（`emulator-5556`，ADB 5038，独立数据库 `test_android_20261228_053522`，无高德 Key 的 Debug APK）：`scripts/Test-Android.ps1` 三轮测试全部通过；结果目录 `artifacts/redesign/20261228_053522/`：
+  - `RedesignJourneyTest` `OK (1 test)`，130.346 秒；
+  - `RedesignLayoutTest` `OK (1 test)`，39.555 秒；
+  - 新增 `FeatureJourneyTest` `OK (1 test)`，45.619 秒（注册新乘客、发布并编辑需求、编辑车主行程与备注、消息分类及当前分类全部已读、找车主、按日期/活跃度列表、红心提示、推送需求、车主“纳入行程”、核对座位和需求 matched）。
+  - `summary.json`：`passed=true, layoutPassed=true, featurePassed=true, apkSha256=10FC17FF0D2D5172900376E6A1B0BDC28DE5D0ECA1CE97CB76355286CAA0E639`；新截图 `30-driver-list.png`、`31-driver-schedule.png`、`32-notice-category.png` 已人工查看。
+- 最新产物（未配置高德 Key）：
+  - Debug `artifacts/HometownSharedRide-1.1.0-debug.apk`，SHA-256 `10FC17FF0D2D5172900376E6A1B0BDC28DE5D0ECA1CE97CB76355286CAA0E639`，约 101.6 MB。
+  - deviceCheck `artifacts/HometownSharedRide-1.1.0-devicecheck.apk`，SHA-256 `E9B849F51E4C3C20EE588CD79B6E8E174392885FC027A0B498A201495BAFF999`，约 100.8 MB。
+
+### 边界与注意事项
+
+- 车主行程列表没有增加结构化 `start_time`，因此同日行程按日期 + ID 排序（不做自由文本时间解析）；搜索只按车主姓名/车辆，不按线路关键词。这是本次按简化方案实现，后续可再加。
+- 没有任何活动约定的限制是**待确认/已确认**；已取消/已拒绝/已撤回的历史约定因有快照不受后续编辑影响。已存在完成约定的行程不可编辑。
+- “全部已读”在“全部”标签下发送空对象标记全部；在具体标签下只标记该分类；标签未读数由客户端已加载的最近 200 条通知计算。
+- 高德 Key 仍需用户本地填写；`local.properties`/`.env` 已被忽略，无真实 Key 入库。真机 Download 里的旧 APK 尚未替换为包含新功能/高德的版本；需用户配置 Key 并重建后端/客户端后再验证在线地图。
+- 本机 18001 端口上的旧后端进程仍可能在运行旧代码；使用新功能前需重启后端并执行 `alembic upgrade head`（`Start-PostgresDemo.ps1`/`Start-Demo.ps1` 会自动迁移）。

@@ -97,6 +97,12 @@ class Agreement(Base):
     people: Mapped[int] = mapped_column(Integer)
     status: Mapped[str] = mapped_column(String(20), default="pending")
     source: Mapped[str] = mapped_column(String(20), default="app")
+    # Immutable snapshot of the trip at agreement creation/transfer time so a
+    # later trip edit cannot rewrite what the two parties agreed to.
+    date: Mapped[str] = mapped_column(String(10), default="")
+    time_window: Mapped[str] = mapped_column(String(50), default="")
+    origin: Mapped[str] = mapped_column(String(100), default="")
+    destination: Mapped[str] = mapped_column(String(100), default="")
     pickup: Mapped[str] = mapped_column(String(300), default="")
     dropoff: Mapped[str] = mapped_column(String(300), default="")
     pickup_time: Mapped[str] = mapped_column(String(50), default="")
@@ -120,7 +126,17 @@ class Notice(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     text: Mapped[str] = mapped_column(Text)
     read: Mapped[bool] = mapped_column(default=False)
+    category: Mapped[str] = mapped_column(String(20), default="other")
     created_at: Mapped[str] = mapped_column(String(40), default=now)
+
+
+class DriverFavorite(Base):
+    __tablename__ = "driver_favorites"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    passenger_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    driver_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[str] = mapped_column(String(40), default=now)
+    __table_args__ = (UniqueConstraint("passenger_id", "driver_id"),)
 
 
 class Interest(Base):

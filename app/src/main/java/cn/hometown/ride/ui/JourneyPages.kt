@@ -95,7 +95,11 @@ import java.time.YearMonth
             Text("约定 #${a.id}", color = TextSecondary, style = MaterialTheme.typography.labelMedium)
             RouteLine(a.origin, a.destination)
             Text("${if (owner) "乘客 ${a.passenger_name}" else "车主 ${a.driver_name}"} · ${a.people} 人", style = MaterialTheme.typography.titleMedium)
-            if (a.status == "pending") Text(if (a.source == "driver_offer") "等待乘客同意 · 暂不占座" else "等待车主确认 · 暂不占座", color = TextSecondary)
+            if (a.status == "pending") Text(when (a.source) {
+                "driver_offer" -> if (owner) "等待乘客同意 · 暂不占座" else "等待你同意 · 暂不占座"
+                "passenger_push" -> if (owner) "乘客推送 · 等待你审核 · 暂不占座" else "等待车主审核 · 暂不占座"
+                else -> if (owner) "等待你确认 · 暂不占座" else "等待车主确认 · 暂不占座"
+            }, color = TextSecondary)
             if (a.status in listOf("confirmed", "completed")) {
                 if (a.pickup.isNotBlank() || a.dropoff.isNotBlank()) RouteLine(a.pickup.ifBlank { "上车地点待补" }, a.dropoff.ifBlank { "下车地点待补" })
                 if (a.note.isNotBlank()) Text(a.note)
@@ -111,8 +115,8 @@ import java.time.YearMonth
             if (a.status in listOf("pending", "confirmed")) TextButton(onClick = { confirm = "仅取消这一次约定。已确认的座位会释放，相关需求恢复找车。" to { vm.post("agreements/${a.id}/cancel", success = "本次约定已取消") } }, enabled = !state.busy) { Text("取消这次约定", color = Danger) }
         }
         if (canConfirm) Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            SecondaryButton(onClick = { confirm = "确定告知对方无法承接这一次出行？" to { vm.post("agreements/${a.id}/reject", success = "已告知对方") } }, enabled = !state.busy) { Text(if (owner) "无法接" else "不合适") }
-            ActionButton(onClick = { confirm = "确认后建立乘车约定，计入 ${a.people} 个座位。" to { vm.post("agreements/${a.id}/confirm", success = "已约好，接人时间可以后补") } }, enabled = !state.busy, modifier = Modifier.weight(1f)) { Text(if (owner) "可以接" else "同意乘坐") }
+            SecondaryButton(onClick = { confirm = "确定告知对方无法承接这一次出行？" to { vm.post("agreements/${a.id}/reject", success = "已告知对方") } }, enabled = !state.busy) { Text(if (a.source == "passenger_push") "不纳入" else if (owner) "无法接" else "不合适") }
+            ActionButton(onClick = { confirm = "确认后建立乘车约定，计入 ${a.people} 个座位。" to { vm.post("agreements/${a.id}/confirm", success = "已约好，接人时间可以后补") } }, enabled = !state.busy, modifier = Modifier.weight(1f)) { Text(if (a.source == "passenger_push") "纳入行程" else if (owner) "可以接" else "同意乘坐") }
         }
     }
     confirm?.let { (text, action) -> ConfirmDialog("核对安排", text, { confirm = null }, action) }
@@ -121,7 +125,7 @@ import java.time.YearMonth
 @Composable fun DriverRoster(t: Trip, state: RideState, vm: RideViewModel, back: () -> Unit, open: (String) -> Unit) {
     var confirm by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
-        PageBar("乘客名单", back)
+        PageBar("乘客名单", back, action = { if (t.status != "cancelled") TextButton(onClick = { open("edit-trip/${t.id}") }) { Text("编辑行程") } })
         LightHeading("${t.date} · ${t.time_window}", "已约 ${t.reserved} 人 · 余 ${t.remaining} 座")
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 20.dp)) {
             item { Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { Text("行程 #${t.id}", color = TextSecondary, style = MaterialTheme.typography.labelMedium); RouteLine(t.origin, t.destination); TripStatusTag(t.status); if (t.note.isNotBlank()) Text(t.note) } }
@@ -212,7 +216,7 @@ import java.time.YearMonth
 @Composable fun DemandDetails(d: Demand, state: RideState, vm: RideViewModel, back: () -> Unit, open: (String) -> Unit) {
     var confirm by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
-        PageBar("这一次出行", back)
+        PageBar("这一次出行", back, action = { if (d.status == "open") TextButton(onClick = { open("edit-demand/${d.id}") }) { Text("编辑") } })
         LightHeading("${d.date} · ${statusText(d.status)}", d.time_window)
         DetailBody {
             Text("需求 #${d.id}", color = TextSecondary, style = MaterialTheme.typography.labelMedium)
