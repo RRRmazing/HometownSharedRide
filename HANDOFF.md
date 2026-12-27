@@ -152,7 +152,7 @@
 
 - `local.properties` 与 `.env` 均已被 `.gitignore` 忽略（`git check-ignore -v` 分别指向 `.gitignore:7` 和 `.gitignore:6`），`git ls-files` 中没有任何 `.env`、`local.properties`、`*.jks`、`*.keystore`。
 - 仓库只保留 `.env.example`、`local.properties.example` 的占位符；源码和文档里只有变量名及占位符，没有真实 Key。
-- 当前工作区不存在 `.env`，也不存在 `local.properties`（或者没有 `amap.android.key`）；用户需按 README“地图配置”在本地新建。不要把真实 Key 写入 `.example`、README、测试、日志或提交历史，也不要用 `git add -f` 强制添加被忽略文件。
+- 第 8 节记录时（06:00 前）工作区不存在 `.env` 或 `local.properties`；06:00 后用户提供了高德 Android 平台 Key，已只写入被忽略的本地 `local.properties`（`.env` 仍未创建，Web 服务 Key 仍缺），详见第 10 节。不要把真实 Key 写入 `.example`、README、测试、日志或提交历史，也不要用 `git add -f` 强制添加被忽略文件。
 
 ### 用户本地填写方式
 
