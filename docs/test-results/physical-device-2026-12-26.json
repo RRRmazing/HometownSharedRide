@@ -1,0 +1,27 @@
+{
+  "date": "2026-12-26T21:55:57.3423458+08:00",
+  "manufacturer": "Xiaomi",
+  "model": "23113RKC6C",
+  "android": "16",
+  "sdk": "36",
+  "package": "cn.hometown.ride.devicecheck",
+  "apkSha256": "56ADB6D5A6DC8BB26073D7B7C392F9BA09A7B923DCE818FB88E74DDEB3CC570D",
+  "database": "hometown_device_test_20261226_215404_6b8216",
+  "backendPort": 18001,
+  "backendPid": 10380,
+  "passed": true,
+  "runner": "platform-accessibility-instrumentation",
+  "displayBefore": [
+    "Physical size: 1440x3200",
+    "Physical density: 560",
+    "1.0"
+  ],
+  "displayAfter": [
+    "Physical size: 1440x3200",
+    "Physical density: 560",
+    "1.0"
+  ],
+  "displayPreserved": true,
+  "originalAppPathPreserved": true,
+  "note": "Phone test uses an isolated package and PostgreSQL database. No phone display settings are modified."
+}

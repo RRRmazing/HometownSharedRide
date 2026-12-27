@@ -20,7 +20,8 @@ data class RideState(
     val notices: List<Notice> = emptyList(), val posts: List<Post> = emptyList(),
     val drivers: List<User> = emptyList(), val candidates: List<User> = emptyList(), val adminUsers: List<User> = emptyList(),
     val profile: User? = null, val places: List<Place> = emptyList(),
-    val interests: List<Interest> = emptyList(), val routeSummary: List<RouteSummary> = emptyList()
+    val interests: List<Interest> = emptyList(), val routeSummary: List<RouteSummary> = emptyList(),
+    val history: List<HistoryEntry> = emptyList(), val historyId: Int? = null, val routeTripId: Int? = null
 )
 
 class RideViewModel(app: Application) : AndroidViewModel(app) {
@@ -54,6 +55,7 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun loadAll() {
         val user = repository.decode<User>(repository.get("me"))
+        val profileId = mutable.value.profile?.id.takeIf { mutable.value.user?.id == user.id }
         // Publish one complete snapshot so a failed refresh cannot mix accounts or versions.
         val next = RideState(initialized = true, busy = true, server = repository.baseUrl, user = user,
             trips = if (!user.isAdmin) repository.decode(repository.get("trips")) else emptyList(), demands = if (user.isDriver) repository.decode(repository.get("demands")) else emptyList(),
@@ -63,12 +65,13 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
             notices = repository.decode(repository.get("notices")), posts = repository.decode(repository.get("posts")),
             interests = repository.decode(repository.get("interests")),
             drivers = repository.decode(repository.get("drivers")),
+            profile = profileId?.let { repository.decode<User>(repository.get("users/$it")) },
             candidates = if (user.canDrive) repository.decode(repository.get("drivers/candidates")) else emptyList(),
             adminUsers = if (user.isAdmin) repository.decode(repository.get("admin/users")) else emptyList())
         mutable.value = next
     }
 
-    private fun task(success: String? = null, refresh: Boolean = true, block: suspend () -> Unit) {
+    private fun task(success: String? = null, refresh: Boolean = true, onSuccess: () -> Unit = {}, block: suspend () -> Unit) {
         if (mutable.value.busy) return
         mutable.update { it.copy(busy = true) }
         viewModelScope.launch {
@@ -76,6 +79,7 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
                 block()
                 if (refresh) loadAll()
                 if (success != null) mutable.update { it.copy(message = success) }
+                onSuccess()
             } catch (e: Exception) {
                 if (e is HttpException && e.code() == 403 && repository.token.isNotBlank()) runCatching { loadAll() }
                 handle(e)
@@ -96,8 +100,8 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
         try { repository.logout() }
         finally { mutable.value = RideState(initialized = true, server = repository.baseUrl) }
     }
-    fun post(path: String, body: Any = emptyMap<String, String>(), success: String = "已保存") = task(success) { repository.post(path, body) }
-    fun put(path: String, body: Any, success: String = "已更新并通知乘客") = task(success) { repository.put(path, body) }
+    fun post(path: String, body: Any = emptyMap<String, String>(), success: String = "已保存", onSuccess: () -> Unit = {}) = task(success, onSuccess = onSuccess) { repository.post(path, body) }
+    fun put(path: String, body: Any, success: String = "已更新并通知乘客", onSuccess: () -> Unit = {}) = task(success, onSuccess = onSuccess) { repository.put(path, body) }
     fun profile(id: Int) = task(refresh = false) { mutable.update { it.copy(profile = repository.decode(repository.get("users/$id"))) } }
     fun closeProfile() = mutable.update { it.copy(profile = null) }
     fun searchPlaces(keyword: String) = task(refresh = false) {
@@ -105,9 +109,14 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
         mutable.update { it.copy(places = places) }
     }
     fun routeSummary(tripId: Int) = task(refresh = false) {
-        mutable.update { it.copy(routeSummary = repository.decode(repository.get("trips/$tripId/route-summary"))) }
+        val rows = repository.decode<List<RouteSummary>>(repository.get("trips/$tripId/route-summary"))
+        mutable.update { it.copy(routeSummary = rows, routeTripId = tripId) }
     }
-    fun createAndApply(trip: Trip, people: Int, pickup: String, dropoff: String, phone: Boolean) = task("申请已发送，车主确认后才算约好") {
+    fun history(id: Int) = task(refresh = false) {
+        val rows = repository.decode<List<HistoryEntry>>(repository.get("agreements/$id/history"))
+        mutable.update { it.copy(history = rows, historyId = id) }
+    }
+    fun createAndApply(trip: Trip, people: Int, pickup: String, dropoff: String, phone: Boolean, onSuccess: () -> Unit = {}) = task("申请已发送，车主确认后才算约好", onSuccess = onSuccess) {
         val existing = mutable.value.myDemands.firstOrNull { it.date == trip.date && it.origin == trip.origin && it.destination == trip.destination && it.status in listOf("open", "matched") }
         require(existing?.status != "matched") { "这次出行已有约定，请先到我的安排查看" }
         val items = listOf(mapOf("date" to trip.date, "time_window" to trip.time_window, "origin" to trip.origin, "destination" to trip.destination, "people" to people, "pickup" to pickup, "dropoff" to dropoff))

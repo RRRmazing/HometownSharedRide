@@ -11,16 +11,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cn.hometown.ride.data.*
 
-@Composable fun MeScreen(state: RideState, vm: RideViewModel) {
+@Composable fun MeScreen(state: RideState, vm: RideViewModel, selectedPage: Int = 0, hideHeader: Boolean = false, onVouch: (User) -> Unit = {}) {
     val user = state.user ?: return
     var vehicle by rememberSaveable { mutableStateOf("") }
     var evidence by rememberSaveable { mutableStateOf("") }
     var post by rememberSaveable { mutableStateOf("") }
-    var page by rememberSaveable { mutableIntStateOf(0) }
-    var vouchTarget by remember { mutableStateOf<User?>(null) }
-    var vouchNote by remember { mutableStateOf("") }
+    var page by rememberSaveable(selectedPage) { mutableIntStateOf(selectedPage) }
     var confirmation by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(RideSpace.page), verticalArrangement = Arrangement.spacedBy(RideSpace.gap)) {
+        if (!hideHeader) {
         SectionTitle("你好，${user.name}", "家乡是起点，也是彼此认识的地方")
         TextButton(onClick = vm::refresh, enabled = !state.busy) { Text("刷新身份与审核状态") }
         Panel {
@@ -33,13 +32,14 @@ import cn.hometown.ride.data.*
             TextButton(onClick = { vm.profile(user.id) }, enabled = !state.busy) { Text("查看我的公开主页") }
         }
         Choices(if (user.isAdmin) listOf("社区留言", "成员管理", "账号") else if (user.isDriver) listOf("社区留言", "车辆与准入", "账号") else listOf("社区留言", "申请成为车主", "账号"), page) { page = it }
+        }
         when (page) {
             0 -> {
                 Text("家乡留言墙", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Panel {
-                    Text("交流出行经验和平台建议。不要公开电话号码、住址或他人的私人信息。", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+
                     Field("想说的话", post, { post = it.take(1000) }, lines = 3)
-                    ActionButton(onClick = { vm.post("posts", mapOf("text" to post), "留言已发布"); post = "" }, enabled = post.isNotBlank() && !state.busy) { Text("发布留言") }
+                    ActionButton(onClick = { vm.post("posts", mapOf("text" to post), "留言已发布", { post = "" }) }, enabled = post.isNotBlank() && !state.busy) { Text("发布留言") }
                 }
                 if (state.posts.isEmpty()) EmptyState("还没有留言，来分享第一条出行经验吧。")
                 state.posts.forEach { p -> Panel {
@@ -51,7 +51,7 @@ import cn.hometown.ride.data.*
             }
             1 -> if (user.isAdmin) {
                 Text("成员与车主审核", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text("默认需要 2 位已通过准入且未停用的车主提供认识依据，再由管理员核查车辆说明。", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+
                 state.adminUsers.forEach { member -> Panel {
                     Text("${member.name} · #${member.id}", fontWeight = FontWeight.Bold)
                     Text(member.phone)
@@ -73,8 +73,8 @@ import cn.hometown.ride.data.*
                     if (user.isPassenger) {
                         Field("车辆说明（车型、颜色、车牌部分信息）", vehicle, { vehicle = it })
                         Field("车辆核查说明（如何向管理员出示人车关系资料）", evidence, { evidence = it }, lines = 3)
-                        Text("车辆原始证件通过线下核查，不在公开主页展示。提交说明后，还需熟人认识依据和管理员审核。", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-                        Text("审核通过后将转换为车主身份，不能再作为乘客；请先处理完我的安排中的需求和约定。圈内成员可在车主主页电话联系你。", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+
+                        Text("审核通过后使用车主身份；先处理完活动乘客安排。", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
                         ActionButton(onClick = { vm.post("drivers/apply", mapOf("vehicle" to vehicle, "evidence" to evidence), "申请已提交，请联系圈管理员核查") }, enabled = !state.busy && vehicle.length >= 2 && evidence.length >= 5) { Text("提交准入申请") }
                     } else {
                         Text(user.vehicle.ifBlank { "暂无车辆资料" })
@@ -88,7 +88,7 @@ import cn.hometown.ride.data.*
                     state.candidates.forEach { candidate -> Panel {
                         Text(candidate.name, fontWeight = FontWeight.Bold)
                         Text(candidate.vehicle)
-                        TextButton(onClick = { vouchTarget = candidate; vouchNote = "" }) { Text("我认识这位车主") }
+                        TextButton(onClick = { onVouch(candidate) }) { Text("我认识这位车主") }
                     } }
                 }
             }
@@ -97,12 +97,23 @@ import cn.hometown.ride.data.*
                     Text("当前服务", fontWeight = FontWeight.Bold)
                     Text(state.server, color = TextSecondary)
                     Text("切换服务地址请退出后在登录页的连接设置中修改。", style = MaterialTheme.typography.bodySmall)
-                    Text("家乡顺风车 1.0.0 · 课程演示版", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                    Text("家乡顺风车 1.1.0", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
                     TextButton(onClick = { confirmation = "退出当前账号？" to vm::logout }, enabled = !state.busy) { Text("退出登录", color = MaterialTheme.colorScheme.error) }
                 }
             }
         }
     }
-    vouchTarget?.let { target -> AlertDialog(onDismissRequest = { vouchTarget = null }, title = { Text("说明你如何认识 ${target.name}") }, text = { Field("认识依据，例如同村、一起出行过", vouchNote, { vouchNote = it }, lines = 3) }, confirmButton = { TextButton(onClick = { vm.post("drivers/${target.id}/vouch", mapOf("text" to vouchNote), "认识依据已记录"); vouchTarget = null }, enabled = !state.busy && vouchNote.isNotBlank()) { Text("提交认识依据") } }, dismissButton = { TextButton(onClick = { vouchTarget = null }) { Text("返回") } }) }
     confirmation?.let { (text, action) -> ConfirmDialog("确认操作", text, { confirmation = null }, action) }
+}
+
+@Composable fun VouchPage(target: User, state: RideState, vm: RideViewModel, close: () -> Unit) {
+    var note by rememberSaveable { mutableStateOf("") }
+    TaskPage(onDismissRequest = close, title = { Text("认识依据") }, text = {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text(target.name, style = MaterialTheme.typography.headlineSmall)
+            Text(target.vehicle, color = TextSecondary)
+            Field("认识依据", note, { note = it }, lines = 4)
+            Text("说明如何认识对方，例如同村或曾一起出行。", color = TextSecondary)
+        }
+    }, confirmButton = { ActionButton(onClick = { vm.post("drivers/${target.id}/vouch", mapOf("text" to note), "认识依据已记录", close) }, enabled = !state.busy && note.isNotBlank()) { Text("提交认识依据") } }, dismissButton = { TextButton(onClick = close) { Text("返回") } })
 }

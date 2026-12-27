@@ -49,7 +49,7 @@ class RideRepository(private val context: Context) {
     }
 
     suspend fun server(url: String) {
-        val normalized = url.trim().trimEnd('/') + "/"
+        val normalized = url.trim().replace('：', ':').replace('／', '/').replace(Regex("^https?://", RegexOption.IGNORE_CASE)) { it.value.lowercase() }.trimEnd('/') + "/"
         val parsed = java.net.URI(normalized)
         require(parsed.scheme in listOf("http", "https") && !parsed.host.isNullOrBlank() && parsed.userInfo == null && parsed.query == null && parsed.fragment == null) { "请输入有效的 HTTP 或 HTTPS 服务地址" }
         if (normalized != baseUrl) {

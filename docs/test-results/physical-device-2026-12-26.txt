@@ -1,0 +1,54 @@
+
+cn.hometown.ride.PhysicalJourneyTest:
+UI login passed: 13800000001
+
+Server seat ledger verified: {1=0, 2=0}
+
+Server seat ledger verified: {1=0}
+
+Passenger application remains pending without reserving seats
+
+UI login passed: 13800000002
+
+Server seat ledger verified: {1=1}
+
+UI login passed: 13800000001
+
+Driver confirmation and passenger pickup details passed
+
+UI login passed: 13800000002
+
+Server seat ledger verified: {1=2}
+
+Server seat ledger verified: {1=2}
+
+Server seat ledger verified: {1=2, 2=0}
+
+Duplicate offline registration preserves the two-seat total
+
+UI login passed: 13800000003
+
+Server seat ledger verified: {1=1, 2=1}
+
+UI login passed: 13800000001
+
+Server seat ledger verified: {1=1, 2=0}
+
+Driver transfer, passenger contact change and demand recovery passed
+
+UI login passed: 13800000002
+
+UI login passed: 13800000003
+
+UI login passed: 13800000009
+
+UI login passed: 13900000111
+
+New passenger registration, two vouches and exclusive driver conversion passed
+
+UI login passed: 13800000001
+.
+
+Time: 103.218
+
+OK (1 test)

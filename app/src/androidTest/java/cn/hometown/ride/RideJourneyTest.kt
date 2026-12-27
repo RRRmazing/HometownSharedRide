@@ -11,9 +11,10 @@ import org.junit.Rule
 import org.junit.Test
 import java.io.File
 
-/** Requires a dedicated seeded backend on host port 8001; see scripts/Test-Android.ps1. */
+/** Requires a dedicated seeded backend; emulator and physical-device scripts supply it. */
 class RideJourneyTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+    private val arguments get() = InstrumentationRegistry.getArguments()
 
     private fun waitFor(text: String, timeout: Long = 20000) {
         compose.waitUntil(timeout) { compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
@@ -60,6 +61,8 @@ class RideJourneyTest {
     }
 
     private fun checkResponsiveHome(driver: Boolean = false) {
+        // Physical phones retain their owner's display and font settings.
+        if (arguments.getString("responsiveCheck", "true") != "true") return
         val density = compose.activity.resources.displayMetrics.density
         try {
             for ((width, scale) in listOf(360 to 1f, 320 to 1f, 320 to 1.3f)) {
@@ -89,7 +92,9 @@ class RideJourneyTest {
         waitFor("欢迎回来")
         if (configure) {
             compose.onNodeWithText("连接设置").performScrollTo().performClick()
-            compose.onNodeWithTag("后端服务地址").performScrollTo().performTextReplacement("http://10.0.2.2:8001/")
+            compose.onNodeWithTag("后端服务地址").performScrollTo().performTextReplacement(
+                arguments.getString("backendUrl", "http://10.0.2.2:8001/")
+            )
         }
         compose.onNodeWithTag("手机号").performScrollTo().performTextReplacement(phone)
         compose.onNodeWithTag("password").performScrollTo().performTextReplacement("Hometown123!")

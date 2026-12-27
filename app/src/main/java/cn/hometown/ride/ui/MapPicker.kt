@@ -3,6 +3,8 @@ package cn.hometown.ride.ui
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -25,8 +27,8 @@ import com.tencent.tencentmap.mapsdk.maps.model.MarkerOptions
     var consent by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<LatLng?>(null) }
     var label by remember { mutableStateOf("") }
-    AlertDialog(onDismissRequest = close, title = { Text("地图选点") }, text = {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    TaskPage(onDismissRequest = close, title = { Text("地图选点") }, text = {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (BuildConfig.TENCENT_MAP_KEY.isBlank()) {
                 Text("地图服务尚未配置。可以返回手动填写地址；配置安卓地图 Key 后即可在此地图选点。")
             } else if (!consent) {

@@ -10,16 +10,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// Shared palette: brand orange is separate from success / attention / error.
-val Brand = Color(0xFFB94A24)
-val BrandSoft = Color(0xFFFFF2E9)
-val TextPrimary = Color(0xFF282522)
-val TextSecondary = Color(0xFF746C66)
-val Canvas = Color(0xFFF8F6F2)
-val CardSurface = Color(0xFFFFFDFC)
-val Border = Color(0xFFE7DED5)
+// ShiJian-inspired pale surfaces; deep blue is reserved for actions and selection.
+val MintSoft = Color(0xFFF3F9F6)
+val SkyMist = Color(0xFFF1F6FC)
+val Brand = Color(0xFF4F72AA)
+val BrandSoft = Color(0xFFEDF3FB)
+val TextPrimary = Color(0xFF283449)
+val TextSecondary = Color(0xFF5C6E82)
+val Canvas = Color(0xFFF8FBFD)
+val CardSurface = Color(0xFFFFFFFF)
+val Border = Color(0xFFE3EAF0)
 val Success = Color(0xFF28754F)
-val Attention = Color(0xFF895600)
+val Attention = Color(0xFF4F72AA)
 val Danger = Color(0xFFBA1A1A)
 
 object RideSpace {
@@ -37,10 +39,10 @@ private val RideTypography = Typography(
     titleMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 17.sp, lineHeight = 25.sp, fontWeight = FontWeight.SemiBold),
     bodyLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 16.sp, lineHeight = 24.sp),
     bodyMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 15.sp, lineHeight = 23.sp),
-    bodySmall = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 13.sp, lineHeight = 20.sp),
+    bodySmall = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 14.sp, lineHeight = 21.sp),
     labelLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
     labelMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 12.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium),
-    labelSmall = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 11.sp, lineHeight = 16.sp)
+    labelSmall = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 12.sp, lineHeight = 18.sp)
 )
 
 @Composable fun RideTheme(content: @Composable () -> Unit) {
@@ -49,7 +51,8 @@ private val RideTypography = Typography(
             primary = Brand, onPrimary = Color.White, primaryContainer = BrandSoft, onPrimaryContainer = Brand,
             secondary = Brand, onSecondary = Color.White, secondaryContainer = BrandSoft, onSecondaryContainer = Brand,
             background = Canvas, onBackground = TextPrimary, surface = CardSurface, onSurface = TextPrimary,
-            surfaceVariant = Canvas, onSurfaceVariant = TextSecondary, surfaceContainer = CardSurface,
+            surfaceVariant = Canvas, onSurfaceVariant = TextSecondary, surfaceContainer = CardSurface, surfaceContainerLow = Canvas, surfaceContainerHigh = CardSurface, surfaceContainerHighest = SkyMist,
+            surfaceContainerLowest = CardSurface, surfaceTint = CardSurface, tertiary = Success, tertiaryContainer = MintSoft, onTertiaryContainer = TextPrimary,
             outline = TextSecondary, outlineVariant = Border, error = Danger, onError = Color.White
         ),
         typography = RideTypography,

@@ -2,9 +2,11 @@
 
 面向河源老乡往返广州的原生安卓应用，包含 Kotlin + Jetpack Compose 客户端、FastAPI 后端和 PostgreSQL 数据库配置。
 
+1.1.0 已实现浅蓝青原生界面、独立任务导航、往返月历和新图标。实现范围及本次验证见 [新版交付记录](docs/UI_IMPLEMENTATION.md)，方向稿见 [产品与 UI 重规划](docs/UI_REPLAN.md)。
+
 ## 明天先这样验收
 
-1. 安装本机的 `artifacts/HometownSharedRide-1.0.0-debug.apk`，或从 Android Studio 打开项目根目录并运行 `app`。
+1. 安装本机的 `artifacts/HometownSharedRide-1.1.0-debug.apk`，或从 Android Studio 打开项目根目录并运行 `app`。
 2. 在项目目录打开 PowerShell，运行 `./scripts/Start-PostgresDemo.ps1 -SkipInstall`。本次任务已在 `.tools/` 准备 PostgreSQL 便携环境。保持这个终端运行。
 3. 模拟器使用默认地址 `http://10.0.2.2:8000/`。真机与电脑连同一 Wi-Fi，在登录页“连接设置”填写 `http://电脑局域网IP:8000/`。电脑防火墙需允许该本机服务被手机访问。
 4. 使用下表账号。数据均为虚构；车主认证仅为课堂演示。
@@ -16,11 +18,11 @@
 | 陈师傅 | 13800000003 | Hometown123! |
 | 圈管理员 | 13800000009 | Hometown123! |
 
-完整路径见 [验收清单](docs/ACCEPTANCE.md)，设计取舍见 [设计文档](docs/DESIGN.md)，后续开发规则见 [AGENTS.md](AGENTS.md)。
+拿着手机逐步操作见 [按角色轮换登录的验收指导](docs/MANUAL_ACCEPTANCE.md)：每轮集中操作一个账号，完成后按提示换下一个角色。启动及验收范围见 [验收指南](docs/ACCEPTANCE.md)，设计取舍见 [设计文档](docs/DESIGN.md)，后续开发规则见 [AGENTS.md](AGENTS.md)。
 
 ## 主要功能
 
-- 原生暖橙社区风界面，紧凑出行卡片、姓名头像和清晰状态标签；视觉规范见 [UI 样式](docs/UI_STYLE.md)。
+- 原生浅蓝青界面，整页找车输入、时刻表结果、独立约定/名单/接替页、往返月历；视觉规范见 [UI 样式](docs/UI_STYLE.md)。
 - 乘客与车主使用独立入口：新账号默认乘客，可在“我的”申请转为车主；审核通过后只使用车主身份，暂不提供双向切换。车主管理集中处理乘客、行程、余座、补记和接替。
 
 - 找顺风车与找乘客分栏，按日期、出发区域和目的区域筛选；车主主页显示未来行程、余座和熟人认识依据。
@@ -83,7 +85,7 @@ Debug 包名为 `cn.hometown.ride.debug`，支持 Android 8.0（API 26）及以�
 
 - 安卓 Key：将 `tencent.map.key=你的安卓Key` 写入不提交的 `local.properties`，或设置环境变量 `TENCENT_ANDROID_MAP_KEY`，重新构建 APK。腾讯控制台绑定对应包名和签名 SHA1；可运行 `./gradlew.bat :app:signingReport` 查看本机 Debug SHA1。
 - 地点提示 Key：后端环境变量 `TENCENT_MAP_KEY`；Docker 使用 `.env` 同名配置。需要启用腾讯 WebService 权限，必要时设置服务 IP 白名单。
-- 未配置时界面会明确提示，手填地址可以继续。地图不请求后台位置权限；打开原生地图前显示腾讯服务信息并由用户选择。
+- 未配置时提供完整手工输入，不展示不可用地图入口。地图不请求后台位置权限；打开原生地图前显示腾讯服务信息并由用户选择。
 
 ## 测试
 
@@ -91,14 +93,17 @@ Debug 包名为 `cn.hometown.ride.debug`，支持 Android 8.0（API 26）及以�
 ./scripts/Test-Backend.ps1
 ./scripts/Test-Backend.ps1 -DatabaseUrl 'postgresql+psycopg://hometown@127.0.0.1:55432/hometown_test'
 ./scripts/Test-Android.ps1 -Serial '你的专用模拟器序列号'
+./scripts/Test-PhysicalDevice.ps1 -Serial 'ADB 显示的手机序列号' -KeepBackend
 ```
 
-后端测试会重建表，务必使用独立的 `*_test` 或 `test_*` 数据库。安卓测试使用电脑 8001 端口创建隔离后端与数据库，清除指定模拟器上本应用的数据，再运行完整跨账号流程。不要指定日常使用的手机。
+后端测试会重建表，务必使用独立的 `*_test` 或 `test_*` 数据库。安卓测试默认使用电脑 18002 端口、新建独立 PostgreSQL 数据库，清除指定专用模拟器上的 Debug 应用数据，再依次运行角色流程与窄屏/大字体/键盘/图标检查。PostgreSQL 服务默认在 55432，工具默认在本项目 `.tools/postgresql/pgsql/bin`，其他安装位置可传 `-PostgresBin`，端口可传 `-DatabasePort`。不要指定日常使用的手机。
+
+真机请使用独立的 `Test-PhysicalDevice.ps1`，不要使用上面的模拟器脚本。它安装 `cn.hometown.ride.devicecheck` 验收包、使用新建 PostgreSQL 数据库和 USB 转发，保留原 Debug 应用与手机显示设置。真机操作与实际结果见 [真机验收记录](docs/PHYSICAL_DEVICE.md)。
 
 本次任务的独立模拟器通过专用 ADB 服务连接时可用：
 
 ```powershell
-./scripts/Test-Android.ps1 -Serial '127.0.0.1:5581' -AdbPort 5038
+./scripts/Test-Android.ps1 -Serial 'emulator-5556' -AdbPort 5038
 ```
 
 API 文档：服务运行后访问 [本机 OpenAPI](http://127.0.0.1:8000/docs)。

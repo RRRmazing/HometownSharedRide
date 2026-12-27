@@ -1,57 +1,78 @@
-param([string]$Serial, [int]$AdbPort = 5037, [switch]$SkipBuild)
+param([Parameter(Mandatory = $true)][string]$Serial, [int]$AdbPort = 5037, [switch]$SkipBuild, [int]$ApiPort = 18002, [string]$PostgresBin = "", [int]$DatabasePort = 55432)
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $projectRoot
-if (-not $Serial) { throw 'Specify a dedicated test emulator with -Serial. The app data on that emulator will be cleared.' }
 if (-not $env:ANDROID_HOME) { $env:ANDROID_HOME = Join-Path $env:LOCALAPPDATA 'Android\Sdk' }
 $adbPath = Join-Path $env:ANDROID_HOME 'platform-tools\adb.exe'
+if (("$(& $adbPath -P $AdbPort -s $Serial shell getprop ro.kernel.qemu)").Trim() -ne '1') { throw 'Use a dedicated emulator. This script resets only its debug app.' }
 if (-not $SkipBuild) {
-    if (-not $env:JAVA_HOME -and (Test-Path -LiteralPath 'D:\MyApps\AndroidStudio\jbr')) { $env:JAVA_HOME = 'D:\MyApps\AndroidStudio\jbr' }
+    if (-not $env:JAVA_HOME) { $env:JAVA_HOME = 'D:\MyApps\AndroidStudio\jbr' }
     & .\gradlew.bat :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
     if ($LASTEXITCODE -ne 0) { throw 'Test APK build failed.' }
 }
-$artifactPath = Join-Path $projectRoot 'artifacts'
-$runtimePath = Join-Path $projectRoot '.runtime'
-New-Item -ItemType Directory -Force -Path $artifactPath,$runtimePath | Out-Null
-$testDbPath = Join-Path $runtimePath ('android-test-' + [guid]::NewGuid().ToString('N') + '.db')
+$runId = Get-Date -Format 'yyyyMMdd_HHmmss'
+$resultPath = Join-Path $projectRoot "artifacts\redesign\$runId"
+New-Item -ItemType Directory -Force -Path $resultPath | Out-Null
+$pgBin = if ($PostgresBin) { $PostgresBin } else { Join-Path $projectRoot '.tools\postgresql\pgsql\bin' }
+if (-not (Test-Path -LiteralPath (Join-Path $pgBin 'createdb.exe'))) { throw 'Specify your installed PostgreSQL bin folder with -PostgresBin, or prepare the local demo tools first.' }
+$database = "test_android_$runId"
+& (Join-Path $pgBin 'pg_isready.exe') -h 127.0.0.1 -p $DatabasePort *> $null
+if ($LASTEXITCODE -ne 0) {
+    if (-not (Test-Path -LiteralPath (Join-Path $projectRoot '.tools\pgdata\PG_VERSION'))) { throw 'Start a local PostgreSQL instance first, or run Start-PostgresDemo.ps1.' }
+    & (Join-Path $pgBin 'pg_ctl.exe') -D (Join-Path $projectRoot '.tools\pgdata') -l (Join-Path $projectRoot '.tools\postgres.log') -o "-p $DatabasePort -h 127.0.0.1" -w start
+    if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL startup failed.' }
+}
+& (Join-Path $pgBin 'createdb.exe') -h 127.0.0.1 -p $DatabasePort -U hometown $database
+if ($LASTEXITCODE -ne 0) { throw 'Isolated database creation failed.' }
 $previousUrl = $env:DATABASE_URL
-$env:DATABASE_URL = 'sqlite:///' + $testDbPath.Replace('\', '/')
+$previousAuto = $env:AUTO_CREATE_TABLES
+$env:DATABASE_URL = "postgresql+psycopg://hometown@127.0.0.1:$DatabasePort/$database"
+$env:AUTO_CREATE_TABLES = 'false'
 $pythonPath = Join-Path $projectRoot '.venv\Scripts\python.exe'
 $backendPath = Join-Path $projectRoot 'backend'
-Push-Location -LiteralPath $backendPath
-& $pythonPath -m app.seed
-Pop-Location
-if ($LASTEXITCODE -ne 0) { throw 'Test data initialization failed.' }
-$serverProcess = Start-Process -FilePath $pythonPath -ArgumentList '-m','uvicorn','app.main:app','--host','0.0.0.0','--port','8001' -WorkingDirectory $backendPath -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $artifactPath 'android-api.log') -RedirectStandardError (Join-Path $artifactPath 'android-api-error.log')
+$serverProcess = $null
+$reverseCreated = $false
 try {
+    Push-Location -LiteralPath $backendPath
+    try {
+        & $pythonPath -m alembic upgrade head
+        if ($LASTEXITCODE -ne 0) { throw 'Migration failed.' }
+        & $pythonPath -m app.seed
+        if ($LASTEXITCODE -ne 0) { throw 'Seed failed.' }
+    } finally { Pop-Location }
+    $serverProcess = Start-Process -FilePath $pythonPath -ArgumentList '-m','uvicorn','app.main:app','--host','127.0.0.1','--port',"$ApiPort" -WorkingDirectory $backendPath -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $resultPath 'api.log') -RedirectStandardError (Join-Path $resultPath 'api-error.log')
     $ready = $false
-    for ($attempt = 0; $attempt -lt 20; $attempt++) {
-        try { Invoke-RestMethod -Uri http://127.0.0.1:8001/health -TimeoutSec 1 | Out-Null; $ready = $true; break } catch { Start-Sleep -Milliseconds 500 }
+    for ($attempt = 0; $attempt -lt 30; $attempt++) {
+        if ($serverProcess.HasExited) { throw 'Isolated backend exited.' }
+        try { Invoke-RestMethod -Uri "http://127.0.0.1:$ApiPort/health" -TimeoutSec 1 | Out-Null; $ready = $true; break } catch { Start-Sleep -Milliseconds 500 }
     }
-    if (-not $ready -or $serverProcess.HasExited) { throw 'Dedicated test API did not start (port 8001 may already be used).' }
+    if (-not $ready) { throw 'Backend startup timed out.' }
+    & $adbPath -P $AdbPort -s $Serial reverse "tcp:$ApiPort" "tcp:$ApiPort"
+    if ($LASTEXITCODE -ne 0) { throw 'Emulator backend route failed.' }
+    $reverseCreated = $true
     & $adbPath -P $AdbPort -s $Serial install -r app\build\outputs\apk\debug\app-debug.apk
     if ($LASTEXITCODE -ne 0) { throw 'App installation failed.' }
     & $adbPath -P $AdbPort -s $Serial install -r app\build\outputs\apk\androidTest\debug\app-debug-androidTest.apk
-    if ($LASTEXITCODE -ne 0) { throw 'Test app installation failed.' }
-    & $adbPath -P $AdbPort -s $Serial shell pm clear cn.hometown.ride.debug | Out-Null
-    $result = & $adbPath -P $AdbPort -s $Serial shell am instrument -w cn.hometown.ride.debug.test/androidx.test.runner.AndroidJUnitRunner
-    $result | Tee-Object -FilePath (Join-Path $artifactPath 'android-instrumentation.txt')
-    if (($result -join "`n") -notmatch 'OK \(1 test\)') { throw 'Android integration test failed. See artifacts/android-instrumentation.txt.' }
-    $screenshotPath = Join-Path $artifactPath 'screenshots'
-    New-Item -ItemType Directory -Force -Path $screenshotPath | Out-Null
-    $remoteScreenshots = & $adbPath -P $AdbPort -s $Serial shell ls /sdcard/Android/data/cn.hometown.ride.debug/files/*.png
-    foreach ($remoteScreenshot in $remoteScreenshots) {
-        $remoteFile = $remoteScreenshot.Trim()
-        if ($remoteFile.EndsWith('.png')) {
-            & $adbPath -P $AdbPort -s $Serial pull $remoteFile (Join-Path $screenshotPath ($remoteFile -split '/')[-1])
-            if ($LASTEXITCODE -ne 0) { throw 'Screenshot extraction failed.' }
-        }
+    if ($LASTEXITCODE -ne 0) { throw 'Test installation failed.' }
+    & $adbPath -P $AdbPort -s $Serial shell pm clear cn.hometown.ride.debug
+    $result = & $adbPath -P $AdbPort -s $Serial shell am instrument -w -e class cn.hometown.ride.RedesignJourneyTest -e backendUrl "http://127.0.0.1:$ApiPort/" cn.hometown.ride.debug.test/androidx.test.runner.AndroidJUnitRunner | Tee-Object -FilePath (Join-Path $resultPath 'instrumentation.txt')
+    $passed = ($result -join "`n") -match 'OK \(1 test\)'
+    $layoutPassed = $false
+    if ($passed) {
+        $layout = & $adbPath -P $AdbPort -s $Serial shell am instrument -w -e class cn.hometown.ride.RedesignLayoutTest -e backendUrl "http://127.0.0.1:$ApiPort/" cn.hometown.ride.debug.test/androidx.test.runner.AndroidJUnitRunner | Tee-Object -FilePath (Join-Path $resultPath 'layout-instrumentation.txt')
+        $layoutPassed = ($layout -join "`n") -match 'OK \(1 test\)'
     }
+    $passed = $passed -and $layoutPassed
+    & $adbPath -P $AdbPort -s $Serial pull /sdcard/Android/data/cn.hometown.ride.debug/files/. $resultPath
+    [ordered]@{ date=(Get-Date -Format o); passed=$passed; layoutPassed=$layoutPassed; database=$database; serial=$Serial; apkSha256=(Get-FileHash app/build/outputs/apk/debug/app-debug.apk -Algorithm SHA256).Hash; type='isolated-emulator'; apiPort=$ApiPort } | ConvertTo-Json | Set-Content (Join-Path $resultPath 'summary.json') -Encoding utf8
+    if (-not $passed) { throw "Native UI integration failed. Results: $resultPath" }
+    Write-Output "Native UI integration passed. Results: $resultPath"
 } finally {
-    # Stop only the process started by this invocation.
-    if (-not $serverProcess.HasExited) {
+    if ($reverseCreated) { & $adbPath -P $AdbPort -s $Serial reverse --remove "tcp:$ApiPort" }
+    if ($serverProcess -and -not $serverProcess.HasExited) {
         Get-CimInstance Win32_Process -Filter "ParentProcessId=$($serverProcess.Id)" | ForEach-Object { Stop-Process -Id $_.ProcessId -ErrorAction SilentlyContinue }
         Stop-Process -Id $serverProcess.Id -ErrorAction SilentlyContinue
     }
     $env:DATABASE_URL = $previousUrl
+    $env:AUTO_CREATE_TABLES = $previousAuto
 }

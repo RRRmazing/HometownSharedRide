@@ -17,8 +17,8 @@ android {
         applicationId = "cn.hometown.ride"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         manifestPlaceholders["TENCENT_MAP_KEY"] = tencentKey
         buildConfigField("String", "TENCENT_MAP_KEY", "\"${tencentKey.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
@@ -26,8 +26,17 @@ android {
     buildFeatures { compose = true; buildConfig = true }
     buildTypes {
         debug { applicationIdSuffix = ".debug" }
+        create("deviceCheck") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".devicecheck"
+            versionNameSuffix = "-devicecheck"
+            matchingFallbacks += listOf("debug")
+        }
         release { isMinifyEnabled = false }
     }
+    // Keep phone acceptance data separate from an existing debug installation.
+    sourceSets.getByName("deviceCheck").manifest.srcFile("src/debug/AndroidManifest.xml")
+    testBuildType = providers.gradleProperty("rideTestBuildType").getOrElse("debug")
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

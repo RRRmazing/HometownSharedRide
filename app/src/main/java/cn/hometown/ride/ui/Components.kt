@@ -35,14 +35,13 @@ import java.time.LocalDate
 @Composable fun SectionTitle(title: String, subtitle: String = "") {
     Column(Modifier.padding(vertical = RideSpace.small)) {
         Text(title, style = MaterialTheme.typography.headlineSmall, color = TextPrimary)
-        if (subtitle.isNotEmpty()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = TextSecondary, modifier = Modifier.padding(top = 4.dp))
+        // Contextual guidance belongs at the action that needs it.
     }
 }
 
 @Composable fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = CardSurface, border = BorderStroke(1.dp, Border)) {
-        Column(Modifier.padding(RideSpace.card), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
-    }
+    Column(modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
+    HorizontalDivider(color = Border)
 }
 
 @Composable fun Tag(text: String, color: Color = Brand) {
@@ -100,17 +99,10 @@ private fun shortLabel(label: String) = when (label) {
 }
 
 @Composable fun Field(label: String, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, numeric: Boolean = false, lines: Int = 1) {
-    val helper = when (label) {
-        "车辆说明（车型、颜色、车牌部分信息）" -> "填写车型、颜色及部分车牌信息"
-        "车辆核查说明（如何向管理员出示人车关系资料）" -> "说明如何向管理员出示人车关系资料"
-        "时间范围，例如下午 / 14:00—16:00" -> "例如下午，或 14:00—16:00"
-        "每周同一天出行，共几周（1—12）" -> "按每周相同日期生成，发布前可核对"
-        else -> null
-    }
     OutlinedTextField(value, onChange, modifier.fillMaxWidth().testTag(label), label = { Text(shortLabel(label)) }, shape = MaterialTheme.shapes.small, singleLine = lines == 1, minLines = lines,
         colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = CardSurface, focusedContainerColor = CardSurface, unfocusedBorderColor = Border),
-        supportingText = if (helper == null) null else ({ Text(helper) }),
-        keyboardOptions = KeyboardOptions(keyboardType = if (numeric) KeyboardType.Number else KeyboardType.Text))
+
+        keyboardOptions = KeyboardOptions(keyboardType = if (numeric) KeyboardType.Number else if (label == "后端服务地址") KeyboardType.Uri else KeyboardType.Text))
 }
 
 @Composable fun DateField(value: String, onChange: (String) -> Unit, label: String = "出行日期") {
@@ -153,7 +145,7 @@ private fun shortLabel(label: String) = when (label) {
 
 @Composable fun DriverProfile(user: User, trips: List<Trip>, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(user.name) }, text = {
+    TaskPage(onDismissRequest = onDismiss, title = { Text(user.name) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             StatusTag(user.driver_status)
             Text(user.vehicle.ifBlank { "尚无车辆信息" })

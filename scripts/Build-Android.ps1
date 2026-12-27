@@ -1,4 +1,4 @@
-param([switch]$SkipLint)
+﻿param([switch]$SkipLint)
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $projectRoot
@@ -15,5 +15,5 @@ else { & .\gradlew.bat :app:assembleDebug :app:lintDebug :app:testDebugUnitTest 
 if ($LASTEXITCODE -ne 0) { throw 'Android build/check failed.' }
 $artifactPath = Join-Path $projectRoot 'artifacts'
 New-Item -ItemType Directory -Force -Path $artifactPath | Out-Null
-Copy-Item -LiteralPath app\build\outputs\apk\debug\app-debug.apk -Destination (Join-Path $artifactPath 'HometownSharedRide-1.0.0-debug.apk') -Force
-Get-FileHash -LiteralPath (Join-Path $artifactPath 'HometownSharedRide-1.0.0-debug.apk') -Algorithm SHA256
+Copy-Item -LiteralPath app\build\outputs\apk\debug\app-debug.apk -Destination (Join-Path $artifactPath 'HometownSharedRide-1.1.0-debug.apk') -Force
+Get-FileHash -LiteralPath (Join-Path $artifactPath 'HometownSharedRide-1.1.0-debug.apk') -Algorithm SHA256
