@@ -91,7 +91,7 @@ Debug 包名为 `cn.hometown.ride.debug`，支持 Android 8.0（API 26）及以�
 本机填写步骤（真实 Key 只写在被 Git 忽略的文件里，不要写入源码、文档或 `.example` 文件）：
 
 1. 把 [local.properties.example](local.properties.example) 复制为项目根目录的 `local.properties`，或直接在已有 `local.properties` 中追加一行 `amap.android.key=YOUR_AMAP_ANDROID_KEY`，替换成高德“Android平台”Key；已有 `sdk.dir` 不要覆盖。
-2. 复制 `.env.example` 为 `.env`，把 `AMAP_WEB_KEY=YOUR_AMAP_WEB_KEY` 替换成高德“Web服务”Key；只做地图选点可先不配，在线地点搜索会提示未配置。
+2. 复制 `.env.example` 为 `.env`，把 `AMAP_WEB_KEY=YOUR_AMAP_WEB_KEY` 替换成高德“Web服务”Key；`Start-Demo.ps1`/`Start-PostgresDemo.ps1` 会自动读取 `.env`（已存在的环境变量优先），修改后需重启后端。只做地图选点可先不配，在线地点搜索会提示未配置。
 3. 重新构建 APK：`./scripts/Build-Android.ps1`。deviceCheck 验收包用 `./gradlew.bat :app:assembleDeviceCheck`，产物在 `app/build/outputs/apk/deviceCheck/app-deviceCheck.apk`。
 
 `local.properties` 与 `.env` 已被 `.gitignore` 忽略；提交前不要用 `git add -f` 强制加入，也不要把 Key 写进 `.example`、测试或日志。

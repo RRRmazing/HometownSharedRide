@@ -145,6 +145,7 @@
 - `backend/tests/test_more.py`：缺 Key 测试改为清理 `AMAP_WEB_KEY`；新增 mock 高德 inputtips 响应测试，断言请求参数、坐标转换、地址拼接、无效条目过滤。切换后 SQLite 全量回归 **36 passed**（43.19 秒）。
 - `.env.example`：`AMAP_WEB_KEY=YOUR_AMAP_WEB_KEY` 占位符；`docker-compose.yml` 改为 `AMAP_WEB_KEY`。新增 `local.properties.example`：仅含 `sdk.dir` 与 `amap.android.key=YOUR_AMAP_ANDROID_KEY` 占位符。
 - `app/gradle.lockfile`：已通过 Gradle `--write-locks` 刷新并手工清理无法再解析的旧腾讯锁条目；当前仅含高德映射条目。
+- `scripts/Start-Demo.ps1`：本地启动时读取项目根目录被忽略的 `.env`（已有环境变量优先），因此 `.env` 中的 `AMAP_WEB_KEY` 对本地 PowerShell 启动和 Docker 都有效；修改后需重启后端。
 - `README.md`、`docs/DESIGN.md`、`docs/UI_IMPLEMENTATION.md`、`docs/ACCEPTANCE.md`、`docs/MANUAL_ACCEPTANCE.md`、`docs/VERIFICATION.md`、`docs/PHYSICAL_DEVICE.md`：更新地图供应商、Key 获取与本地填写说明、无 Key 边界、包名/SHA1 说明和验收记录。
 
 ### 密钥隔离（已核对）
