@@ -32,7 +32,7 @@
 - 我的安排、具体接送位置、联系电话、取消恢复找车、整趟取消、车主接替和变更记录。
 - 长期意向不独占需求；仅车主/指定车主可见的私密需求由后端过滤。
 - 站内通知、社区留言、认识依据、车主准入审核、成员停用与留言隐藏。
-- 腾讯原生地图选点与地点提示接口；未提供 Key 时可使用手工地址完成核心约车流程。
+- 高德原生地图选点与地点提示接口；未提供 Key 时可使用手工地址完成核心约车流程。
 
 ## 从 Git 源码启动
 
@@ -81,11 +81,20 @@ Debug 包名为 `cn.hometown.ride.debug`，支持 Android 8.0（API 26）及以�
 
 ## 地图配置
 
-地图 SDK Key 与 WebService Key 需要在腾讯位置服务中分别创建：
+地图 SDK Key 与 Web 服务 Key 需要在[高德开放平台](https://console.amap.com/dev/key)中分别创建，两个 Key 不能混用：
 
-- 安卓 Key：将 `tencent.map.key=你的安卓Key` 写入不提交的 `local.properties`，或设置环境变量 `TENCENT_ANDROID_MAP_KEY`，重新构建 APK。腾讯控制台绑定对应包名和签名 SHA1；可运行 `./gradlew.bat :app:signingReport` 查看本机 Debug SHA1。
-- 地点提示 Key：后端环境变量 `TENCENT_MAP_KEY`；Docker 使用 `.env` 同名配置。需要启用腾讯 WebService 权限，必要时设置服务 IP 白名单。
-- 未配置时提供完整手工输入，不展示不可用地图入口。地图不请求后台位置权限；打开原生地图前显示腾讯服务信息并由用户选择。
+- Android 平台 Key：服务平台选“Android平台”，可使用服务勾选“Android地图SDK”，绑定包名和调试/发布签名 SHA1。调试包包名 `cn.hometown.ride.debug`，真机独立验收包 `cn.hometown.ride.devicecheck`，正式包 `cn.hometown.ride`；一个 Key 只绑定一个包名。将 Key 写入不提交的 `local.properties`（`amap.android.key=你的安卓Key`），或设置环境变量 `AMAP_ANDROID_KEY`，再重新构建 APK。可运行 `./gradlew.bat :app:signingReport` 查看本机调试 SHA1（本项目当前为 `1B:F2:E0:14:36:44:62:CB:20:2D:7E:F7:07:7C:6A:62:B9:AA:DE:8D`）。
+- 地点提示 Key：服务平台选“Web服务”，配置后端环境变量 `AMAP_WEB_KEY`；Docker 使用 `.env` 同名配置。该 Key 用于后端 `/places` 地点输入提示，不要写进 APK。
+- 未配置时提供完整手工输入，不展示不可用地图入口。地图不请求后台位置权限；打开原生地图前显示高德地图服务信息并由用户选择。
+- 高德原生地图 SDK 当前只包含 ARM 架构地图库；本项目自动化模拟器为 x86_64，在线底图只能在 ARM 设备/真机上验收，模拟器继续验证无 Key 的手工地点流程。
+
+本机填写步骤（真实 Key 只写在被 Git 忽略的文件里，不要写入源码、文档或 `.example` 文件）：
+
+1. 把 [local.properties.example](local.properties.example) 复制为项目根目录的 `local.properties`，或直接在已有 `local.properties` 中追加一行 `amap.android.key=YOUR_AMAP_ANDROID_KEY`，替换成高德“Android平台”Key；已有 `sdk.dir` 不要覆盖。
+2. 复制 `.env.example` 为 `.env`，把 `AMAP_WEB_KEY=YOUR_AMAP_WEB_KEY` 替换成高德“Web服务”Key；只做地图选点可先不配，在线地点搜索会提示未配置。
+3. 重新构建 APK：`./scripts/Build-Android.ps1`。deviceCheck 验收包用 `./gradlew.bat :app:assembleDeviceCheck`，产物在 `app/build/outputs/apk/deviceCheck/app-deviceCheck.apk`。
+
+`local.properties` 与 `.env` 已被 `.gitignore` 忽略；提交前不要用 `git add -f` 强制加入，也不要把 Key 写进 `.example`、测试或日志。
 
 ## 测试
 

@@ -61,10 +61,41 @@ def test_transfer_vs_cancellation_is_atomic(setup):
 
 
 def test_missing_map_key_is_explicit_and_manual_flows_work(setup, monkeypatch):
-    monkeypatch.delenv("TENCENT_MAP_KEY", raising=False)
+    monkeypatch.delenv("AMAP_WEB_KEY", raising=False)
     s = setup
     r = s["client"].get("/places?keyword=大学城", headers=s["headers"][1])
     assert r.status_code == 503 and "手动" in r.json()["detail"]
+
+
+def test_amap_places_maps_inputtips(setup, monkeypatch):
+    monkeypatch.setenv("AMAP_WEB_KEY", "test-amap-web-key")
+    captured = {}
+
+    class FakeResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {
+                "status": "1",
+                "tips": [
+                    {"name": "广州大学城", "district": "广东省广州市番禺区", "address": "大学城中环西路", "location": "113.408,23.056"},
+                    {"name": "无坐标提示", "district": [], "address": [], "location": []},
+                ],
+            }
+
+    def fake_get(url, params, timeout):
+        captured.update(url=url, params=params, timeout=timeout)
+        return FakeResponse()
+
+    monkeypatch.setattr("app.maps.httpx.get", fake_get)
+    r = setup["client"].get("/places?keyword=大学城&region=广州", headers=setup["headers"][1])
+    assert r.status_code == 200
+    assert r.json() == [{"title": "广州大学城", "address": "广东省广州市番禺区 大学城中环西路", "latitude": 23.056, "longitude": 113.408}]
+    assert captured["url"] == "https://restapi.amap.com/v3/assistant/inputtips"
+    assert captured["params"]["key"] == "test-amap-web-key"
+    assert captured["params"]["keywords"] == "大学城"
+    assert captured["params"]["city"] == "广州"
 
 
 def test_auth_logout_and_invalid_credentials(setup):

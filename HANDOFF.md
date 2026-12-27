@@ -5,7 +5,7 @@
   - `C:\Users\xfx\.codex\sessions\2026\12\28\rollout-2026-12-28T01-18-03-01a2b0d7-63b8-7df3-8f9f-37416c89c8bb_01a2b882-661d-7ea3-9d35-21eeb5a5f914.jsonl`（今天 01:18 的接续记录，34 MB，以 `session_id=01a2b0d7-...` 标识）
   - 原始记录：`C:\Users\xfx\.codex\sessions\2026\12\26\rollout-2026-12-26T13-33-55-01a2b0d7-63b8-7df3-8f9f-37416c89c8bb.jsonl`
 - 原会话中断：2026-12-28 02:28:59（Asia/Shanghai），原因 `usage_limit_exceeded`
-- DSH 接手续作：2026-12-28 02:50 起，03:16 左右完成第一段；03:24 用户追加“首页顶栏对齐行程页 + 安装包推到真机下载”，03:3x 完成，见第 7 节
+- DSH 接手续作：2026-12-28 02:50 起，03:16 左右完成第一段；03:24 用户追加“首页顶栏对齐行程页 + 安装包推到真机下载”，03:3x 完成，见第 7 节；04:25 用户要求地图切换高德并本地自行填写 Key，见第 8 节
 
 ## 1. 接手时的项目状态
 
@@ -126,3 +126,45 @@
   - 2026-12-28 03:34 用 `adb -P 5037 -s 3de622fb push` 把 `artifacts/HometownSharedRide-1.1.0-devicecheck.apk` 复制为真机 `/sdcard/Download/HometownSharedRide-1.1.0-devicecheck.apk`；未执行 `adb install`、未打开安装器、未改任何系统设置、未清应用数据。
   - 真机端只读校验：文件大小 43,072,236 字节，`sha256sum` 为 `92845a2ba9f63fcc7adab1b2f01f51f6ca9195fba3088bdbd724b96e7d955ea5`，与本地一致。等待用户在手机“文件/下载”中点击该文件并同意安装。
 - 模拟器显示/字体/软键盘设置仍在测试后恢复；两次新增测试数据库 `test_android_20261228_032933`、`test_layout_20261228_032820` 留在本机 PostgreSQL，不涉及正式库。
+
+## 8. 04:25 高德地图切换与本地密钥配置
+
+### 用户要求
+
+- 把地图从腾讯切换为支持高德原生 SDK。
+- 真实 Key 由用户自己本地填写到配置文件/环境变量，仓库只保留占位符，提交 Git 时绝不能包含真实 Key。
+- 用户手机当前安装/验收的包名是 `cn.hometown.ride.devicecheck`，调试签名 SHA1 为 `1B:F2:E0:14:36:44:62:CB:20:2D:7E:F7:07:7C:6A:62:B9:AA:DE:8D`。
+
+### 实际修改
+
+- `app/build.gradle.kts`：删除 `com.tencent.map:tencent-map-vector-sdk:5.9.0`；新增 `com.amap.api:3dmap-location-search:11.3.100_loc11.3.101_sea9.8.1`（官方 Maven Central 最新构件，含 `libAMapSDK_MAP_v11_3_100.so`）。Android Key 读取优先级：环境变量 `AMAP_ANDROID_KEY` → `local.properties` 的 `amap.android.key`；生成 `BuildConfig.AMAP_ANDROID_KEY` 和 manifest 占位。
+- `app/src/main/AndroidManifest.xml`：替换为高德要求的 `<meta-data android:name="com.amap.api.v2.apikey" android:value="${AMAP_ANDROID_KEY}" />`；合并清单未新增定位/存储权限，仍只有 `INTERNET` 和 AndroidX 自动生成的动态接收器权限。
+- `ui/MapPicker.kt`：改用高德 `MapView`、`AMap`、`MapsInitializer`、`CameraUpdateFactory`、`LatLng`、`MarkerOptions`。仅在用户点击“同意并打开地图”后才构造 MapView，并按高德 8.1+ 合规要求先调用 `updatePrivacyShow(context, true, true)` 与 `updatePrivacyAgree(context, true)`；点击地图添加标记并返回坐标；生命周期中调用 `onCreate/onResume/onPause/onDestroy`。隐私提示文字和链接改为高德开放平台隐私权政策 `https://lbs.amap.com/pages/privacy/`。未配置 Key 时仍显示“可返回手动填写地址”，不创建地图。
+- `ui/PublishScreen.kt`：发布页地点搜索/地图按钮改由 `BuildConfig.AMAP_ANDROID_KEY` 控制。
+- `backend/app/maps.py`：`/places` 改读环境变量 `AMAP_WEB_KEY`（不再读取 `TENCENT_MAP_KEY`），调用 `https://restapi.amap.com/v3/assistant/inputtips`；把高德 `tips[].name/district/address/location("lng,lat")` 映射为 `{title,address,latitude,longitude}`，跳过无有效坐标条目；缺 Key 返回 503“尚未配置高德地图服务 Key，可先手动填写地点”，高德状态非 `1` 返回 502。
+- `backend/tests/test_more.py`：缺 Key 测试改为清理 `AMAP_WEB_KEY`；新增 mock 高德 inputtips 响应测试，断言请求参数、坐标转换、地址拼接、无效条目过滤。切换后 SQLite 全量回归 **36 passed**（43.19 秒）。
+- `.env.example`：`AMAP_WEB_KEY=YOUR_AMAP_WEB_KEY` 占位符；`docker-compose.yml` 改为 `AMAP_WEB_KEY`。新增 `local.properties.example`：仅含 `sdk.dir` 与 `amap.android.key=YOUR_AMAP_ANDROID_KEY` 占位符。
+- `app/gradle.lockfile`：已通过 Gradle `--write-locks` 刷新并手工清理无法再解析的旧腾讯锁条目；当前仅含高德映射条目。
+- `README.md`、`docs/DESIGN.md`、`docs/UI_IMPLEMENTATION.md`、`docs/ACCEPTANCE.md`、`docs/MANUAL_ACCEPTANCE.md`、`docs/VERIFICATION.md`、`docs/PHYSICAL_DEVICE.md`：更新地图供应商、Key 获取与本地填写说明、无 Key 边界、包名/SHA1 说明和验收记录。
+
+### 密钥隔离（已核对）
+
+- `local.properties` 与 `.env` 均已被 `.gitignore` 忽略（`git check-ignore -v` 分别指向 `.gitignore:7` 和 `.gitignore:6`），`git ls-files` 中没有任何 `.env`、`local.properties`、`*.jks`、`*.keystore`。
+- 仓库只保留 `.env.example`、`local.properties.example` 的占位符；源码和文档里只有变量名及占位符，没有真实 Key。
+- 当前工作区不存在 `.env`，也不存在 `local.properties`（或者没有 `amap.android.key`）；用户需按 README“地图配置”在本地新建。不要把真实 Key 写入 `.example`、README、测试、日志或提交历史，也不要用 `git add -f` 强制添加被忽略文件。
+
+### 用户本地填写方式
+
+1. **Android 平台 Key（地图选点必须）**：在项目根目录把 `local.properties.example` 复制为 `local.properties`（已有则只追加一行），填入 `amap.android.key=你的高德Android平台Key`，或设置环境变量 `AMAP_ANDROID_KEY`。手机测试包名填 `cn.hometown.ride.devicecheck`，调试包填 `cn.hometown.ride.debug`，一个 Key 只绑定一个包名；调试 SHA1 使用上面的 `1B:F2:E0:...`。表单中的发布版 SHA1 在只看测试时先填同一个调试 SHA1。
+2. **Web 服务 Key（在线地点搜索必须）**：复制 `.env.example` 为 `.env`，填入 `AMAP_WEB_KEY=你的高德Web服务Key`，或用同名环境变量启动后端；此 Key 不放进 APK。只填 Android Key 时地图选点可用，但“搜索上车/下车地点”会提示未配置。
+3. 重新构建：`./scripts/Build-Android.ps1`（常规 Debug）；`./gradlew.bat :app:assembleDeviceCheck`（真机验收包，输出 `app/build/outputs/apk/deviceCheck/app-deviceCheck.apk`）。
+
+### 本次验证（2026-12-28 04:36–04:40）
+
+- 后端 SQLite 全量回归：36 passed，43.19 秒（新增高德 maps 用例）。
+- Android：`:app:assembleDebug`、`:app:assembleDebugAndroidTest`、`:app:assembleDeviceCheck`、`:app:lintDebug`、`:app:testDebugUnitTest` 通过；Lint 0 errors / 18 warnings；3 项单元测试通过。
+- 专用模拟器 `emulator-5556` 无 Key 完整 UI 验收通过：结果目录 `artifacts/redesign/20261228_043639/`，`summary.json` 为 `passed=true, layoutPassed=true, database=test_android_20261228_043639, apkSha256=5C795AD2027CB0EAF98B522E997573B91C502226D6EDC63ABDD2F21FF7C2D475`；`RedesignJourneyTest` `OK (1 test)` 137.053 秒，`RedesignLayoutTest` `OK (1 test)` 42.536 秒；无 Key 时发布页隐藏地图/地点搜索入口，手工地点流程通过。
+- 最新本地 APK（未配置 Key 的构建，已在 `artifacts/`）：
+  - Debug：`HometownSharedRide-1.1.0-debug.apk`，SHA-256 `5C795AD2027CB0EAF98B522E997573B91C502226D6EDC63ABDD2F21FF7C2D475`，约 101.6 MB（高德 native 库使体积增加约 58 MB）。
+  - devicecheck：`HometownSharedRide-1.1.0-devicecheck.apk`，SHA-256 `6B82079E7A7BFC1A70DAB178335270C142ECFDC6536CA44374E2FCCC0C254D5A`，约 100.8 MB。
+- **尚未验证**：没有真实 Key，因此高德在线底图、地点输入提示和真实账号授权未在设备上验收；高德 SDK 只有 ARM native 地图库，x86_64 模拟器无法运行在线地图，需要用户在真机上填写 Key 后重建安装包验收。真机 `Download/` 中仍是 03:34 推送的旧的非高德包（SHA-256 `92845A...`），本次没有把无 Key 新包推给用户；等用户填好 Key、重建后再推送新的 deviceCheck 包。

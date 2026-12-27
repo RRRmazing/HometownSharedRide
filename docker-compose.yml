@@ -18,7 +18,7 @@ services:
       DATABASE_URL: postgresql+psycopg://hometown:${POSTGRES_PASSWORD}@db:5432/hometown
       MIN_DRIVER_VOUCHES: ${MIN_DRIVER_VOUCHES:-2}
       AUTO_CREATE_TABLES: "false"
-      TENCENT_MAP_KEY: ${TENCENT_MAP_KEY:-}
+      AMAP_WEB_KEY: ${AMAP_WEB_KEY:-}
     ports:
       - "8000:8000"
     depends_on:

@@ -8,7 +8,7 @@ plugins {
 val localSettings = Properties().apply {
     rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
-val tencentKey = System.getenv("TENCENT_ANDROID_MAP_KEY") ?: localSettings.getProperty("tencent.map.key", "")
+val amapKey = System.getenv("AMAP_ANDROID_KEY") ?: localSettings.getProperty("amap.android.key", "")
 
 android {
     namespace = "cn.hometown.ride"
@@ -20,8 +20,8 @@ android {
         versionCode = 2
         versionName = "1.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        manifestPlaceholders["TENCENT_MAP_KEY"] = tencentKey
-        buildConfigField("String", "TENCENT_MAP_KEY", "\"${tencentKey.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+        manifestPlaceholders["AMAP_ANDROID_KEY"] = amapKey
+        buildConfigField("String", "AMAP_ANDROID_KEY", "\"${amapKey.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
     }
     buildFeatures { compose = true; buildConfig = true }
     buildTypes {
@@ -58,7 +58,7 @@ dependencies {
     implementation("com.squareup.retrofit2:retrofit:2.11.0")
     implementation("com.squareup.retrofit2:converter-gson:2.11.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    implementation("com.tencent.map:tencent-map-vector-sdk:5.9.0")
+    implementation("com.amap.api:3dmap-location-search:11.3.100_loc11.3.101_sea9.8.1")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation(platform("androidx.compose:compose-bom:2025.10.01"))

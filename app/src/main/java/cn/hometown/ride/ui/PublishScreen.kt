@@ -56,11 +56,11 @@ import cn.hometown.ride.data.rideToday
                     Text("具体接送位置", fontWeight = FontWeight.Bold)
                     Text("仅自己及已约好的承接车主可见。", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
                     Field("具体上车地点", pickup, { pickup = it })
-                    if (BuildConfig.TENCENT_MAP_KEY.isNotBlank()) TextButton(onClick = { placeTarget = "pickup" }) { Text("搜索上车地点") }
-                    if (BuildConfig.TENCENT_MAP_KEY.isNotBlank()) TextButton(onClick = { mapTarget = "pickup" }) { Text("地图选择上车位置") }
+                    if (BuildConfig.AMAP_ANDROID_KEY.isNotBlank()) TextButton(onClick = { placeTarget = "pickup" }) { Text("搜索上车地点") }
+                    if (BuildConfig.AMAP_ANDROID_KEY.isNotBlank()) TextButton(onClick = { mapTarget = "pickup" }) { Text("地图选择上车位置") }
                     Field("具体下车地点", dropoff, { dropoff = it })
-                    if (BuildConfig.TENCENT_MAP_KEY.isNotBlank()) TextButton(onClick = { placeTarget = "dropoff" }) { Text("搜索下车地点") }
-                    if (BuildConfig.TENCENT_MAP_KEY.isNotBlank()) TextButton(onClick = { mapTarget = "dropoff" }) { Text("地图选择下车位置") }
+                    if (BuildConfig.AMAP_ANDROID_KEY.isNotBlank()) TextButton(onClick = { placeTarget = "dropoff" }) { Text("搜索下车地点") }
+                    if (BuildConfig.AMAP_ANDROID_KEY.isNotBlank()) TextButton(onClick = { mapTarget = "dropoff" }) { Text("地图选择下车位置") }
                 }
                 Panel {
                     Text("往返与定期出行", fontWeight = FontWeight.Bold)

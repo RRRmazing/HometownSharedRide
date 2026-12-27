@@ -15,12 +15,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import cn.hometown.ride.BuildConfig
-import com.tencent.tencentmap.mapsdk.maps.CameraUpdateFactory
-import com.tencent.tencentmap.mapsdk.maps.MapView
-import com.tencent.tencentmap.mapsdk.maps.TencentMapInitializer
-import com.tencent.tencentmap.mapsdk.maps.TencentMapOptions
-import com.tencent.tencentmap.mapsdk.maps.model.LatLng
-import com.tencent.tencentmap.mapsdk.maps.model.MarkerOptions
+import com.amap.api.maps.CameraUpdateFactory
+import com.amap.api.maps.MapView
+import com.amap.api.maps.MapsInitializer
+import com.amap.api.maps.model.LatLng
+import com.amap.api.maps.model.MarkerOptions
 
 @Composable fun MapPicker(onSelect: (String) -> Unit, close: () -> Unit) {
     val context = LocalContext.current
@@ -29,11 +28,11 @@ import com.tencent.tencentmap.mapsdk.maps.model.MarkerOptions
     var label by remember { mutableStateOf("") }
     TaskPage(onDismissRequest = close, title = { Text("地图选点") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (BuildConfig.TENCENT_MAP_KEY.isBlank()) {
+            if (BuildConfig.AMAP_ANDROID_KEY.isBlank()) {
                 Text("地图服务尚未配置。可以返回手动填写地址；配置安卓地图 Key 后即可在此地图选点。")
             } else if (!consent) {
-                Text("打开地图将联网向腾讯位置服务请求地图资源，服务可能处理网络及设备信息。本页不请求你的实时定位。")
-                TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://lbs.qq.com/userAgreements/agreements/privacy"))) }) { Text("查看腾讯位置服务隐私政策") }
+                Text("打开地图将联网向高德地图请求地图资源，服务可能处理网络及设备信息。本页不请求你的实时定位。")
+                TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://lbs.amap.com/pages/privacy/"))) }) { Text("查看高德地图开放平台隐私权政策") }
                 ActionButton(onClick = { consent = true }) { Text("同意并打开地图") }
             } else {
                 NativeMap(Modifier.fillMaxWidth().height(300.dp)) { selected = it }
@@ -48,31 +47,30 @@ import com.tencent.tencentmap.mapsdk.maps.model.MarkerOptions
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val map = remember {
-        TencentMapInitializer.setAgreePrivacy(true)
-        MapView(context, TencentMapOptions().setMapKey(BuildConfig.TENCENT_MAP_KEY).setForceHttps(true)).apply {
-            this.map.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(23.744, 114.700), 10f))
+        MapsInitializer.updatePrivacyShow(context.applicationContext, true, true)
+        MapsInitializer.updatePrivacyAgree(context.applicationContext, true)
+        MapView(context).apply {
+            onCreate(null)
+            map.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(23.744, 114.700), 10f))
         }
     }
     val callback by rememberUpdatedState(onClick)
     DisposableEffect(map, lifecycle) {
         map.map.setOnMapClickListener { point ->
-            map.map.clearAllOverlays()
-            map.map.addMarker(MarkerOptions(point).title("接送位置"))
+            map.map.clear()
+            map.map.addMarker(MarkerOptions().position(point).title("接送位置"))
             callback(point)
         }
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_START -> map.onStart()
                 Lifecycle.Event.ON_RESUME -> map.onResume()
                 Lifecycle.Event.ON_PAUSE -> map.onPause()
-                Lifecycle.Event.ON_STOP -> map.onStop()
                 else -> Unit
             }
         }
         lifecycle.addObserver(observer)
-        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) map.onStart()
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) map.onResume()
-        onDispose { lifecycle.removeObserver(observer); map.onPause(); map.onStop(); map.onDestroy() }
+        onDispose { lifecycle.removeObserver(observer); map.onPause(); map.onDestroy() }
     }
     AndroidView(factory = { map }, modifier = modifier)
 }

@@ -61,8 +61,8 @@ DataStore 保存服务地址和登录令牌。安卓应用私有目录存储设�
 
 ## 外部服务与范围
 
-腾讯地图原生 SDK 用于地图选点；地点提示通过服务端代理腾讯 WebService，避免把服务端 Key 打进 APK。地图 Key 分为安卓 SDK Key 与 WebService Key，两者分别配置。不提供 Key 时，普通找车、发布、确认、补记和手工填写位置均可使用；地图界面明确显示配置缺失，不伪造地图结果。
+高德原生 Android 地图 SDK 用于地图选点；地点提示通过服务端代理高德 Web 服务（输入提示接口），避免把服务端 Key 打进 APK。地图 Key 分为 Android 平台 Key 与 Web 服务 Key，两者分别配置。不提供 Key 时，普通找车、发布、确认、补记和手工填写位置均可使用；地图界面明确显示配置缺失，不伪造地图结果。
 
 站内消息在打开/刷新数据时同步；尚未接厂商后台推送。第一版不包含资金托管、在线支付、自动路线拆分、持续定位和客服处理。手机登录使用手机号与密码，未对接付费短信，因此手机号只是账号标识，不能当作已完成实名或号码归属验证。
 
-技术参考：[Android 架构建议](https://developer.android.com/topic/architecture/recommendations)、[FastAPI SQL 数据库](https://fastapi.tiangolo.com/tutorial/sql-databases/)、[SQLAlchemy 事务](https://docs.sqlalchemy.org/en/20/orm/session_transaction.html)、[腾讯地图官方安卓示例](https://github.com/TencentLBS/tencent-mapsdk-samples-for-android)、[腾讯地点提示接口](https://lbs.qq.com/service/webService/webServiceGuide/webServiceSuggestion)。
+技术参考：[Android 架构建议](https://developer.android.com/topic/architecture/recommendations)、[FastAPI SQL 数据库](https://fastapi.tiangolo.com/tutorial/sql-databases/)、[SQLAlchemy 事务](https://docs.sqlalchemy.org/en/20/orm/session_transaction.html)、[高德 Android 地图 SDK](https://developer.amap.com/api/android-sdk/summary)、[高德输入提示接口](https://lbs.amap.com/api/webservice/guide/api/inputtips)。
