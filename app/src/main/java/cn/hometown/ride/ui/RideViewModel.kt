@@ -13,7 +13,7 @@ import retrofit2.HttpException
 
 data class RideState(
     val initialized: Boolean = false, val busy: Boolean = false, val user: User? = null,
-    val server: String = "http://10.0.2.2:8000/", val message: String? = null,
+    val undoNoticeId: Int? = null, val server: String = "http://10.0.2.2:8000/", val message: String? = null,
     val trips: List<Trip> = emptyList(), val demands: List<Demand> = emptyList(),
     val myTrips: List<Trip> = emptyList(), val myDemands: List<Demand> = emptyList(),
     val agreements: List<Agreement> = emptyList(), val transfers: List<Transfer> = emptyList(),
@@ -89,7 +89,7 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun clearMessage() = mutable.update { it.copy(message = null) }
+    fun clearMessage() = mutable.update { it.copy(message = null, undoNoticeId = null) }
     fun message(text: String) = mutable.update { it.copy(message = text) }
     fun refresh() = task { }
     fun login(server: String, phone: String, password: String, name: String?) = task {
@@ -103,6 +103,14 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun post(path: String, body: Any = emptyMap<String, String>(), success: String = "已保存", onSuccess: () -> Unit = {}) = task(success, onSuccess = onSuccess) { repository.post(path, body) }
     fun put(path: String, body: Any, success: String = "已更新并通知乘客", onSuccess: () -> Unit = {}) = task(success, onSuccess = onSuccess) { repository.put(path, body) }
+    fun deleteNotice(id: Int) = task("消息已删除", onSuccess = { mutable.update { it.copy(undoNoticeId = id) } }) { repository.delete("notices/$id") }
+    fun restoreNotice(id: Int) = post("notices/$id/restore", success = "消息已恢复")
+    fun publishDemand(body: Any, finished: (Int) -> Unit) {
+        var id = 0
+        task("需求已发布", onSuccess = { finished(id) }) {
+            id = repository.decode<List<Demand>>(repository.post("demands", body)).first().id
+        }
+    }
     fun profile(id: Int) = task(refresh = false) { mutable.update { it.copy(profile = repository.decode(repository.get("users/$id"))) } }
     fun closeProfile() = mutable.update { it.copy(profile = null) }
     fun searchPlaces(keyword: String) = task(refresh = false) {

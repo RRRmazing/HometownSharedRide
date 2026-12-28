@@ -27,7 +27,7 @@ import cn.hometown.ride.data.*
                 CommunityAvatar(user.name, size = 44.dp)
                 Column { Text(user.name, style = MaterialTheme.typography.titleMedium); Text(user.phone, color = TextSecondary, style = MaterialTheme.typography.bodySmall) }
             }
-            Tag(if (user.isAdmin) "圈管理员" else if (user.isDriver) "已通过准入的车主" else "乘客")
+            Tag(if (user.isAdmin) "管理员" else if (user.isDriver) "已通过准入的车主" else "乘客")
             if (user.vehicle.isNotBlank()) Text(user.vehicle)
             TextButton(onClick = { vm.profile(user.id) }, enabled = !state.busy) { Text("查看我的公开主页") }
         }
@@ -75,11 +75,11 @@ import cn.hometown.ride.data.*
                         Field("车辆核查说明（如何向管理员出示人车关系资料）", evidence, { evidence = it }, lines = 3)
 
                         Text("审核通过后使用车主身份；先处理完活动乘客安排。", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-                        ActionButton(onClick = { vm.post("drivers/apply", mapOf("vehicle" to vehicle, "evidence" to evidence), "申请已提交，请联系圈管理员核查") }, enabled = !state.busy && vehicle.length >= 2 && evidence.length >= 5) { Text("提交准入申请") }
+                        ActionButton(onClick = { vm.post("drivers/apply", mapOf("vehicle" to vehicle, "evidence" to evidence), "申请已提交，请联系管理员核查") }, enabled = !state.busy && vehicle.length >= 2 && evidence.length >= 5) { Text("提交准入申请") }
                     } else {
                         Text(user.vehicle.ifBlank { "暂无车辆资料" })
                         Text(user.vehicle_evidence.ifBlank { "暂无车辆核查说明" })
-                        Text(if (user.canDrive) "你已可以发布行程、承接需求和为认识的车主提供依据。" else "当前准入不可用，请联系圈管理员；账号仍为车主身份。")
+                        Text(if (user.canDrive) "你已可以发布行程、承接需求和为认识的车主提供依据。" else "当前准入不可用，请联系管理员；账号仍为车主身份。")
                     }
                 }
                 if (user.canDrive) {
@@ -97,7 +97,7 @@ import cn.hometown.ride.data.*
                     Text("当前服务", fontWeight = FontWeight.Bold)
                     Text(state.server, color = TextSecondary)
                     Text("切换服务地址请退出后在登录页的连接设置中修改。", style = MaterialTheme.typography.bodySmall)
-                    Text("家乡顺风车 1.1.0", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                    Text("家乡顺风车 1.2.0", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
                     TextButton(onClick = { confirmation = "退出当前账号？" to vm::logout }, enabled = !state.busy) { Text("退出登录", color = MaterialTheme.colorScheme.error) }
                 }
             }

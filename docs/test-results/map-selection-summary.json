@@ -1,0 +1,11 @@
+{
+  "date": "2026-12-28T06:45:24.7112627+08:00",
+  "passed": true,
+  "layoutPassed": true,
+  "featurePassed": true,
+  "database": "test_android_20261228_064211",
+  "serial": "emulator-5556",
+  "apkSha256": "7ACF1ECDA8DCF5A08340552BCB85D1EEA17D2BEFC116E35E3BD0B8F65E061A5C",
+  "type": "isolated-emulator",
+  "apiPort": 18002
+}

@@ -20,3 +20,7 @@ artifacts/*.log
 artifacts/
 *.jks
 *.keystore
+.codex-attachments/
+*.dump
+*.pem
+*.p12

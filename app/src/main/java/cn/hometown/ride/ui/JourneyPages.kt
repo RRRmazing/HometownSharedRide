@@ -27,7 +27,7 @@ import java.time.YearMonth
     Column(Modifier.fillMaxSize()) {
         PageBar(if (driver) "我的行程" else "我的出行", action = {
             IconButton(onClick = vm::refresh, enabled = !state.busy) { Icon(Icons.Outlined.Refresh, "刷新安排") }
-            IconButton(onClick = { open("publish") }) { Icon(Icons.Outlined.Add, "发布新行程") }
+            if (driver) IconButton(onClick = { open("publish") }) { Icon(Icons.Outlined.Add, "发布新行程") }
         })
         Choices(if (driver) listOf("行程", "接替", "意向") else listOf("约定", "需求", "意向"), tab) { tab = it }
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -52,7 +52,13 @@ import java.time.YearMonth
             } else if (!driver && tab == 1) {
                 item { MenuRow("定期往返日历", "按日期查看和处理每一次出行") { open("calendar") } }
                 if (state.myDemands.isEmpty()) item { EmptyState("还没有需求，可发布单次或定期往返") }
-                items(state.myDemands.sortedBy { it.date }, key = { it.id }) { d -> MenuRow("${d.date} · ${d.time_window} · ${statusText(d.status)}", "${d.origin} → ${d.destination} · ${d.people} 人") { open("demand/${d.id}") } }
+                val groups = state.myDemands.filter { it.status in listOf("open", "matched") }.groupBy { it.group_id }.toList()
+                items(groups, key = { it.first }) { (groupId, list) ->
+                    val first = list.minBy { it.date }
+                    MenuRow(if (list.size > 1) "长期出行" else "单次出行", "${first.date} · ${first.origin} → ${first.destination}" + if (list.size > 1) " · ${list.size} 次" else " · ${statusText(first.status)}") {
+                        open(if (list.size > 1) "plan/$groupId" else "demand/${first.id}")
+                    }
+                }
             } else {
                 if (state.interests.isEmpty()) item { EmptyState("暂无长期或单次承接意向") }
                 items(state.interests, key = { it.id }) { i ->
@@ -222,7 +228,6 @@ import java.time.YearMonth
             Text("需求 #${d.id}", color = TextSecondary, style = MaterialTheme.typography.labelMedium)
             RouteLine(d.origin, d.destination); Text("${d.people} 人 · 计划 #${d.group_id}")
             if (d.pickup.isNotBlank() || d.dropoff.isNotBlank()) RouteLine(d.pickup.ifBlank { "上车地点待补" }, d.dropoff.ifBlank { "下车地点待补" })
-            Text(when(d.visibility) { "drivers" -> "仅车主可见"; "selected" -> "指定车主可见"; else -> "圈内成员可见" }, color = TextSecondary)
             state.agreements.filter { it.occurrence_id == d.id }.forEach { a -> MenuRow("${a.driver_name} · ${statusText(a.status)}", "查看本次约定") { open("ride/${a.id}") } }
             state.interests.filter { it.occurrence_id == d.id }.forEach { Text("${it.driver_name} · ${statusText(it.status)}的承接意向", color = TextSecondary) }
             if (d.status in listOf("open", "matched")) TextButton(onClick = { confirm = true }, enabled = !state.busy) { Text("取消这一次", color = Danger) }

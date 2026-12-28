@@ -233,3 +233,41 @@
   - deviceCheck：`artifacts/HometownSharedRide-1.1.0-devicecheck.apk`，SHA-256 `D34CD8EDA91B4C136C87A60F8A7B57E63E32CAA5230435E5FB265CCA00F9048C`。
 - 已把带 Key 的 deviceCheck 包推送到真机 `/sdcard/Download/HometownSharedRide-1.1.0-devicecheck.apk`，真机端 `sha256sum` 为 `d34cd8eda91b4c136c87a60f8a7b57e63e32caa5230435e5fb265cca00f9048c`，与本地一致；未自动安装。最近一次只读检查显示真机已安装版本仍是 03:39 的旧包，用户需手动点击新文件并同意安装。
 - 下一步真机验收：安装后以乘客 `13800000001` 登录 → 发布乘车需求 → 下一步，应出现“搜索上车地点/地图选择上车位置”等入口；地图选点要求高德 Key 的 PackageName 为 `cn.hometown.ride.devicecheck` 且 SHA1 为项目调试签名 SHA1。若地图白屏/无底图，先核对控制台包名与 SHA1；地点搜索需另配 Web 服务 Key 并重启 18001 后端。
+
+## 11. Codex 接续：Web 服务 Key 启用
+
+- 用户补充了高德 Web 服务 Key 和 Web 端 Key；只保存于被 Git 忽略的 `.env`，分别为 `AMAP_WEB_KEY` 与备用 `AMAP_JS_KEY`，未将真实值写入文档或源码。Android Key 继续由 `local.properties` 提供。
+- Web 服务输入提示接口实际联网返回 `status=1 / info=OK / infocode=10000`，10 条候选。重启前核对后端监听进程及本项目虚拟环境启动器；仅重启本机 18001 后端，数据库继续使用 `hometown_demo`，未迁移、未重建、未清空数据。
+- 新后端启动器 PID 53344；`/health` HTTP 200。通过演示账号认证后调用实际 `/places`，HTTP 200，10 条候选，latitude/longitude 均有效。未输出认证令牌或真实 Key。
+- Web 端 JS Key 仅保留备用；当前原生 Android 已有点击地图添加标记并返回坐标的实现，不引入网页/WebView。服务端搜索验证不等于真机地图界面已通过验收。
+- 接手只读核验：手机已安装 APK 的 SHA-256 与最新 deviceCheck 交付包 `D34CD8EDA91B4C136C87A60F8A7B57E63E32CAA5230435E5FB265CCA00F9048C` 一致，已不是第 10 节所说的旧安装。此次未向手机安装、清数据或修改设置。
+
+## 12. 原生选点：搜索直接选用与按需微调
+
+- 用户要求村镇位置能精确手选，并补充不应强制手动移动、按成熟约车流程处理。
+- MapPicker 增加地图内搜索；搜索候选可直接回填或把地图定位到该处。已有坐标回显；中央固定大头针，支持点地图重新居中、拖图/缩放后取中心坐标，只有移动过程中暂不可提交，不要求先拖动。保留手填地点名称/接人说明，不把人工坐标吸附回 POI。
+- 地图区域移除外层滚动以避免手势冲突；针尖精确对齐视口中心，监听相机结束回调；原生 SDK 不变，Web JS Key 仍未接入。
+- 修正本地 SDK properties 路径转义及 example；真实 Android Key 保持原值未输出。
+- 构建 Debug/deviceCheck/测试包、Lint、3 项客户端单元测试通过，Lint 0 errors / 18 warnings。独立模拟器数据库 `test_android_20261228_064211`，三套回归全部通过：角色 106.369s、布局 31.774s、新功能 36.684s。证据在 `docs/test-results/map-selection-*`；本轮无后端业务/模型更改，未重跑 PostgreSQL 业务测试。
+- 最新 Debug SHA-256 `7ACF1ECDA8DCF5A08340552BCB85D1EEA17D2BEFC116E35E3BD0B8F65E061A5C`；deviceCheck SHA-256 `E6E1345FF676E74E7F418F2F3E19CF328C9A124FD2A0D97F78E107B83ECC4DFB`。
+- 新地图拖动、针尖对齐与在线底图仍待 ARM 真机验收；模拟器业务通过不能代替该项。交付继续用手机 Download APK 手动安装，不自动安装或清数据。
+
+## 13. 丰富演示数据与用户授权真机安装
+
+- 用户要求给演示账号补充数据，重点按车主寻找；随后明确要求直接安装 APK 到手机。
+- 已通过 adb install -r 成功覆盖安装当前 deviceCheck APK（E6E1345F…），最后更新时间 2026-12-28 06:47:45；未卸载、未清数据，USB 18001 转发仍存在。
+- 新增显式脚本 `backend/app/seed_discovery.py`：仅允许本机 PostgreSQL 的 hometown_demo/test_*，必须 --apply；事务级 advisory lock、整批事务、固定批次标记保护重复运行；已占用的预留号码导致整批中止，不覆盖账号。
+- 先在独立库验证首次生成、第二次无变化、座位总账、活跃度梯度和红心优先；备份 hometown_demo 到 .runtime/*.dump 后实际添加。旧记录全部保留。
+- 新增 6 位虚构准入车主（含两位演示认识依据及管理员夹具审计）、6 位乘客、48 条未来行程（含取消1条，公开47条）、26条完成历史，另含已约/待确认/线下登记/两周往返/不同可见需求及红心。
+- 真实 18001 API 验证：8位车主、明天8位、47条可见未来行程，活跃度94/80/73/62/48/41/34/30，红心分组正确。全库16账号/76行程/51单次需求/39约定。没有写死活跃度分数。
+- PostgreSQL独立业务回归43通过，51.58秒；报告 docs/test-results/rich-demo-postgresql.xml。数据使用与新账号说明见 docs/DEMO_DATA.md。
+
+## 14. 1.2.0 讨论项落地与真机安装
+
+- 已实现找车主日期默认不限、框内动画粗×清除；乘客行程页去加号；长期需求按计划分组但各次独立操作；消息长卡片左滑露出删除、Snackbar撤销；历史行程再来一单/一键返程；取消圈子与重复区域输入、取消新需求可见范围选择；发布后进入同日且余座足够的候选行程并邀请车主。候选尚无道路级顺路评分，页面明确要求核对路线。
+- 后端新增通知本人软删除与恢复接口、`Notice.deleted` 及迁移 `a128_notice_deletion`（已应用演示库）。普通乘客不能浏览他人需求，公开主页隐藏电话；已确认双方保留私密地点与联系能力。新需求由坐标反查粗行政区域，失败时保守占位；旧指定车主限制保留。业务锁与占座规则未放宽。
+- `backend/app/tidy_demo.py` 在备份后整理小谢活动需求为1个单次及1个4次长期计划，归档额外夹具、无已确认约定被取消；补充虚构已完成行程40供返程体验。脚本独立库幂等/总账验证通过，真实API核对 `[1,4]`、历史可用、8车主。
+- 构建 Debug/deviceCheck/测试包、Lint 0错误18警告、3项单元测试通过；独立 PostgreSQL 47项通过（73秒）；专用模拟器4套流程全绿（114.010/28.154/39.208/23.901秒）。证据 `docs/test-results/review-1.2-*`，最新按角色说明 `docs/ACCEPTANCE_1.2.md`。
+- 2026-12-28 07:52:43 已按用户授权 `adb install -r` 覆盖安装真实小米手机，保留数据。包 `cn.hometown.ride.devicecheck`，versionCode3，versionName1.2.0-devicecheck。手机SHA与交付包一致：`8EC78FAA9235B6506BE67B5F396FC45B963816D58AE5EE254E7A10900E60193C`。Debug SHA `2E8344CCAA296BA89E2A833361E16A45B6197476FE4B4EB7FF6CAF40025B63C4`。交付路径 `artifacts/HometownSharedRide-1.2.0-{debug,devicecheck}.apk`。
+- 主后端18001已以新代码/迁移重启（启动器37564，Python51496，日志`.runtime/review-backend*.log`），健康200，USB reverse18001保留。手机保持USB可用 `http://127.0.0.1:18001/`。本轮手机手工交互及ARM地图底图/针尖/拖动仍待用户体验，安装和模拟器通过不代表地图已真机验证。
+- 未自动Git提交；保留此前未提交工作和用户附件。真实Key仍只在忽略的本地配置中。

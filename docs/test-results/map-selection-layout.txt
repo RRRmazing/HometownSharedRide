@@ -1,0 +1,10 @@
+
+cn.hometown.ride.RedesignLayoutTest:
+UI login passed: 13800000001
+
+360dp width, 1.5x font, keyboard, system Back and adaptive/monochrome icon verified
+.
+
+Time: 31.774
+
+OK (1 test)

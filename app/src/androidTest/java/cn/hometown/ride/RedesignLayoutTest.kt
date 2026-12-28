@@ -57,9 +57,9 @@ class RedesignLayoutTest : NativeUiHarness() {
             // Returning to the home page keeps its previous scroll position, so the headline may be above the viewport.
             back(); find("这次，去哪里？", scroll = true)
             click("发布乘车需求")
-            fill("出发区域（公开展示）", "LayoutTown")
-            fill("到达区域（公开展示）", "LayoutCity")
-            click("出发区域（公开展示）")
+            fill("上车地点", "LayoutTown")
+            fill("下车地点", "LayoutCity")
+            click("上车地点")
             val imeDeadline = System.currentTimeMillis() + 5000
             while (!imeShown() && System.currentTimeMillis() < imeDeadline) Thread.sleep(200)
             check(imeShown()) { "Software keyboard did not open for the publish field" }
@@ -68,7 +68,7 @@ class RedesignLayoutTest : NativeUiHarness() {
             back()
             find("路线与时间")
             click("下一步")
-            find("往返与可见范围", scroll = true)
+            find("往返安排", scroll = true)
             screenshot("21-narrow-publish")
             rootPage()
             nav("行程"); click("需求"); click("定期往返日历")

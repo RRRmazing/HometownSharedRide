@@ -11,6 +11,10 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.DateRange
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -39,11 +43,7 @@ import kotlinx.coroutines.delay
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), label = { Text("搜索车主姓名或车辆") }, singleLine = true,
                 leadingIcon = { Icon(Icons.Outlined.Search, null) }, shape = MaterialTheme.shapes.small)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = { day = "" }, enabled = day.isNotBlank()) { Text("全部日期") }
-                Text(if (day.isBlank()) "不限出行日期" else "只看 $day 有行程", Modifier.weight(1f), color = TextSecondary)
-            }
-            DateField(day.ifBlank { "不限" }, { day = it }, "按日期筛选车主")
+            ClearableDriverDate(day) { day = it }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 FilterChip(selected = favoritesFirst, onClick = { favoritesFirst = !favoritesFirst }, label = { Text("红心车主优先") })
                 Spacer(Modifier.weight(1f))
@@ -149,4 +149,24 @@ import kotlinx.coroutines.delay
     }, confirmButton = {
         ActionButton(onClick = { selectedId?.let { vm.post("trips/${trip.id}/push-requests", mapOf("occurrence_id" to it), "已推送给车主，等待审核", close) } }, enabled = !state.busy && selectedId != null) { Text("推送需求") }
     }, dismissButton = { TextButton(onClick = close) { Text("返回") } })
+}
+
+@Composable private fun ClearableDriverDate(day: String, setDay: (String) -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Surface(shape = MaterialTheme.shapes.small, border = androidx.compose.foundation.BorderStroke(1.dp, Border), color = CardSurface) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = {
+                val date = runCatching { java.time.LocalDate.parse(day) }.getOrDefault(rideToday().plusDays(1))
+                android.app.DatePickerDialog(context, { _, y, m, d -> setDay(java.time.LocalDate.of(y,m+1,d).toString()) }, date.year,date.monthValue-1,date.dayOfMonth).apply { datePicker.minDate=System.currentTimeMillis()-1000; show() }
+            }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) {
+                Icon(Icons.Outlined.DateRange, null)
+                Text(if (day.isBlank()) "不限" else day, Modifier.weight(1f))
+            }
+            androidx.compose.animation.AnimatedVisibility(day.isNotBlank(), enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(), exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.scaleOut()) {
+                IconButton(onClick = { setDay("") }, modifier = Modifier.semantics { contentDescription = "清除日期" }) {
+                    Text("×", fontWeight = FontWeight.Black, fontSize = 30.sp, color = Brand)
+                }
+            }
+        }
+    }
 }

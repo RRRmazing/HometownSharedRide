@@ -1,0 +1,100 @@
+package cn.hometown.ride.ui
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import cn.hometown.ride.data.*
+import kotlin.math.roundToInt
+
+@Composable fun NoticeCard(n: Notice, busy: Boolean, delete: () -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    var dragging by remember { mutableStateOf(false) }
+    var drag by remember { mutableFloatStateOf(0f) }
+    val width = with(LocalDensity.current) { 80.dp.toPx() }
+    val animated by animateFloatAsState(if (expanded) -width else 0f, tween(180), label="message-actions")
+    Box(Modifier.fillMaxWidth().clipToBounds()) {
+        if (expanded || dragging) TextButton(onClick=delete, enabled=!busy && expanded, modifier=Modifier.align(Alignment.CenterEnd).width(80.dp).heightIn(min=64.dp)) { Text("删除", color=Danger) }
+        Surface(shape=RoundedCornerShape(12.dp), color=CardSurface, shadowElevation=1.dp, modifier=Modifier.fillMaxWidth().offset { IntOffset((if (dragging) drag else animated).roundToInt(),0) }.semantics {
+            customActions=listOf(CustomAccessibilityAction("删除消息") { if (!busy) delete(); !busy })
+        }.pointerInput(expanded,busy) {
+            if (!busy) detectHorizontalDragGestures(onDragStart={ dragging=true; drag=if (expanded) -width else 0f }, onDragCancel={dragging=false}, onDragEnd={expanded=drag < -width*.35f; dragging=false}) { change, amount -> change.consume(); drag=(drag+amount).coerceIn(-width,0f) }
+        }) {
+            Column(Modifier.padding(16.dp), verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment=Alignment.CenterVertically) { Text("出行动态",Modifier.weight(1f),style=MaterialTheme.typography.labelLarge); if (!n.read) Tag("未读") }
+                Text(n.text)
+                Text(displayTime(n.created_at),color=TextSecondary,style=MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+@Composable fun PlanDetails(id: Int, state: RideState, back: () -> Unit, open: (String) -> Unit) {
+    val list=state.myDemands.filter { it.group_id==id }.sortedBy { it.date }
+    Column(Modifier.fillMaxSize()) {
+        PageBar("长期出行",back)
+        LightHeading("${list.size} 次出行", "逐次安排")
+        LazyColumn { items(list,key={it.id}) { d -> MenuRow("${d.date} · ${d.time_window} · ${statusText(d.status)}", "${d.origin} → ${d.destination}") { open("demand/${d.id}") } } }
+    }
+}
+
+@Composable fun PastJourneys(state: RideState, back: () -> Unit, open: (String) -> Unit) {
+    val rides=state.agreements.filter { it.passenger_id==state.user?.id && it.status in listOf("completed","cancelled") }.sortedByDescending { it.date }
+    val linked=state.agreements.mapNotNull { it.occurrence_id }.toSet()
+    val demands=state.myDemands.filter { it.status in listOf("completed","cancelled") && it.id !in linked }.sortedByDescending { it.date }
+    Column(Modifier.fillMaxSize()) {
+        PageBar("历史行程",back)
+        LazyColumn(contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+            if (rides.isEmpty() && demands.isEmpty()) item { EmptyState("暂无已完成或已取消的出行") }
+            items(rides,key={"a${it.id}"}) { a -> Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                Text("${a.date} · ${statusText(a.status)}",color=TextSecondary)
+                RouteLine(a.origin,a.destination)
+                WrapRow { SecondaryButton(onClick={open("reuse/${a.id}/false")}) {Text("再来一单")}; TextButton(onClick={open("reuse/${a.id}/true")}) {Text("一键返程")} }
+                HorizontalDivider(color=Border)
+            } }
+            items(demands,key={"d${it.id}"}) { d -> Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                Text("${d.date} · ${statusText(d.status)}",color=TextSecondary)
+                RouteLine(d.origin,d.destination)
+                WrapRow { SecondaryButton(onClick={open("reuse-demand/${d.id}/false")}) {Text("再来一单")}; TextButton(onClick={open("reuse-demand/${d.id}/true")}) {Text("一键返程")} }
+                HorizontalDivider(color=Border)
+            } }
+        }
+    }
+}
+
+@Composable fun MatchPage(d: Demand, state: RideState, vm: RideViewModel, back: () -> Unit, open: (String) -> Unit) {
+    val trips=state.trips.filter { it.date==d.date && it.status=="open" && it.remaining>=d.people }
+    Column(Modifier.fillMaxSize()) {
+        PageBar("可邀请的行程",back)
+        Text("${d.date} · ${d.people} 人",Modifier.padding(20.dp),style=MaterialTheme.typography.titleMedium)
+        Text("同日候选行程，具体路线请与车主核对",Modifier.padding(horizontal=20.dp),color=TextSecondary)
+        LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+            if (trips.isEmpty()) item { EmptyState("暂无同日且余座足够的行程，可查看车主未来计划") }
+            items(trips,key={it.id}) { t -> Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                Text("${t.time_window} · 余 ${t.remaining} 座",style=MaterialTheme.typography.titleMedium)
+                RouteLine(t.origin,t.destination)
+                TextButton(onClick={open("profile/${t.driver_id}")}) {Text(t.driver_name)}
+                val sent=state.agreements.any {it.trip_id==t.id && it.occurrence_id==d.id && it.status in listOf("pending","confirmed")}
+                ActionButton(onClick={vm.post("trips/${t.id}/push-requests",mapOf("occurrence_id" to d.id),"已邀请车主，确认前不占座")},enabled=!state.busy && !sent && d.status=="open") {Text(if (sent) "已邀请" else "邀请车主接我")}
+                HorizontalDivider(color=Border)
+            } }
+        }
+        TextButton(onClick={open("drivers")},modifier=Modifier.fillMaxWidth()) {Text("查看车主未来计划")}
+    }
+}

@@ -165,7 +165,7 @@ private fun shortLabel(label: String) = when (label) {
             Text("熟人认识依据", fontWeight = FontWeight.Bold)
             if (user.vouches.isEmpty()) Text("暂无公开认识记录", color = TextSecondary)
             user.vouches.forEach { Text("${it.name}：${it.note}") }
-            Text("认识依据表示熟人关系，车辆准入由圈管理员审核。", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+            Text("认识依据表示熟人关系，车辆准入由管理员审核。", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
         }
     }, confirmButton = { TextButton(onClick = onDismiss) { Text("关闭") } })
 }

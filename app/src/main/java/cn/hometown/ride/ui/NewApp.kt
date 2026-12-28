@@ -31,7 +31,10 @@ import cn.hometown.ride.data.*
     val state by vm.state.collectAsStateWithLifecycle()
     RideTheme {
         val messages = remember { SnackbarHostState() }
-        LaunchedEffect(state.message) { state.message?.let { messages.showSnackbar(it); vm.clearMessage() } }
+        LaunchedEffect(state.message) { state.message?.let { val undo = state.undoNoticeId
+                val result = messages.showSnackbar(it, actionLabel = if (undo != null) "撤销" else null)
+                vm.clearMessage()
+                if (result == SnackbarResult.ActionPerformed && undo != null) vm.restoreNotice(undo) } }
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (state.user != null) vm.refresh() }
         if (state.user == null) {
             Scaffold(snackbarHost = { SnackbarHost(messages) }, containerColor = Canvas) { padding ->
@@ -78,7 +81,12 @@ import cn.hometown.ride.data.*
                 composable("results") { Column { PageBar("顺路行程", back); DiscoveryResults(state, vm, false, origin, { origin = it }, destination, { destination = it }, date, { date = it }, open, people) } }
                 composable("drivers") { DriversScreen(state, vm, back, open) }
                 composable("driver/{id}") { e -> DriverScheduleScreen(e.arguments?.getString("id")?.toIntOrNull() ?: 0, state, vm, back) }
-                composable("publish") { PublishScreen(state, vm, back) }
+                composable("publish") { PublishScreen(state, vm, back, onPublished = { id -> nav.navigate("matches/$id") { popUpTo("publish") { inclusive = true } } }) }
+                composable("matches/{id}") { e -> state.myDemands.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { MatchPage(it, state, vm, back, open) } ?: MissingPage(back) }
+                composable("plan/{id}") { e -> PlanDetails(e.arguments?.getString("id")?.toIntOrNull() ?: 0, state, back, open) }
+                composable("past") { PastJourneys(state, back, open) }
+                composable("reuse/{id}/{reverse}") { e -> state.agreements.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { old -> PublishScreen(state, vm, back, reuse = old, returning = e.arguments?.getString("reverse") == "true", onPublished = { id -> nav.navigate("matches/$id") { popUpTo(e.destination.id) { inclusive = true } } }) } ?: MissingPage(back) }
+                composable("reuse-demand/{id}/{reverse}") { e -> state.myDemands.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { old -> PublishScreen(state, vm, back, reuse = Agreement().copy(origin=old.origin,destination=old.destination,pickup=old.pickup,dropoff=old.dropoff,people=old.people,time_window=old.time_window), returning=e.arguments?.getString("reverse")=="true", onPublished={ id -> nav.navigate("matches/$id") { popUpTo(e.destination.id) { inclusive=true } } }) } ?: MissingPage(back) }
                 composable("edit-trip/{id}") { e -> state.myTrips.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { PublishScreen(state, vm, back, editTrip = it) } ?: MissingPage(back) }
                 composable("edit-demand/{id}") { e -> state.myDemands.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { PublishScreen(state, vm, back, editDemand = it) } ?: MissingPage(back) }
                 composable("plans") { JourneyIndex(state, vm, open) }
@@ -116,14 +124,14 @@ import cn.hometown.ride.data.*
 @Composable private fun SearchHome(state: RideState, vm: RideViewModel, origin: String, setOrigin: (String) -> Unit, destination: String, setDestination: (String) -> Unit, date: String, setDate: (String) -> Unit, people: Int, setPeople: (Int) -> Unit, open: (String) -> Unit) {
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(SkyMist, CardSurface, MintSoft)))) {
         PageBar("家乡顺风车", action = {
-            Text("河源老乡圈", style = MaterialTheme.typography.labelLarge, color = TextSecondary)
+            Text("家乡出行", style = MaterialTheme.typography.labelLarge, color = TextSecondary)
             IconButton(onClick = vm::refresh, enabled = !state.busy) { Icon(Icons.Outlined.Refresh, "刷新列表") }
         })
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Text("这次，去哪里？", style = MaterialTheme.typography.displaySmall)
-            HomeRouteInput("出发区域", origin, setOrigin, Brand)
+            HomeRouteInput("出发地", origin, setOrigin, Brand)
             TextButton(onClick = { val old = origin; setOrigin(destination); setDestination(old) }, modifier = Modifier.align(Alignment.End)) { Icon(Icons.Outlined.SwapVert, null); Text("交换起终点") }
-            HomeRouteInput("到达区域", destination, setDestination, Success)
+            HomeRouteInput("目的地", destination, setDestination, Success)
             HomeDateInput(date, setDate)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("同行人数", Modifier.weight(1f))
@@ -228,6 +236,7 @@ import cn.hometown.ride.data.*
             Column { Text(user.name, style = MaterialTheme.typography.headlineSmall); Text(if (user.isAdmin) "管理员" else if (user.isDriver) "车主 · ${statusText(user.driver_status)}" else "乘客", color = TextSecondary) }
         }
         MenuRow("查看我的公开主页") { open("profile/${user.id}") }
+        if (user.isPassenger) MenuRow("历史行程", "再来一单 · 一键返程") { open("past") }
         MenuRow("社区留言") { open("community") }
         if (user.isAdmin) MenuRow("成员管理", "${state.adminUsers.count { it.driver_status == "pending" }} 位待审核") { open("members") }
         else MenuRow(if (user.isDriver) "车辆与准入" else "申请成为车主") { open("admission") }

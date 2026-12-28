@@ -38,10 +38,10 @@ import cn.hometown.ride.data.displayTime
         Spacer(Modifier.height(12.dp))
         androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(cn.hometown.ride.R.drawable.app_icon_art), null, Modifier.size(64.dp))
         Text("家乡顺风车", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
-        Text("河源老乡圈", color = TextSecondary)
+        Text("家乡出行", color = TextSecondary)
         Spacer(Modifier.height(8.dp))
         Panel {
-            Text(if (register) "加入家乡圈" else "欢迎回来", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(if (register) "注册账号" else "欢迎回来", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             if (register) Field("怎么称呼你", name, { name = it })
             Field("手机号", phone, { phone = it.take(11) }, numeric = true)
             OutlinedTextField(password, { password = it }, label = { Text("密码（至少 8 位）") }, visualTransformation = PasswordVisualTransformation(), shape = MaterialTheme.shapes.small, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("password"))
@@ -80,15 +80,7 @@ import cn.hometown.ride.data.displayTime
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = RideSpace.page, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (visible.isEmpty()) EmptyState("暂无该分类消息。约定有进展时，会在这里通知你。")
-            visible.forEach { n -> Panel {
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Outlined.NotificationsNone, null, tint = Brand, modifier = Modifier.size(20.dp))
-                    Text("出行动态", style = MaterialTheme.typography.labelLarge)
-                    if (!n.read) Tag("未读")
-                }
-                Text(n.text)
-                Text(displayTime(n.created_at), color = TextSecondary, style = MaterialTheme.typography.labelSmall)
-            } }
+            visible.forEach { n -> key(n.id) { NoticeCard(n, state.busy) { vm.deleteNotice(n.id) } } }
         }
     }
 }

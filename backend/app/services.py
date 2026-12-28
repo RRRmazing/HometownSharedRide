@@ -33,8 +33,8 @@ def audit(db, actor, agreement, text):
 
 
 def visible(occurrence, user):
-    return occurrence.owner_id == user.id or occurrence.visibility == "all" or (
-        user.role == "driver" and user.driver_status == "approved" and (occurrence.visibility == "drivers" or user.id in occurrence.selected_drivers))
+    return occurrence.owner_id == user.id or (
+        user.role == "driver" and user.driver_status == "approved" and (occurrence.visibility in ("all", "drivers") or user.id in occurrence.selected_drivers))
 
 
 def require_trip_owner(trip, user):

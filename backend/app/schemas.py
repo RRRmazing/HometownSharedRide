@@ -37,8 +37,8 @@ class TripBatchCreate(BaseModel):
 class DemandItem(BaseModel):
     date: date
     time_window: str = Field(min_length=1, max_length=50)
-    origin: str = Field(min_length=1, max_length=100)
-    destination: str = Field(min_length=1, max_length=100)
+    origin: str = Field(default="", max_length=100)
+    destination: str = Field(default="", max_length=100)
     people: int = Field(ge=1, le=7)
     pickup: str = Field(default="", max_length=300)
     dropoff: str = Field(default="", max_length=300)
@@ -46,13 +46,13 @@ class DemandItem(BaseModel):
 
 class DemandCreate(BaseModel):
     title: str = Field(default="出行计划", min_length=1, max_length=100)
-    visibility: Literal["all", "drivers", "selected"] = "all"
+    visibility: Literal["all", "drivers", "selected"] = "drivers"
     selected_drivers: list[int] = Field(default_factory=list, max_length=50)
     items: list[DemandItem] = Field(min_length=1, max_length=60)
 
 
 class DemandUpdate(DemandItem):
-    visibility: Literal["all", "drivers", "selected"] = "all"
+    visibility: Literal["all", "drivers", "selected"] = "drivers"
     selected_drivers: list[int] = Field(default_factory=list, max_length=50)
 
 

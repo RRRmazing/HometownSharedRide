@@ -126,7 +126,7 @@ def unfavorite_driver(driver_id: int, u: User = Depends(current_user), db: Sessi
 def profile(user_id: int, u: User = Depends(current_user), db: Session = Depends(session)):
     target = get(db, User, user_id)
     vouches = db.scalars(select(Vouch).where(Vouch.target_id == user_id)).all()
-    return {**user_view(target, target.id == u.id or u.role == "admin"), "contact_phone": target.phone if target.role == "driver" and target.driver_status == "approved" and not target.blocked else "", "vouches": [{"name": get(db, User, v.source_id).name, "note": v.note} for v in vouches]}
+    return {**user_view(target, target.id == u.id or u.role == "admin"), "contact_phone": "", "vouches": [{"name": get(db, User, v.source_id).name, "note": v.note} for v in vouches]}
 
 
 @app.post("/drivers/apply")
@@ -376,6 +376,18 @@ def withdraw_interest(interest_id: int, u: User = Depends(current_user), db: Ses
 
 @app.post("/demands", status_code=201)
 def create_demand(body: DemandCreate, u: User = Depends(current_user), db: Session = Depends(session)):
+    passenger(u)
+    from .location_labels import coarse_label
+    labels = {}
+    for item in body.items:
+        if not (item.origin.strip() or item.pickup.strip()) or not (item.destination.strip() or item.dropoff.strip()):
+            raise HTTPException(400, "请选择上下车地点")
+        if not item.origin:
+            if item.pickup not in labels: labels[item.pickup] = coarse_label(item.pickup, "上车区域")
+            item.origin = labels[item.pickup]
+        if not item.destination:
+            if item.dropoff not in labels: labels[item.dropoff] = coarse_label(item.dropoff, "下车区域")
+            item.destination = labels[item.dropoff]
     lock_account(db, u)
     passenger(u)
     if body.visibility == "selected" and not body.selected_drivers:
@@ -402,6 +414,12 @@ def create_demand(body: DemandCreate, u: User = Depends(current_user), db: Sessi
 
 @app.put("/demands/{occurrence_id}")
 def update_demand(occurrence_id: int, body: DemandUpdate, u: User = Depends(current_user), db: Session = Depends(session)):
+    passenger(u)
+    from .location_labels import coarse_label
+    if not (body.origin.strip() or body.pickup.strip()) or not (body.destination.strip() or body.dropoff.strip()):
+        raise HTTPException(400, "请选择上下车地点")
+    if not body.origin: body.origin = coarse_label(body.pickup, "上车区域")
+    if not body.destination: body.destination = coarse_label(body.dropoff, "下车区域")
     lock_account(db, u)
     passenger(u)
     o = get(db, Occurrence, occurrence_id)
@@ -742,7 +760,7 @@ def process_transfer(transfer_id: int, action: str, u: User = Depends(current_us
 def notices(category: str = "", u: User = Depends(current_user), db: Session = Depends(session)):
     if category and category not in ("all", "request", "change", "account", "other"):
         raise HTTPException(400, "消息分类不正确")
-    query = select(Notice).where(Notice.user_id == u.id)
+    query = select(Notice).where(Notice.user_id == u.id, Notice.deleted == False)
     if category and category != "all":
         query = query.where(Notice.category == category)
     return [{"id": x.id, "text": x.text, "read": x.read, "category": x.category, "created_at": x.created_at} for x in db.scalars(query.order_by(Notice.id.desc()).limit(200))]
@@ -750,12 +768,32 @@ def notices(category: str = "", u: User = Depends(current_user), db: Session = D
 
 @app.post("/notices/read")
 def read_notices(body: NoticeRead | None = None, u: User = Depends(current_user), db: Session = Depends(session)):
-    statement = update(Notice).where(Notice.user_id == u.id)
+    statement = update(Notice).where(Notice.user_id == u.id, Notice.deleted == False)
     if body and body.category:
         statement = statement.where(Notice.category == body.category)
     db.execute(statement.values(read=True))
     db.commit()
     return {"ok": True, "category": body.category if body else None}
+
+
+@app.delete("/notices/{notice_id}")
+def delete_notice(notice_id: int, u: User = Depends(current_user), db: Session = Depends(session)):
+    n = get(db, Notice, notice_id)
+    if n.user_id != u.id:
+        raise HTTPException(404, "消息不存在")
+    n.deleted = True
+    db.commit()
+    return {"ok": True}
+
+
+@app.post("/notices/{notice_id}/restore")
+def restore_notice(notice_id: int, u: User = Depends(current_user), db: Session = Depends(session)):
+    n = get(db, Notice, notice_id)
+    if n.user_id != u.id:
+        raise HTTPException(404, "消息不存在")
+    n.deleted = False
+    db.commit()
+    return {"ok": True}
 
 
 @app.get("/posts")

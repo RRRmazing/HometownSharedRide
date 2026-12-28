@@ -1,0 +1,20 @@
+# Neon credentials are supplied in Render, never committed here.
+services:
+  - type: web
+    name: hometown-shared-ride-api
+    runtime: docker
+    plan: free
+    region: singapore
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: AUTO_CREATE_TABLES
+        value: "false"
+      - key: MIN_DRIVER_VOUCHES
+        value: "2"
+      - key: AMAP_WEB_KEY
+        sync: false

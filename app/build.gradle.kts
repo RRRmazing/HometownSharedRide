@@ -17,8 +17,8 @@ android {
         applicationId = "cn.hometown.ride"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         manifestPlaceholders["AMAP_ANDROID_KEY"] = amapKey
         buildConfigField("String", "AMAP_ANDROID_KEY", "\"${amapKey.replace("\\", "\\\\").replace("\"", "\\\"")}\"")

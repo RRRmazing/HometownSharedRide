@@ -27,14 +27,14 @@ class FeatureJourneyTest : NativeUiHarness() {
         click("注册并进入"); find("这次，去哪里？")
 
         click("发布乘车需求")
-        fill("出发区域（公开展示）", "FeatureTown")
-        fill("到达区域（公开展示）", "FeatureCity")
+        fill("上车地点", "FeatureTown")
+        fill("下车地点", "FeatureCity")
         click("下一步"); click("核对并发布"); find("核对 1 次出行")
         click("确认发布", scroll = false); rootPage()
 
-        nav("行程"); click("需求"); click("FeatureTown", partial = true); find("这一次出行")
+        nav("行程"); click("需求"); click("单次出行"); find("这一次出行")
         click("编辑"); find("编辑需求")
-        fill("到达区域（公开展示）", "FeatureCity2")
+        fill("下车地点", "FeatureCity2")
         click("下一步"); click("保存修改")
         find("需求已修改", partial = true); find("FeatureCity2", partial = true)
         rootPage(); nav("找车")
@@ -58,7 +58,7 @@ class FeatureJourneyTest : NativeUiHarness() {
         check((0 until driverTrips.length()).any { driverTrips.getJSONObject(it).getInt("id") == 1 && driverTrips.getJSONObject(it).getInt("reserved") == 2 }) { "Driver accepted demand did not reserve the seat" }
         val newToken = apiToken("13900000222")
         val demands = JSONArray(request("demands?mine=true", newToken))
-        check((0 until demands.length()).any { demands.getJSONObject(it).getString("destination") == "FeatureCity2" && demands.getJSONObject(it).getString("status") == "matched" }) { "Edited demand was not matched after driver acceptance" }
+        check((0 until demands.length()).any { demands.getJSONObject(it).getString("dropoff") == "FeatureCity2" && demands.getJSONObject(it).getString("status") == "matched" }) { "Edited demand was not matched after driver acceptance" }
         status("Edit demand/trip, remark, notice categories, driver list and push/accept passed")
     }
 }

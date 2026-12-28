@@ -25,11 +25,11 @@ class RedesignJourneyTest : NativeUiHarness() {
         login("13800000001", configure = true)
         screenshot("02-search-home"); nav("我的"); find("账号"); nav("找车")
         click("查找顺路行程"); find("顺路行程"); screenshot("03-timetable-results")
-        click("阿林师傅"); find("电话联系 · 13800000002")
+        click("阿林师傅"); find("熟人认识依据")
         screenshot("03b-driver-profile")
         ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand("input keyevent 3")).use { it.readBytes() }
         ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand("am start -W --activity-single-top -n $packageName/cn.hometown.ride.MainActivity")).use { it.readBytes() }
-        find("电话联系 · 13800000002")
+        find("熟人认识依据")
         back(); find("顺路行程")
         click("下午 14:00—16:00"); find("这趟顺风车"); click("申请同行")
         click("需求 #1", partial = true); consent(); click("发送申请", scroll = false)
@@ -58,7 +58,7 @@ class RedesignJourneyTest : NativeUiHarness() {
         click("取消这次约定"); click("确认", scroll = false); find("已取消", partial = true); seats(1 to 1, 2 to 0)
         check(JSONArray(request("demands?mine=true", token())).getJSONObject(0).getString("status") == "open")
         nav("找车"); click("发布乘车需求")
-        fill("出发区域（公开展示）", "TownA"); fill("到达区域（公开展示）", "CityB")
+        fill("上车地点", "TownA"); fill("下车地点", "CityB")
         click("下一步"); fill("重复周数（1—12）", "2")
         val switches = roots().flatMap(::nodes).filter { it.isCheckable && it.isVisibleToUser }
         check(switches.first().performAction(AccessibilityNodeInfo.ACTION_CLICK))
@@ -66,10 +66,10 @@ class RedesignJourneyTest : NativeUiHarness() {
         click("核对并发布"); find("核对 4 次出行"); screenshot("12-publish-review")
         click("确认发布", scroll = false); rootPage()
         val list = JSONArray(request("demands?mine=true", token()))
-        val recurring = (0 until list.length()).map { list.getJSONObject(it) }.filter { it.getString("origin") in listOf("TownA", "CityB") }
+        val recurring = (0 until list.length()).map { list.getJSONObject(it) }.filter { it.optString("pickup") in listOf("TownA", "CityB") }
         check(recurring.size == 4); check(recurring.map { it.getInt("group_id") }.distinct().size == 1)
         nav("行程"); click("需求"); click("定期往返日历"); find("定期往返"); screenshot("13-recurring-calendar")
-        click("TownA → CityB · 1 人"); find("这一次出行"); click("取消这一次"); click("确认", scroll = false)
+        click("上车区域 → 下车区域 · 1 人"); find("这一次出行"); click("取消这一次"); click("确认", scroll = false)
         val after = JSONArray(request("demands?mine=true", token()))
         val groupIds = recurring.map { it.getInt("id") }
         val statuses = (0 until after.length()).map { after.getJSONObject(it) }.filter { it.getInt("id") in groupIds }.map { it.getString("status") }
@@ -88,7 +88,7 @@ class RedesignJourneyTest : NativeUiHarness() {
         login("13800000009"); click("成员管理"); click("PhoneDriver")
         click("通过准入"); click("确认", scroll = false); find("已通过车主准入", partial = true); screenshot("15-admin-approved"); logout(admin = true)
         login("13900000111"); click("发布车主行程")
-        fill("出发区域（公开展示）", "NewTown"); fill("到达区域（公开展示）", "NewCity")
+        fill("出发地（大致地点）", "NewTown"); fill("目的地（大致地点）", "NewCity")
         fill("备注（选填）", "Small bags welcome"); click("发布车主行程")
         rootPage(); nav("行程"); find("NewTown"); screenshot("16-converted-driver")
         status("Native navigation, confirmation, offline de-duplication, transfer, calendar, publishing and role admission passed")

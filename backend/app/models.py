@@ -127,6 +127,7 @@ class Notice(Base):
     text: Mapped[str] = mapped_column(Text)
     read: Mapped[bool] = mapped_column(default=False)
     category: Mapped[str] = mapped_column(String(20), default="other")
+    deleted: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[str] = mapped_column(String(40), default=now)
 
 

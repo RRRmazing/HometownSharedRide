@@ -1,7 +1,7 @@
 # 复制本文件为 local.properties（已被 .gitignore 忽略），不要把真实 Key 提交到 Git。
 # 如果已有 local.properties，只需追加 amap.android.key 这一行，并保留原有 sdk.dir。
 # sdk.dir 按本机 Android SDK 路径修改；Android Studio 通常会自动生成。
-sdk.dir=C:/Users/your-name/AppData/Local/Android/Sdk
+sdk.dir=C\:/Users/your-name/AppData/Local/Android/Sdk
 
 # 高德开放平台“Android平台”Key，绑定包名和调试/发布 SHA1
 amap.android.key=YOUR_AMAP_ANDROID_KEY
