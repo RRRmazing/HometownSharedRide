@@ -1,0 +1,10 @@
+
+cn.hometown.ride.FeatureJourneyTest:
+UI login passed: 13800000002
+
+Edit demand/trip, remark, notice categories, driver list and push/accept passed
+.
+
+Time: 41.6
+
+OK (1 test)

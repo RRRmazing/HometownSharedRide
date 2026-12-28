@@ -142,7 +142,7 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
         mutable.update { it.copy(discoverDrivers = rows, driverSchedule = it.driverSchedule?.let { s -> if (s.driver.id == id) s.copy(favorite = !active) else s }) }
     }
     fun createAndApply(trip: Trip, people: Int, pickup: String, dropoff: String, phone: Boolean, onSuccess: () -> Unit = {}) = task("申请已发送，车主确认后才算约好", onSuccess = onSuccess) {
-        val existing = mutable.value.myDemands.firstOrNull { it.date == trip.date && it.origin == trip.origin && it.destination == trip.destination && it.status in listOf("open", "matched") }
+        val existing = mutable.value.myDemands.firstOrNull { it.date == trip.date && it.origin == trip.origin && it.destination == trip.destination && it.pickup == pickup && it.dropoff == dropoff && it.people == people && it.status in listOf("open", "matched") }
         require(existing?.status != "matched") { "这次出行已有约定，请先到我的安排查看" }
         val items = listOf(mapOf("date" to trip.date, "time_window" to trip.time_window, "origin" to trip.origin, "destination" to trip.destination, "people" to people, "pickup" to pickup, "dropoff" to dropoff))
         val occurrenceId = existing?.id ?: repository.decode<List<Demand>>(repository.post("demands", mapOf("title" to "搭乘申请", "items" to items))).first().id

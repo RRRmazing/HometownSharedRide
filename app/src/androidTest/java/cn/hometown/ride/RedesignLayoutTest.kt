@@ -43,8 +43,8 @@ class RedesignLayoutTest : NativeUiHarness() {
             val journeyHeaderTop = Rect().also { find("我的出行").getBoundsInScreen(it) }.top
             check(kotlin.math.abs(homeHeaderTop - journeyHeaderTop) <= 2) { "Home header top ($homeHeaderTop) must match 行程 header top ($journeyHeaderTop)" }
             nav("找车"); find("这次，去哪里？")
-            click("查找顺路行程")
-            find("顺路行程")
+            click("查看候选行程")
+            find("候选行程")
             screenshot("18-narrow-large-results")
             click("下午 14:00—16:00")
             find("这趟顺风车")
@@ -53,7 +53,7 @@ class RedesignLayoutTest : NativeUiHarness() {
             check(bounds.left >= 0 && bounds.right <= 900 && bounds.top >= 0 && bounds.bottom <= 1800) { "Primary action is clipped: $bounds" }
             screenshot("19-narrow-large-detail")
             // Verify the phone's normal Back key, in addition to the toolbar arrows.
-            back(); find("顺路行程")
+            back(); find("候选行程")
             // Returning to the home page keeps its previous scroll position, so the headline may be above the viewport.
             back(); find("这次，去哪里？", scroll = true)
             click("发布乘车需求")

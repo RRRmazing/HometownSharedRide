@@ -97,7 +97,7 @@ import cn.hometown.ride.data.*
                     Text("当前服务", fontWeight = FontWeight.Bold)
                     Text(state.server, color = TextSecondary)
                     Text("切换服务地址请退出后在登录页的连接设置中修改。", style = MaterialTheme.typography.bodySmall)
-                    Text("家乡顺风车 1.2.0", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                    Text("家乡顺风车 ${cn.hometown.ride.BuildConfig.VERSION_NAME}", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
                     TextButton(onClick = { confirmation = "退出当前账号？" to vm::logout }, enabled = !state.busy) { Text("退出登录", color = MaterialTheme.colorScheme.error) }
                 }
             }

@@ -21,11 +21,11 @@ import androidx.compose.ui.unit.dp
 import cn.hometown.ride.data.*
 import java.time.LocalDate
 
-@Composable fun TripDialog(trip: Trip, state: RideState, vm: RideViewModel, initialPeople: Int = 1, close: () -> Unit) {
+@Composable fun TripDialog(trip: Trip, state: RideState, vm: RideViewModel, initialPeople: Int = 1, initialPickup: String = "", initialDropoff: String = "", close: () -> Unit) {
     var demandId by remember { mutableStateOf<Int?>(null) }
     var people by rememberSaveable { mutableStateOf(initialPeople.toString()) }
-    var pickup by rememberSaveable { mutableStateOf("") }
-    var dropoff by rememberSaveable { mutableStateOf("") }
+    var pickup by rememberSaveable { mutableStateOf(initialPickup) }
+    var dropoff by rememberSaveable { mutableStateOf(initialDropoff) }
     var phone by rememberSaveable { mutableStateOf(false) }
     var agreed by rememberSaveable { mutableStateOf(false) }
     val candidates = state.myDemands.filter { it.date == trip.date && it.status == "open" }

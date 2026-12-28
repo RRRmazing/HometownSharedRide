@@ -1,0 +1,12 @@
+
+cn.hometown.ride.ReviewJourneyTest:
+UI login passed: 13800000001
+
+Server seat ledger verified: {1=2, 2=0}
+
+Date clear, history return/reuse, post-publish invitation, swipe delete and undo passed
+.
+
+Time: 31.701
+
+OK (1 test)

@@ -1,0 +1,40 @@
+
+cn.hometown.ride.RedesignJourneyTest:
+UI login passed: 13800000001
+
+Server seat ledger verified: {1=0, 2=0}
+
+UI login passed: 13800000002
+
+Server seat ledger verified: {1=1}
+
+Server seat ledger verified: {1=2}
+
+Server seat ledger verified: {1=2}
+
+Server seat ledger verified: {1=2, 2=0}
+
+UI login passed: 13800000003
+
+Server seat ledger verified: {1=1, 2=1}
+
+UI login passed: 13800000001
+
+Server seat ledger verified: {1=1, 2=0}
+
+Calendar cancellation affects exactly one of four occurrences
+
+UI login passed: 13800000002
+
+UI login passed: 13800000003
+
+UI login passed: 13800000009
+
+UI login passed: 13900000111
+
+Native navigation, confirmation, offline de-duplication, transfer, calendar, publishing and role admission passed
+.
+
+Time: 122.842
+
+OK (1 test)

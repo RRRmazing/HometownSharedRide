@@ -14,18 +14,18 @@ import cn.hometown.ride.BuildConfig
 import cn.hometown.ride.data.*
 
 @Composable fun PublishScreen(state: RideState, vm: RideViewModel, close: () -> Unit = {}, editTrip: Trip? = null, editDemand: Demand? = null,
-    reuse: Agreement? = null, returning: Boolean = false, onPublished: ((Int) -> Unit)? = null) {
+    reuse: Agreement? = null, returning: Boolean = false, initialPickup: String = "", initialDropoff: String = "", initialDate: String? = null, initialPeople: Int = 1, onPublished: ((Int) -> Unit)? = null) {
     val user=state.user ?: return
     val driver=user.isDriver
     val editing=editTrip!=null || editDemand!=null
     var step by rememberSaveable {mutableIntStateOf(0)}
-    var date by rememberSaveable {mutableStateOf(editTrip?.date ?: editDemand?.date ?: rideToday().plusDays(1).toString())}
+    var date by rememberSaveable {mutableStateOf(editTrip?.date ?: editDemand?.date ?: initialDate ?: rideToday().plusDays(1).toString())}
     var time by rememberSaveable {mutableStateOf(editTrip?.time_window ?: editDemand?.time_window ?: reuse?.time_window?.ifBlank { "下午" } ?: "下午")}
     var origin by rememberSaveable {mutableStateOf(editTrip?.origin ?: "")}
     var destination by rememberSaveable {mutableStateOf(editTrip?.destination ?: "")}
-    var pickup by rememberSaveable {mutableStateOf(editDemand?.pickup?.ifBlank {editDemand.origin} ?: (if (returning) reuse?.dropoff?.ifBlank {reuse.destination} else reuse?.pickup?.ifBlank {reuse.origin}) ?: "")}
-    var dropoff by rememberSaveable {mutableStateOf(editDemand?.dropoff?.ifBlank {editDemand.destination} ?: (if (returning) reuse?.pickup?.ifBlank {reuse.origin} else reuse?.dropoff?.ifBlank {reuse.destination}) ?: "")}
-    var people by rememberSaveable {mutableStateOf((editTrip?.capacity ?: editDemand?.people ?: reuse?.people ?: if(driver)3 else 1).toString())}
+    var pickup by rememberSaveable {mutableStateOf(editDemand?.pickup?.ifBlank {editDemand.origin} ?: (if (returning) reuse?.dropoff?.ifBlank {reuse.destination} else reuse?.pickup?.ifBlank {reuse.origin}) ?: initialPickup)}
+    var dropoff by rememberSaveable {mutableStateOf(editDemand?.dropoff?.ifBlank {editDemand.destination} ?: (if (returning) reuse?.pickup?.ifBlank {reuse.origin} else reuse?.dropoff?.ifBlank {reuse.destination}) ?: initialDropoff)}
+    var people by rememberSaveable {mutableStateOf((editTrip?.capacity ?: editDemand?.people ?: reuse?.people ?: if(driver)3 else initialPeople).toString())}
     var note by rememberSaveable {mutableStateOf(editTrip?.note ?: "")}
     var weeks by rememberSaveable {mutableStateOf("1")}
     var roundTrip by rememberSaveable {mutableStateOf(false)}

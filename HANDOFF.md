@@ -271,3 +271,11 @@
 - 2026-12-28 07:52:43 已按用户授权 `adb install -r` 覆盖安装真实小米手机，保留数据。包 `cn.hometown.ride.devicecheck`，versionCode3，versionName1.2.0-devicecheck。手机SHA与交付包一致：`8EC78FAA9235B6506BE67B5F396FC45B963816D58AE5EE254E7A10900E60193C`。Debug SHA `2E8344CCAA296BA89E2A833361E16A45B6197476FE4B4EB7FF6CAF40025B63C4`。交付路径 `artifacts/HometownSharedRide-1.2.0-{debug,devicecheck}.apk`。
 - 主后端18001已以新代码/迁移重启（启动器37564，Python51496，日志`.runtime/review-backend*.log`），健康200，USB reverse18001保留。手机保持USB可用 `http://127.0.0.1:18001/`。本轮手机手工交互及ARM地图底图/针尖/拖动仍待用户体验，安装和模拟器通过不代表地图已真机验证。
 - 未自动Git提交；保留此前未提交工作和用户附件。真实Key仍只在忽略的本地配置中。
+
+## 15. 云部署与1.2.1首页补漏
+
+- 用户明确授权推送私有仓库 `https://github.com/RRRmazing/HometownSharedRide.git`，已配置origin/main。1.2.0及部署配置提交f771642、云验证记录40da134已推送。真实Key、数据、APK、用户附件均忽略；上传前扫描本地Key和全部历史对象未发现真实Key。
+- Neon Free新加坡PostgreSQL18.7；Render Free Docker `https://hometown-shared-ride-api.onrender.com/`。迁移已到a128，空库整批导入16账号/77行程/52需求/40约定，排除tokens，密码单独随机设置到忽略的`.runtime/cloud-accounts.txt`，本地密码未变。备份`.runtime/before-cloud-*.dump`；总账0差异，公网三角色/权限/地点搜索通过，见云部署记录。客户端尚无自动唤醒，休眠需先浏览器访问`/health`。
+- 本机TUN曾让Neon域名解析到虚拟IP导致PostgreSQL断连；关闭TUN并保留系统代理后成功。Git推送需单次读取Windows系统代理使用`git -c http.proxy=... push`，不输出/提交代理凭据。不要向第三方DNS发送数据库主机名；此前公共DNS诊断被自动审批拒绝，未执行。
+- 用户反馈找车仍需两项区域，确认1.2.0只改了发布页、遗漏首页/结果筛选。1.2.1补齐首页上/下车地点及搜索/地图入口，地点日期人数带入发布与申请；乘客筛选无区域，车主只有可选路线关键词。精确地点不再与粗路线做字符串筛选，列表诚实标为候选（日期/余座），未实现道路级匹配。自动复用需求还需精确上下车点和人数一致。
+- Debug/deviceCheck/测试包、Lint、3单元测试通过；专用模拟器4套122.842/32.136/41.600/31.701秒全绿，证据`docs/test-results/home-places-1.2.1-*`，流程`docs/ACCEPTANCE_1.2.1.md`。后端代码未变，未重跑PG47项。2026-12-28 09:11:07已install-r真机，versionCode4/1.2.1-devicecheck，保留数据。deviceCheck SHA `09A30FA4FF5DD882DD2BCD5B6CA019AAA8A10B4CC5B4F2EB9C6F5005785476EA`。手机手工地图等仍待用户体验。

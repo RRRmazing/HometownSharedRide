@@ -24,13 +24,13 @@ class RedesignJourneyTest : NativeUiHarness() {
         find("欢迎回来"); screenshot("01-login")
         login("13800000001", configure = true)
         screenshot("02-search-home"); nav("我的"); find("账号"); nav("找车")
-        click("查找顺路行程"); find("顺路行程"); screenshot("03-timetable-results")
+        click("查看候选行程"); find("候选行程"); screenshot("03-timetable-results")
         click("阿林师傅"); find("熟人认识依据")
         screenshot("03b-driver-profile")
         ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand("input keyevent 3")).use { it.readBytes() }
         ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand("am start -W --activity-single-top -n $packageName/cn.hometown.ride.MainActivity")).use { it.readBytes() }
         find("熟人认识依据")
-        back(); find("顺路行程")
+        back(); find("候选行程")
         click("下午 14:00—16:00"); find("这趟顺风车"); click("申请同行")
         click("需求 #1", partial = true); consent(); click("发送申请", scroll = false)
         find("这趟顺风车"); nav("行程"); click("阿林师傅 · 1 人")

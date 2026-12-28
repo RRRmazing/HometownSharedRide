@@ -6,7 +6,7 @@
 
 ## 明天先这样验收
 
-1. 安装本机的 `artifacts/HometownSharedRide-1.2.0-debug.apk`，或从 Android Studio 打开项目根目录并运行 `app`。
+1. 安装本机的 `artifacts/HometownSharedRide-1.2.1-debug.apk`，或从 Android Studio 打开项目根目录并运行 `app`。
 2. 在项目目录打开 PowerShell，运行 `./scripts/Start-PostgresDemo.ps1 -SkipInstall`。本次任务已在 `.tools/` 准备 PostgreSQL 便携环境。保持这个终端运行。
 3. 模拟器使用默认地址 `http://10.0.2.2:8000/`。真机与电脑连同一 Wi-Fi，在登录页“连接设置”填写 `http://电脑局域网IP:8000/`。电脑防火墙需允许该本机服务被手机访问。
 4. 使用下表账号。数据均为虚构；车主认证仅为课堂演示。
@@ -21,6 +21,8 @@
 拿着手机逐步操作见 [按角色轮换登录的验收指导](docs/MANUAL_ACCEPTANCE.md)：每轮集中操作一个账号，完成后按提示换下一个角色。启动及验收范围见 [验收指南](docs/ACCEPTANCE.md)，设计取舍见 [设计文档](docs/DESIGN.md)，后续开发规则见 [AGENTS.md](AGENTS.md)。
 
 新版 1.2.0 的改动与按角色体验步骤见 [1.2.0 验收](docs/ACCEPTANCE_1.2.md)。
+
+1.2.1补齐找车首页地点选择与申请/发布回填，见 [首页地点修正验收](docs/ACCEPTANCE_1.2.1.md)。
 
 ## 主要功能
 
