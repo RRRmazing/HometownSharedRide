@@ -10,7 +10,7 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 from .db import Base, engine, session
 from .models import User, Token, Trip, DemandGroup, Occurrence, Agreement, Transfer, Notice, Vouch, Post, Audit, Interest, DriverFavorite, now, today
-from .schemas import Login, Register, DriverApply, TripCreate, TripUpdate, TripBatchCreate, DemandCreate, DemandUpdate, Apply, Offer, Offline, Arrangement, TransferCreate, TextBody, NoticeRead, PushRequest
+from .schemas import Login, Register, DriverApply, TripCreate, TripUpdate, TripBatchCreate, DemandCreate, DemandUpdate, Apply, Offer, Offline, Arrangement, TransferCreate, TextBody, NoticeRead, PushRequest, InterestQuote, ConfirmPrice
 from .security import current_user, password_hash, verify, driver, passenger, admin, lock_account
 from .services import get, future, notify, audit, visible, require_trip_owner, confirm, cancel, reserve
 from .presenters import user_view, trip_view, occurrence_view, agreement_view
@@ -23,9 +23,11 @@ async def lifespan(app):
     yield
 
 
-app = FastAPI(title="家乡顺风车 API", version="1.0.0", lifespan=lifespan)
+app = FastAPI(title="家乡顺风车 API", version="1.3.0", lifespan=lifespan)
 from .maps import router as maps_router
 app.include_router(maps_router)
+from .contacts import router as contacts_router
+app.include_router(contacts_router)
 
 
 @app.exception_handler(IntegrityError)
@@ -42,7 +44,7 @@ async def concurrent_conflict(request, exc):
 
 @app.get("/health")
 def health():
-    return {"status": "ok"}
+    return {"status": "ok", "version": "1.3.0"}
 
 
 def issue_token(db, user):
@@ -328,9 +330,9 @@ def demands(mine: bool = False, date: str = "", origin: str = "", destination: s
     if mine:
         q = q.where(Occurrence.owner_id == u.id)
     else:
-        q = q.where(Occurrence.status == "open", Occurrence.date >= today().isoformat())
+        q = q.where(Occurrence.status == "open", or_(Occurrence.date >= today().isoformat(), Occurrence.date_end >= today().isoformat()))
     if date:
-        q = q.where(Occurrence.date == date)
+        q = q.where(or_(Occurrence.date == date, (Occurrence.date_flexible == True) & (Occurrence.date <= date) & (Occurrence.date_end >= date)))
     if origin:
         q = q.where(Occurrence.origin.contains(origin, autoescape=True))
     if destination:
@@ -339,17 +341,28 @@ def demands(mine: bool = False, date: str = "", origin: str = "", destination: s
 
 
 @app.post("/demands/{occurrence_id}/interest")
-def interest(occurrence_id: int, u: User = Depends(current_user), db: Session = Depends(session)):
+def interest(occurrence_id: int, body: InterestQuote, u: User = Depends(current_user), db: Session = Depends(session)):
     driver(u)
     o = get(db, Occurrence, occurrence_id)
+    owner = get(db, User, o.owner_id)
+    lock_account(db, owner)
+    passenger(owner)
+    db.execute(select(Occurrence).where(Occurrence.id == o.id).with_for_update())
+    db.refresh(o)
     if not visible(o, u):
         raise HTTPException(404, "需求不存在")
     if o.owner_id == u.id or o.status != "open":
         raise HTTPException(409, "仅可对其他人的开放需求表达意向")
-    future(o.date)
-    if not db.scalar(select(Interest).where(Interest.driver_id == u.id, Interest.occurrence_id == o.id)):
-        db.add(Interest(driver_id=u.id, occurrence_id=o.id))
+    future(o.date_end or o.date)
+    item = db.scalar(select(Interest).where(Interest.driver_id == u.id, Interest.occurrence_id == o.id))
+    if not item:
+        item = Interest(driver_id=u.id, occurrence_id=o.id)
+        db.add(item)
         notify(db, o.owner_id, f"{u.name} 对 {o.date} 的出行有承接意向，尚未约好，可继续找车。", "request")
+    item.total_price_cents = body.total_price_cents
+    item.demand_revision = o.revision
+    item.contact_shared = body.share_contact
+    item.source = 'driver_interest'
     db.commit()
     return {"ok": True}
 
@@ -360,7 +373,10 @@ def interests(u: User = Depends(current_user), db: Session = Depends(session)):
     for item in db.scalars(select(Interest).order_by(Interest.id.desc())):
         o = get(db, Occurrence, item.occurrence_id)
         if u.id in (item.driver_id, o.owner_id):
-            result.append({"id": item.id, "driver_id": item.driver_id, "driver_name": get(db, User, item.driver_id).name, "occurrence_id": o.id, "date": o.date, "origin": o.origin, "destination": o.destination, "status": o.status})
+            from .models import ContactGrant
+            opened = bool(db.scalar(select(ContactGrant.id).where(ContactGrant.kind == 'interest', ContactGrant.record_id == item.id)))
+            recipient = item.driver_id if item.source == 'passenger_inquiry' else o.owner_id
+            result.append({"id": item.id, "driver_id": item.driver_id, "driver_name": get(db, User, item.driver_id).name, "passenger_name": get(db, User, o.owner_id).name, "occurrence_id": o.id, "date": o.date, "date_end": o.date_end, "date_flexible": o.date_flexible, "origin": o.origin, "destination": o.destination, "people": o.people, "status": o.status, "total_price_cents": item.total_price_cents, "stale": item.demand_revision != o.revision, "source": item.source, "can_inquire": opened or (u.id == recipient and item.contact_shared)})
     return result
 
 
@@ -369,14 +385,38 @@ def withdraw_interest(interest_id: int, u: User = Depends(current_user), db: Ses
     item = get(db, Interest, interest_id)
     if item.driver_id != u.id:
         raise HTTPException(403, "只能撤回自己的意向")
+    db.execute(select(Occurrence).where(Occurrence.id == item.occurrence_id).with_for_update())
     db.delete(item)
     db.commit()
     return {"ok": True}
 
 
+@app.post('/drivers/{driver_id}/inquiries')
+def inquire_future(driver_id: int, body: PushRequest, u: User = Depends(current_user), db: Session = Depends(session)):
+    lock_account(db, u)
+    passenger(u)
+    target = get(db, User, driver_id)
+    driver(target)
+    o = get(db, Occurrence, body.occurrence_id)
+    db.execute(select(Occurrence).where(Occurrence.id == o.id).with_for_update())
+    db.refresh(o)
+    if target.blocked or o.owner_id != u.id or not visible(o, target):
+        raise HTTPException(403, '无法向该车主询问这份需求')
+    if o.status != 'open' or not body.share_contact:
+        raise HTTPException(409, '需开放中的需求并明确同意开放联系方式')
+    future(o.date_end or o.date)
+    item = db.scalar(select(Interest).where(Interest.driver_id == driver_id, Interest.occurrence_id == o.id))
+    if not item:
+        db.add(Interest(driver_id=driver_id, occurrence_id=o.id, source='passenger_inquiry', contact_shared=True, demand_revision=o.revision))
+        notify(db,driver_id,f'{u.name} 想询问未来接送安排，请查看意向。','request')
+    db.commit()
+    return {'ok': True}
+
+
 @app.post("/demands", status_code=201)
 def create_demand(body: DemandCreate, u: User = Depends(current_user), db: Session = Depends(session)):
     passenger(u)
+    payload_hash = hashlib.sha256(body.model_dump_json(exclude={'request_key'}).encode()).hexdigest()
     from .location_labels import coarse_label
     labels = {}
     for item in body.items:
@@ -390,11 +430,17 @@ def create_demand(body: DemandCreate, u: User = Depends(current_user), db: Sessi
             item.destination = labels[item.dropoff]
     lock_account(db, u)
     passenger(u)
+    if body.request_key:
+        prior = db.scalar(select(DemandGroup).where(DemandGroup.owner_id == u.id, DemandGroup.request_key == body.request_key))
+        if prior:
+            if prior.request_hash != payload_hash:
+                raise HTTPException(409, "同一个发布请求不能更改内容，请重新核对")
+            return [occurrence_view(db, x, u) for x in db.scalars(select(Occurrence).where(Occurrence.group_id == prior.id).order_by(Occurrence.id))]
     if body.visibility == "selected" and not body.selected_drivers:
         raise HTTPException(400, "请选择可见车主")
     for key in body.selected_drivers:
         driver(get(db, User, key))
-    group = DemandGroup(owner_id=u.id, title=body.title)
+    group = DemandGroup(owner_id=u.id, title=body.title, request_key=body.request_key, request_hash=payload_hash)
     db.add(group)
     db.flush()
     items = []
@@ -405,7 +451,7 @@ def create_demand(body: DemandCreate, u: User = Depends(current_user), db: Sessi
         if identity in seen:
             raise HTTPException(400, "同组中有重复出行，请核对日期和方向")
         seen.add(identity)
-        o = Occurrence(group_id=group.id, owner_id=u.id, visibility=body.visibility, selected_drivers=body.selected_drivers, **{**item.model_dump(), "date": str(item.date)})
+        o = Occurrence(group_id=group.id, owner_id=u.id, visibility=body.visibility, selected_drivers=body.selected_drivers, **{**item.model_dump(), "date": str(item.date), "date_end": str(item.date_end) if item.date_flexible else ""})
         db.add(o)
         items.append(o)
     db.commit()
@@ -454,6 +500,10 @@ def update_demand(occurrence_id: int, body: DemandUpdate, u: User = Depends(curr
     o.dropoff = body.dropoff
     o.visibility = body.visibility
     o.selected_drivers = body.selected_drivers
+    o.note = body.note
+    o.date_flexible = body.date_flexible
+    o.date_end = str(body.date_end) if body.date_flexible else ""
+    o.revision += 1
     db.commit()
     return occurrence_view(db, o, u)
 
@@ -488,12 +538,17 @@ def offer(occurrence_id: int, body: Offer, u: User = Depends(current_user), db: 
     future(t.date)
     if not visible(o, u):
         raise HTTPException(404, "需求不存在")
-    if o.owner_id == u.id or o.date != t.date or o.status != "open" or t.status != "open" or t.capacity - t.reserved < o.people:
+    if o.owner_id == u.id or o.date_flexible or o.date != t.date or o.status != "open" or t.status != "open" or t.capacity - t.reserved < o.people:
         raise HTTPException(409, "需求或行程状态不适合承接")
+    quote = db.scalar(select(Interest).where(Interest.occurrence_id == o.id, Interest.driver_id == u.id))
+    if quote and (quote.demand_revision != o.revision or quote.total_price_cents != body.total_price_cents):
+        raise HTTPException(409, "需求或报价已变化，请重新表达意愿并核对总价")
     existing = db.scalar(select(Agreement).where(Agreement.trip_id == t.id, Agreement.occurrence_id == o.id, Agreement.status.in_(["pending", "confirmed"])))
     if existing:
+        if existing.total_price_cents != body.total_price_cents:
+            raise HTTPException(409, '已有待确认报价，请在该约定中调整并通知乘客')
         return agreement_view(db, existing, u)
-    a = Agreement(trip_id=t.id, occurrence_id=o.id, passenger_id=o.owner_id, people=o.people, source="driver_offer", pickup=o.pickup, dropoff=o.dropoff, date=t.date, time_window=t.time_window, origin=t.origin, destination=t.destination)
+    a = Agreement(trip_id=t.id, occurrence_id=o.id, passenger_id=o.owner_id, people=o.people, source="driver_offer", pickup=o.pickup, dropoff=o.dropoff, date=t.date, time_window=t.time_window, origin=t.origin, destination=t.destination, total_price_cents=body.total_price_cents, contact_shared=body.share_contact)
     db.add(a)
     notify(db, o.owner_id, f"{u.name} 愿意承接 {o.date} 的出行，请查看安排并决定。", "request")
     db.commit()
@@ -510,15 +565,42 @@ def application(trip_id: int, body: Apply, u: User = Depends(current_user), db: 
     if o.owner_id != u.id:
         raise HTTPException(403, "只能提交自己的出行需求")
     future(t.date)
-    if t.driver_id == u.id or t.date != o.date or t.status != "open" or o.status != "open":
+    if t.driver_id == u.id or o.date_flexible or t.date != o.date or t.status != "open" or o.status != "open":
         raise HTTPException(409, "日期不一致、已约好或行程不可申请")
     if not visible(o, get(db, User, t.driver_id)):
         raise HTTPException(403, "该车主不在需求可见范围内")
     a = db.scalar(select(Agreement).where(Agreement.trip_id == t.id, Agreement.occurrence_id == o.id, Agreement.status.in_(["pending", "confirmed"])))
     if not a:
-        a = Agreement(trip_id=t.id, occurrence_id=o.id, passenger_id=u.id, people=o.people, source=body.source, pickup=o.pickup, dropoff=o.dropoff, date=t.date, time_window=t.time_window, origin=t.origin, destination=t.destination)
+        a = Agreement(trip_id=t.id, occurrence_id=o.id, passenger_id=u.id, people=o.people, source=body.source, pickup=o.pickup, dropoff=o.dropoff, date=t.date, time_window=t.time_window, origin=t.origin, destination=t.destination, contact_shared=body.share_contact)
         db.add(a)
         notify(db, t.driver_id, f"收到 {u.name} 的搭乘申请，{o.people} 人，{o.date}。", "request")
+    db.commit()
+    return agreement_view(db, a, u)
+
+
+@app.put('/agreements/{agreement_id}/quote')
+def quote_application(agreement_id: int, body: InterestQuote, u: User = Depends(current_user), db: Session = Depends(session)):
+    a = get(db, Agreement, agreement_id)
+    t = get(db, Trip, a.trip_id)
+    require_trip_owner(t, u)
+    if a.passenger_id is None:
+        raise HTTPException(409, '线下登记不使用意愿报价')
+    owner = get(db, User, a.passenger_id)
+    lock_account(db, owner)
+    passenger(owner)
+    db.execute(select(Trip).where(Trip.id == t.id).with_for_update())
+    if a.occurrence_id:
+        db.execute(select(Occurrence).where(Occurrence.id == a.occurrence_id).with_for_update())
+    db.execute(select(Agreement).where(Agreement.id == a.id).with_for_update())
+    db.refresh(a)
+    if a.trip_id != t.id or a.status != 'pending':
+        raise HTTPException(409, '只可对本趟待确认申请报价')
+    future(t.date)
+    a.total_price_cents = body.total_price_cents
+    a.contact_shared = True
+    a.source = 'driver_offer'
+    a.updated_at = now()
+    notify(db, a.passenger_id, f'{u.name} 已给出本次总报价，请查看并决定是否乘坐。', 'request')
     db.commit()
     return agreement_view(db, a, u)
 
@@ -540,11 +622,11 @@ def push_demand(trip_id: int, body: PushRequest, u: User = Depends(current_user)
         Agreement.trip_id == t.id, Agreement.occurrence_id == o.id, Agreement.status.in_(["pending", "confirmed"])))
     if existing:
         return agreement_view(db, existing, u)
-    if o.status != "open" or o.date != t.date:
+    if o.status != "open" or o.date_flexible or o.date != t.date:
         raise HTTPException(409, "需求或行程状态不适合推送")
     if t.status != "open":
         raise HTTPException(409, "该行程已暂停或不可预约")
-    a = Agreement(trip_id=t.id, occurrence_id=o.id, passenger_id=u.id, people=o.people, source="passenger_push",
+    a = Agreement(trip_id=t.id, occurrence_id=o.id, passenger_id=u.id, people=o.people, source="passenger_push", contact_shared=body.share_contact,
                   pickup=o.pickup, dropoff=o.dropoff, date=t.date, time_window=t.time_window, origin=t.origin, destination=t.destination)
     db.add(a)
     db.flush()
@@ -617,11 +699,11 @@ def agreements(u: User = Depends(current_user), db: Session = Depends(session)):
 
 
 @app.post("/agreements/{agreement_id}/confirm")
-def accept(agreement_id: int, u: User = Depends(current_user), db: Session = Depends(session)):
+def accept(agreement_id: int, body: ConfirmPrice | None = None, u: User = Depends(current_user), db: Session = Depends(session)):
     a = get(db, Agreement, agreement_id)
     if a.source != "driver_offer":
         driver(u)
-    a = confirm(db, agreement_id, u)
+    a = confirm(db, agreement_id, u, expected_price_cents=body.expected_price_cents if body else None, check_price=True)
     db.commit()
     return agreement_view(db, a, u)
 

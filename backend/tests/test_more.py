@@ -7,15 +7,15 @@ from conftest import trip, demand, apply
 def test_interest_does_not_claim_occurrence_or_seat(setup):
     s = setup; c, h = s["client"], s["headers"]
     t = trip(s); o = demand(s)[0]["id"]
-    assert c.post(f"/demands/{o}/interest", headers=h[3]).status_code == 200
-    assert c.post(f"/demands/{o}/interest", headers=h[4]).status_code == 200
+    assert c.post(f"/demands/{o}/interest", headers=h[3], json={"total_price_cents":12000,"share_contact":True}).status_code == 200
+    assert c.post(f"/demands/{o}/interest", headers=h[4], json={"total_price_cents":12000,"share_contact":True}).status_code == 200
     assert len(c.get("/interests", headers=h[1]).json()) == 2
     assert c.get("/interests", headers=h[2]).json() == []
     with s["factory"]() as db:
         assert db.get(Occurrence, o).status == "open"
         assert db.get(Trip, t).reserved == 0
     a = apply(s, t, o)
-    assert c.post(f"/agreements/{a}/confirm", headers=h[3]).status_code == 200
+    assert c.post(f"/agreements/{a}/confirm", headers=h[3],json={"expected_price_cents":12000}).status_code == 200
 
 
 def test_transfer_cannot_expose_selected_driver_only_demand(setup):
@@ -23,7 +23,7 @@ def test_transfer_cannot_expose_selected_driver_only_demand(setup):
     t1, t2 = trip(s), trip(s, 4)
     o = demand(s, visibility="selected", selected=[3])[0]["id"]
     a = apply(s, t1, o)
-    c.post(f"/agreements/{a}/confirm", headers=h[3])
+    c.post(f"/agreements/{a}/confirm", headers=h[3],json={"expected_price_cents":12000})
     tr = c.post(f"/agreements/{a}/transfer", headers=h[3], json={"target_trip_id": t2}).json()["id"]
     assert c.post(f"/transfers/{tr}/accept", headers=h[4]).status_code == 403
     with s["factory"]() as db:
@@ -48,7 +48,7 @@ def test_transfer_vs_cancellation_is_atomic(setup):
     s = setup; c, h = s["client"], s["headers"]
     t1, t2 = trip(s), trip(s, 4)
     a = apply(s, t1, demand(s)[0]["id"])
-    c.post(f"/agreements/{a}/confirm", headers=h[3])
+    c.post(f"/agreements/{a}/confirm", headers=h[3],json={"expected_price_cents":12000})
     tr = c.post(f"/agreements/{a}/transfer", headers=h[3], json={"target_trip_id": t2}).json()["id"]
     with ThreadPoolExecutor(2) as pool:
         results = list(pool.map(lambda path: c.post(path[0], headers=h[path[1]]).status_code, [(f"/transfers/{tr}/accept", 4), (f"/agreements/{a}/cancel", 1)]))
@@ -119,7 +119,7 @@ def test_post_moderation(setup):
 def test_offline_can_record_phone_agreement_after_driver_offer(setup):
     s = setup; c, h = s["client"], s["headers"]
     t = trip(s); o = demand(s)[0]["id"]
-    a = c.post(f"/demands/{o}/offer", headers=h[3], json={"trip_id": t}).json()["id"]
+    a = c.post(f"/demands/{o}/offer", headers=h[3], json={"trip_id": t, "total_price_cents":12000, "share_contact":True}).json()["id"]
     r = c.post(f"/trips/{t}/offline", headers=h[3], json={"name": "乘客甲", "phone": "13800000001", "people": 1})
     assert r.status_code == 200, r.text
     assert r.json()["id"] == a and r.json()["status"] == "confirmed"
@@ -130,7 +130,7 @@ def test_offline_can_record_phone_agreement_after_driver_offer(setup):
 def test_route_summary_never_exposes_private_pickup_or_name(setup):
     s = setup; c, h = s["client"], s["headers"]
     t = trip(s); o = demand(s, visibility="drivers")[0]["id"]; a = apply(s, t, o)
-    c.post(f"/agreements/{a}/confirm", headers=h[3])
+    c.post(f"/agreements/{a}/confirm", headers=h[3],json={"expected_price_cents":12000})
     r = c.get(f"/trips/{t}/route-summary", headers=h[2])
     assert r.status_code == 200
     assert r.json() == [{"origin": "未公开接送区域", "destination": "", "people": 1}]

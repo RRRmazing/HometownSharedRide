@@ -40,7 +40,7 @@ def test_active_passenger_work_blocks_conversion_without_cancelling(setup, state
     if state in ('pending', 'confirmed'):
         a = apply(s, trip(s), o)
         if state == 'confirmed':
-            assert c.post(f'/agreements/{a}/confirm', headers=h[3]).status_code == 200
+            assert c.post(f'/agreements/{a}/confirm', headers=h[3],json={"expected_price_cents":12000}).status_code == 200
     if state == 'offline':
         a = c.post(f'/trips/{trip(s)}/offline', headers=h[3], json={'name':'乘客甲','phone':'13800000001','people':1}).json()['id']
     r = c.post('/admin/users/1/approve', headers=h[5])

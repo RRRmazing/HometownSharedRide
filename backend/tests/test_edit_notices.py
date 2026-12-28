@@ -7,9 +7,9 @@ def test_notice_categories_and_scoped_read(setup):
     s = setup
     c, h = s["client"], s["headers"]
     o = demand(s)[0]["id"]
-    assert c.post(f"/demands/{o}/interest", headers=h[3]).status_code == 200
+    assert c.post(f"/demands/{o}/interest", headers=h[3], json={"total_price_cents":12000,"share_contact":True}).status_code == 200
     a = apply(s, trip(s), o)
-    assert c.post(f"/agreements/{a}/confirm", headers=h[3]).status_code == 200
+    assert c.post(f"/agreements/{a}/confirm", headers=h[3],json={"expected_price_cents":12000}).status_code == 200
 
     passenger_notices = c.get("/notices", headers=h[1]).json()
     assert {n["category"] for n in passenger_notices} >= {"request", "change"}
@@ -45,7 +45,7 @@ def test_edit_trip_rules_and_snapshot(setup):
     assert c.put(f"/trips/{t}", headers=h[3], json=material).status_code == 409
     changed_capacity = {**base, "capacity": 2, "note": "新备注"}
     assert c.put(f"/trips/{t}", headers=h[3], json=changed_capacity).status_code == 200
-    assert c.post(f"/agreements/{a}/confirm", headers=h[3]).status_code == 200
+    assert c.post(f"/agreements/{a}/confirm", headers=h[3],json={"expected_price_cents":12000}).status_code == 200
     too_small = {**changed_capacity, "capacity": 1}
     assert c.put(f"/trips/{t}", headers=h[3], json=too_small).status_code == 409
     assert c.post(f"/agreements/{a}/cancel", headers=h[3]).status_code == 200
@@ -77,5 +77,5 @@ def test_edit_demand_rules(setup):
 
     matched = demand(s)[0]["id"]
     a2 = apply(s, t, matched)
-    assert c.post(f"/agreements/{a2}/confirm", headers=h[3]).status_code == 200
+    assert c.post(f"/agreements/{a2}/confirm", headers=h[3],json={"expected_price_cents":12000}).status_code == 200
     assert c.put(f"/demands/{matched}", headers=h[1], json={**changed, "destination": "深圳"}).status_code == 409

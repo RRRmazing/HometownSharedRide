@@ -52,7 +52,7 @@ def test_driver_activity_uses_recent_confirmed_and_upcoming(setup):
     trip(s, who=4)
     o = demand(s)[0]["id"]
     a = apply(s, t, o)
-    assert c.post(f"/agreements/{a}/confirm", headers=h[3]).status_code == 200
+    assert c.post(f"/agreements/{a}/confirm", headers=h[3],json={"expected_price_cents":12000}).status_code == 200
     rows = c.get("/drivers/discover", headers=h[1]).json()
     d3 = next(x for x in rows if x["id"] == 3)
     d4 = next(x for x in rows if x["id"] == 4)
@@ -74,8 +74,8 @@ def test_push_existing_demand_requires_driver_acceptance(setup):
     mine = c.get("/trips?mine=true", headers=h[3]).json()
     assert next(x for x in mine if x["id"] == t)["reserved"] == 0
     assert c.post(f"/trips/{t}/push-requests", headers=h[1], json={"occurrence_id": o}).json()["id"] == pushed["id"]
-    assert c.post(f"/agreements/{pushed['id']}/confirm", headers=h[4]).status_code == 403
-    assert c.post(f"/agreements/{pushed['id']}/confirm", headers=h[3]).status_code == 200
+    assert c.post(f"/agreements/{pushed['id']}/confirm", headers=h[4],json={"expected_price_cents":12000}).status_code == 403
+    assert c.post(f"/agreements/{pushed['id']}/confirm", headers=h[3],json={"expected_price_cents":12000}).status_code == 200
     mine = c.get("/trips?mine=true", headers=h[3]).json()
     assert next(x for x in mine if x["id"] == t)["reserved"] == 1
     assert c.post(f"/trips/{t}/push-requests", headers=h[1], json={"occurrence_id": o}).json()["id"] == pushed["id"]

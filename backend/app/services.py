@@ -50,12 +50,13 @@ def reserve(db, trip_id, people):
         raise HTTPException(409, "余座不足或行程已暂停，请重新协调")
 
 
-def confirm(db: Session, agreement_id: int, user: User):
+def confirm(db: Session, agreement_id: int, user: User, expected_price_cents=None, check_price=False):
     a = get(db, Agreement, agreement_id)
     trip = get(db, Trip, a.trip_id)
     # Serialize with trip edits before reading/using the trip fields.
     db.execute(select(Trip).where(Trip.id == trip.id).with_for_update())
     db.refresh(trip)
+    db.refresh(a)
     owner = get(db, User, trip.driver_id)
     if owner.blocked or owner.role != "driver" or owner.driver_status != "approved":
         raise HTTPException(409, "车主账号暂不可承接新的乘车约定")
@@ -65,6 +66,8 @@ def confirm(db: Session, agreement_id: int, user: User):
             raise HTTPException(403, "承接邀请需要乘客本人同意")
     else:
         require_trip_owner(trip, user)
+    if check_price and a.total_price_cents is not None and a.total_price_cents != expected_price_cents:
+        raise HTTPException(409, "总价已变化，请刷新核对后重新确认")
     future(trip.date)
     if a.status == "confirmed":
         return a

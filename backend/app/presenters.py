@@ -19,7 +19,8 @@ def occurrence_view(db, item, user):
     data = {k: getattr(item, k) for k in ("id", "group_id", "owner_id", "date", "time_window", "origin", "destination", "people", "visibility", "status")}
     data["passenger_name"] = db.get(User, item.owner_id).name
     if item.owner_id == user.id:
-        data.update(pickup=item.pickup, dropoff=item.dropoff, selected_drivers=item.selected_drivers)
+        data.update(pickup=item.pickup, dropoff=item.dropoff, selected_drivers=item.selected_drivers, note=item.note)
+    data.update(date_flexible=item.date_flexible, date_end=item.date_end, revision=item.revision)
     return data
 
 
@@ -29,6 +30,8 @@ def agreement_view(db, a, user):
     data.update(date=a.date or trip.date, origin=a.origin or trip.origin, destination=a.destination or trip.destination,
                 time_window=a.time_window or trip.time_window, driver_name=db.get(User, trip.driver_id).name, driver_id=trip.driver_id)
     passenger = db.get(User, a.passenger_id) if a.passenger_id else None
+    if user.id in (a.passenger_id, trip.driver_id):
+        data["total_price_cents"] = a.total_price_cents
     data["passenger_name"] = passenger.name if passenger else a.guest_name
     # Precise locations and phones are shared only with the parties after confirmation.
     if a.status in ("confirmed", "completed") or user.id == a.passenger_id:

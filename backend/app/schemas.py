@@ -1,6 +1,6 @@
 from datetime import date
 from typing import Literal
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 class Login(BaseModel):
@@ -42,6 +42,17 @@ class DemandItem(BaseModel):
     people: int = Field(ge=1, le=7)
     pickup: str = Field(default="", max_length=300)
     dropoff: str = Field(default="", max_length=300)
+    note: str = Field(default="", max_length=80)
+    date_flexible: bool = False
+    date_end: date | None = None
+
+    @model_validator(mode="after")
+    def valid_range(self):
+        if self.date_flexible and (self.date_end is None or self.date_end < self.date):
+            raise ValueError("日期待定需选择有效起止日期")
+        if not self.date_flexible and self.date_end is not None:
+            raise ValueError("确定日期不应设置日期区间")
+        return self
 
 
 class DemandCreate(BaseModel):
@@ -49,6 +60,7 @@ class DemandCreate(BaseModel):
     visibility: Literal["all", "drivers", "selected"] = "drivers"
     selected_drivers: list[int] = Field(default_factory=list, max_length=50)
     items: list[DemandItem] = Field(min_length=1, max_length=60)
+    request_key: str | None = Field(default=None, min_length=1, max_length=80)
 
 
 class DemandUpdate(DemandItem):
@@ -59,10 +71,27 @@ class DemandUpdate(DemandItem):
 class Apply(BaseModel):
     occurrence_id: int
     source: Literal["app", "phone"] = "app"
+    share_contact: bool = False
 
 
 class Offer(BaseModel):
     trip_id: int
+    total_price_cents: int = Field(gt=0, le=10000000, strict=True)
+    share_contact: bool = False
+
+
+class InterestQuote(BaseModel):
+    total_price_cents: int = Field(gt=0, le=10000000, strict=True)
+    share_contact: Literal[True]
+
+
+class ContactConsent(BaseModel):
+    consent: Literal[True]
+    phone_confirmed: Literal[True]
+
+
+class ConfirmPrice(BaseModel):
+    expected_price_cents: int | None = Field(default=None, gt=0, le=10000000, strict=True)
 
 
 class Offline(BaseModel):
@@ -103,3 +132,4 @@ class NoticeRead(BaseModel):
 
 class PushRequest(BaseModel):
     occurrence_id: int
+    share_contact: bool = False

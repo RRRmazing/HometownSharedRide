@@ -62,6 +62,9 @@ class DemandGroup(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     title: Mapped[str] = mapped_column(String(100))
+    request_key: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    request_hash: Mapped[str] = mapped_column(String(64), default="")
+    __table_args__ = (UniqueConstraint("owner_id", "request_key", name="uq_demand_request"),)
 
 
 class Occurrence(Base):
@@ -79,6 +82,10 @@ class Occurrence(Base):
     pickup: Mapped[str] = mapped_column(String(300), default="")
     dropoff: Mapped[str] = mapped_column(String(300), default="")
     status: Mapped[str] = mapped_column(String(20), default="open")
+    note: Mapped[str] = mapped_column(String(80), default="")
+    date_flexible: Mapped[bool] = mapped_column(default=False)
+    date_end: Mapped[str] = mapped_column(String(10), default="")
+    revision: Mapped[int] = mapped_column(Integer, default=1)
     __table_args__ = (
         CheckConstraint("people >= 1 AND people <= 7"),
         Index("uq_open_occurrence", "owner_id", "date", "time_window", "origin", "destination", unique=True,
@@ -108,6 +115,8 @@ class Agreement(Base):
     pickup_time: Mapped[str] = mapped_column(String(50), default="")
     note: Mapped[str] = mapped_column(Text, default="")
     updated_at: Mapped[str] = mapped_column(String(40), default=now)
+    total_price_cents: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    contact_shared: Mapped[bool] = mapped_column(default=False)
     __table_args__ = (CheckConstraint("people >= 1 AND people <= 7"),)
 
 
@@ -145,7 +154,21 @@ class Interest(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     driver_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     occurrence_id: Mapped[int] = mapped_column(ForeignKey("occurrences.id"))
+    total_price_cents: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    demand_revision: Mapped[int] = mapped_column(Integer, default=1)
+    contact_shared: Mapped[bool] = mapped_column(default=False)
+    source: Mapped[str] = mapped_column(String(30), default="driver_interest")
     __table_args__ = (UniqueConstraint("driver_id", "occurrence_id"),)
+
+
+class ContactGrant(Base):
+    __tablename__ = "contact_grants"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    record_id: Mapped[int] = mapped_column(Integer)
+    opened_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[str] = mapped_column(String(40), default=now)
+    __table_args__ = (UniqueConstraint("kind", "record_id"),)
 
 
 class Audit(Base):
