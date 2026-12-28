@@ -80,11 +80,11 @@ import java.time.LocalDate
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(Modifier.size(8.dp).background(Brand, CircleShape))
-            Text(origin, Modifier.weight(1f), fontWeight = FontWeight.SemiBold, color = TextPrimary, style = MaterialTheme.typography.titleMedium)
+            Text(placeTitle(origin), Modifier.weight(1f), fontWeight = FontWeight.SemiBold, color = TextPrimary, style = MaterialTheme.typography.titleMedium)
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(Modifier.size(8.dp).background(Success, CircleShape))
-            Text(destination, Modifier.weight(1f), fontWeight = FontWeight.SemiBold, color = TextPrimary, style = MaterialTheme.typography.titleMedium)
+            Text(placeTitle(destination), Modifier.weight(1f), fontWeight = FontWeight.SemiBold, color = TextPrimary, style = MaterialTheme.typography.titleMedium)
         }
     }
 }
@@ -129,7 +129,7 @@ private fun shortLabel(label: String) = when (label) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         options.forEachIndexed { index, text ->
             Surface(onClick = { onSelect(index) }, modifier = Modifier.weight(1f).semantics { this.selected = selected == index },
-                shape = MaterialTheme.shapes.small, color = if (selected == index) BrandSoft else CardSurface, border = BorderStroke(1.dp, if (selected == index) BrandSoft else Border)) {
+                shape = MaterialTheme.shapes.small, color = if (selected == index) BrandSoft else CardSurface) {
                 Box(Modifier.heightIn(min = RideSpace.control).padding(horizontal = 8.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
                     Text(text, color = if (selected == index) Brand else TextSecondary, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge)
                 }

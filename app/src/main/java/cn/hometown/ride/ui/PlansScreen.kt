@@ -41,8 +41,8 @@ import java.time.LocalDate
     TaskPage(onDismissRequest = close, title = { Text("补充接人安排") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Field("具体接人时间", time, { time = it })
-            Field("上车地点", pickup, { pickup = it })
-            Field("下车地点", dropoff, { dropoff = it })
+            Field("上车地点", cn.hometown.ride.data.displayPlace(pickup), { pickup = it })
+            Field("下车地点", cn.hometown.ride.data.displayPlace(dropoff), { dropoff = it })
             Field("补充说明 / 途中换车安排", note, { note = it }, lines = 3)
             Text("保存后会通知乘客。", color = TextSecondary)
         }

@@ -97,7 +97,7 @@ class RideJourneyTest {
             )
         }
         compose.onNodeWithTag("手机号").performScrollTo().performTextReplacement(phone)
-        compose.onNodeWithTag("password").performScrollTo().performTextReplacement("Hometown123!")
+        compose.onNodeWithTag("password").performScrollTo().performTextReplacement("hometown123")
         compose.onNodeWithText("登录", substring = false).performScrollTo().performClick()
         waitFor(if (phone == "13800000009") "社区留言" else if (phone in listOf("13800000002", "13800000003", "13900000111")) "找乘客" else "找顺风车")
     }
@@ -168,7 +168,7 @@ class RideJourneyTest {
         compose.onNodeWithText("第一次来？注册账号").performScrollTo().performClick()
         compose.onNodeWithTag("怎么称呼你").performScrollTo().performTextReplacement("转为车主测试")
         compose.onNodeWithTag("手机号").performScrollTo().performTextReplacement("13900000111")
-        compose.onNodeWithTag("password").performScrollTo().performTextReplacement("Hometown123!")
+        compose.onNodeWithTag("password").performScrollTo().performTextReplacement("hometown123")
         compose.onNodeWithText("注册并进入").performScrollTo().performClick()
         waitFor("找顺风车")
         compose.onNodeWithText("我的", substring = false).performClick()

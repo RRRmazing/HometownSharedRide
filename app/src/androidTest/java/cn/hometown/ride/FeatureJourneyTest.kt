@@ -12,7 +12,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class FeatureJourneyTest : NativeUiHarness() {
     private fun shell(command: String): String = ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).bufferedReader().use { it.readText() }
-    private fun apiToken(phone: String): String = JSONObject(request("auth/login", body = JSONObject().put("phone", phone).put("password", "Hometown123!"))).getString("token")
+    private fun apiToken(phone: String): String = JSONObject(request("auth/login", body = JSONObject().put("phone", phone).put("password", "hometown123"))).getString("token")
 
     @Test fun editNoticeDriverAndPushJourney() {
         assumeTrue("Use an isolated acceptance package", packageName in listOf("cn.hometown.ride.debug", "cn.hometown.ride.devicecheck"))
@@ -24,7 +24,7 @@ class FeatureJourneyTest : NativeUiHarness() {
         click("第一次来？注册账号")
         fill("怎么称呼你", "FeatureUser")
         fill("手机号", "13900000222")
-        fill("密码（至少 8 位）", "Hometown123!")
+        fill("密码（至少 8 位）", "hometown123")
         click("注册并进入"); find("这次，去哪里？")
 
         click("发布乘车需求")

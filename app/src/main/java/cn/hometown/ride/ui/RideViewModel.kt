@@ -14,7 +14,7 @@ import retrofit2.HttpException
 data class RideState(
     val connectionStatus: String = "",
     val initialized: Boolean = false, val busy: Boolean = false, val user: User? = null,
-    val undoNoticeId: Int? = null, val server: String = "http://10.0.2.2:8000/", val message: String? = null,
+    val undoNoticeId: Int? = null, val server: String = "https://hometown-shared-ride-api.onrender.com/", val message: String? = null,
     val trips: List<Trip> = emptyList(), val demands: List<Demand> = emptyList(),
     val myTrips: List<Trip> = emptyList(), val myDemands: List<Demand> = emptyList(),
     val agreements: List<Agreement> = emptyList(), val transfers: List<Transfer> = emptyList(),
@@ -28,6 +28,9 @@ data class RideState(
 
 class RideViewModel(app: Application) : AndroidViewModel(app) {
     private val repository = RideRepository(app)
+    private val placeRepository by lazy { PlaceRepository(app.applicationContext) }
+    var lastPlaceCity: String = ""
+        private set
     private val mutable = MutableStateFlow(RideState())
     val state = mutable.asStateFlow()
     private val mutableMapConsent=MutableStateFlow(false)
@@ -74,7 +77,11 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun loadAll() {
         val user = repository.decode<User>(repository.get("me"))
-        if (draftAccount != user.id) { mutableDraft.value = repository.readDraft(user.id); draftAccount = user.id }
+        if (draftAccount != user.id) {
+            mutableDraft.value = repository.readDraft(user.id)
+            lastPlaceCity=repository.recentPlaces(user.id).firstOrNull()?.city.orEmpty()
+            draftAccount = user.id
+        }
         val profileId = mutable.value.profile?.id.takeIf { mutable.value.user?.id == user.id }
         // Publish one complete snapshot so a failed refresh cannot mix accounts or versions.
         val next = RideState(initialized = true, busy = true, server = repository.baseUrl, user = user,
@@ -143,6 +150,29 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
         val places = repository.decode<List<Place>>(repository.get("places", mapOf("keyword" to keyword)))
         mutable.update { it.copy(places = places) }
     }
+    suspend fun findPlaces(keyword: String, city: String, near: Place?): List<Place> {
+        if (mutableMapConsent.value && android.os.Build.SUPPORTED_ABIS.firstOrNull()?.startsWith("arm") == true) {
+            try { return placeRepository.search(keyword, city, near) }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { /* Existing web service remains a fallback for a disabled SDK key. */ }
+        }
+        return repository.decode(repository.get("places", buildMap { put("keyword", keyword); if(city.isNotBlank())put("region",city) }))
+    }
+    suspend fun resolvePlace(latitude: Double, longitude: Double): ResolvedPlace {
+        check(mutableMapConsent.value) { "请先同意地图服务" }
+        return placeRepository.resolve(latitude, longitude)
+    }
+    suspend fun locatePlace(): Place {
+        check(mutableMapConsent.value) { "请先同意地图服务" }
+        return placeRepository.locate()
+    }
+    suspend fun recentPlaces(): List<Place> = mutable.value.user?.id?.let { repository.recentPlaces(it) }.orEmpty()
+    fun rememberPlace(place: Place) {
+        place.city?.takeIf {it.isNotBlank()}?.let {lastPlaceCity=it}
+        val id=mutable.value.user?.id ?: return
+        viewModelScope.launch { repository.rememberPlace(id,place) }
+    }
+    suspend fun clearRecentPlaces() { mutable.value.user?.id?.let { repository.clearRecentPlaces(it) } }
     fun routeSummary(tripId: Int) = task(refresh = false) {
         val rows = repository.decode<List<RouteSummary>>(repository.get("trips/$tripId/route-summary"))
         mutable.update { it.copy(routeSummary = rows, routeTripId = tripId) }

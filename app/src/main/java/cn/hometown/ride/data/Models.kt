@@ -29,7 +29,8 @@ data class Agreement(val id: Int, val trip_id: Int, val driver_id: Int, val pass
 data class Notice(val id: Int, val text: String, val read: Boolean, val created_at: String, val category: String = "other")
 data class Post(val id: Int, val name: String, val text: String, val created_at: String)
 data class Transfer(val id: Int, val agreement_id: Int, val target_trip_id: Int, val target_driver_id: Int, val date: String, val people: Int, val status: String, val note: String, val origin: String, val destination: String)
-data class Place(val title: String, val address: String, val latitude: Double, val longitude: Double)
+data class Place(val title: String, val address: String, val latitude: Double, val longitude: Double,
+    val city: String? = null, val id: String? = null, val distanceMeters: Double? = null, val children: List<Place>? = null)
 data class Interest(val id: Int = 0, val driver_id: Int = 0, val driver_name: String = "", val occurrence_id: Int = 0, val date: String = "", val origin: String = "", val destination: String = "", val status: String = "", val passenger_name: String = "", val people: Int = 1, val date_flexible: Boolean = false, val date_end: String = "", val total_price_cents: Int? = null, val stale: Boolean = false, val source: String = "driver_interest", val can_inquire: Boolean = false)
 
 data class ContactInfo(val name: String = "", val phone: String = "", val mutual: Boolean = false)

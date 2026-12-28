@@ -78,7 +78,7 @@ class RedesignJourneyTest : NativeUiHarness() {
         status("Calendar cancellation affects exactly one of four occurrences")
         nav("消息"); screenshot("14-notices"); logout()
         click("第一次来？注册账号"); fill("怎么称呼你", "PhoneDriver"); fill("手机号", "13900000111")
-        fill("密码（至少 8 位）", "Hometown123!"); click("注册并进入"); find("这次，去哪里？")
+        fill("密码（至少 8 位）", "hometown123"); click("注册并进入"); find("这次，去哪里？")
         nav("我的"); click("申请成为车主"); fill("车辆说明", "White seven seat car")
         fill("车辆核查说明", "Show vehicle papers to admin offline"); click("提交准入申请"); find("申请已提交", partial = true); logout()
         for (phone in listOf("13800000002", "13800000003")) {

@@ -31,7 +31,7 @@ import kotlin.math.roundToInt
     val animated by animateFloatAsState(if (expanded) -width else 0f, tween(180), label="message-actions")
     Box(Modifier.fillMaxWidth().clipToBounds()) {
         if (expanded || dragging) TextButton(onClick=delete, enabled=!busy && expanded, modifier=Modifier.align(Alignment.CenterEnd).width(80.dp).heightIn(min=64.dp)) { Text("删除", color=Danger) }
-        Surface(shape=RoundedCornerShape(12.dp), color=CardSurface, shadowElevation=1.dp, modifier=Modifier.fillMaxWidth().offset { IntOffset((if (dragging) drag else animated).roundToInt(),0) }.semantics {
+        Surface(shape=RoundedCornerShape(22.dp), color=CardSurface, modifier=Modifier.fillMaxWidth().offset { IntOffset((if (dragging) drag else animated).roundToInt(),0) }.semantics {
             customActions=listOf(CustomAccessibilityAction("删除消息") { if (!busy) delete(); !busy })
         }.pointerInput(expanded,busy) {
             if (!busy) detectHorizontalDragGestures(onDragStart={ dragging=true; drag=if (expanded) -width else 0f }, onDragCancel={dragging=false}, onDragEnd={expanded=drag < -width*.35f; dragging=false}) { change, amount -> change.consume(); drag=(drag+amount).coerceIn(-width,0f) }

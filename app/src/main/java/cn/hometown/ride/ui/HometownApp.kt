@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -31,6 +32,7 @@ import cn.hometown.ride.data.displayTime
     var server by rememberSaveable(state.server) { mutableStateOf(state.server) }
     var phone by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
+    var passwordVisible by rememberSaveable { mutableStateOf(false) }
     var name by rememberSaveable { mutableStateOf("") }
     var showServer by rememberSaveable { mutableStateOf(false) }
     var showDemo by rememberSaveable { mutableStateOf(false) }
@@ -44,7 +46,13 @@ import cn.hometown.ride.data.displayTime
             Text(if (register) "注册账号" else "欢迎回来", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             if (register) Field("怎么称呼你", name, { name = it })
             Field("手机号", phone, { phone = it.take(11) }, numeric = true)
-            OutlinedTextField(password, { password = it }, label = { Text("密码（至少 8 位）") }, visualTransformation = PasswordVisualTransformation(), shape = MaterialTheme.shapes.small, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("password"))
+            OutlinedTextField(password, { password = it }, label = { Text("密码（至少 8 位）") }, visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                        Icon(if (passwordVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                            contentDescription = if (passwordVisible) "隐藏密码" else "显示密码")
+                    }
+                }, shape = MaterialTheme.shapes.small, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("password"))
             ActionButton(onClick = { keyboard?.hide(); vm.login(server, phone, password, if (register) name else null) }, enabled = !state.busy && phone.length == 11 && password.length >= 8 && (!register || name.isNotBlank()), modifier = Modifier.fillMaxWidth().height(50.dp)) { Text(if (register) "注册并进入" else "登录") }
             TextButton(onClick = { register = !register }) { Text(if (register) "已有账号？去登录" else "第一次来？注册账号") }
         }
@@ -53,8 +61,8 @@ import cn.hometown.ride.data.displayTime
             Field("后端服务地址", server, { server = it })
             Text("USB 验收：127.0.0.1:18001", color = TextSecondary)
         }
-        TextButton(onClick = { showDemo = !showDemo }) { Text("课程演示账号") }
-        if (showDemo) Text("先在电脑启动演示后端。乘客 13800000001，车主 13800000002 / 003，管理员 13800000009。密码均为 Hometown123!", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+        TextButton(onClick = { showDemo = !showDemo }) { Text("常用账号") }
+        if (showDemo) Text("乘客 13800000001，车主 13800000002 / 003，管理员 13800000009。密码均为 hometown123", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
     }
 }
 

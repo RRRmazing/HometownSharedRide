@@ -15,14 +15,23 @@ val MintSoft = Color(0xFFF3F9F6)
 val SkyMist = Color(0xFFF1F6FC)
 val Brand = Color(0xFF4F72AA)
 val BrandSoft = Color(0xFFEDF3FB)
+val ButterSoft = Color(0xFFFFF7DE)
+val LavenderSoft = Color(0xFFF2EEFC)
+val PeachSoft = Color(0xFFFFF1E9)
 val TextPrimary = Color(0xFF283449)
 val TextSecondary = Color(0xFF5C6E82)
-val Canvas = Color(0xFFF8FBFD)
+val Canvas = Color(0xFFF7F8FA)
 val CardSurface = Color(0xFFFFFFFF)
-val Border = Color(0xFFE3EAF0)
+val Border = Color(0xFFECEEF1)
 val Success = Color(0xFF28754F)
 val Attention = Color(0xFF4F72AA)
 val Danger = Color(0xFFBA1A1A)
+
+object RideShape {
+    val sheet = 28.dp
+    val field = 20.dp
+    val bubble = 18.dp
+}
 
 object RideSpace {
     val page = 16.dp
@@ -56,7 +65,7 @@ private val RideTypography = Typography(
             outline = TextSecondary, outlineVariant = Border, error = Danger, onError = Color.White
         ),
         typography = RideTypography,
-        shapes = Shapes(RoundedCornerShape(8.dp), RoundedCornerShape(12.dp), RoundedCornerShape(14.dp), RoundedCornerShape(18.dp), RoundedCornerShape(20.dp)),
+        shapes = Shapes(RoundedCornerShape(12.dp), RoundedCornerShape(18.dp), RoundedCornerShape(22.dp), RoundedCornerShape(26.dp), RoundedCornerShape(28.dp)),
         content = content
     )
 }

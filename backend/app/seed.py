@@ -15,7 +15,7 @@ def seed():
         names = [("13800000001", "小谢", "passenger", "none"), ("13800000002", "阿林师傅", "driver", "approved"), ("13800000003", "陈师傅", "driver", "approved"), ("13800000009", "圈管理员", "admin", "none")]
         users = []
         for phone, name, role, status in names:
-            u = User(phone=phone, name=name, role=role, driver_status=status, password=password_hash("Hometown123!"), vehicle="白色七座商务车 · 粤P · 尾号 268" if status == "approved" else "", vehicle_evidence="课堂演示车主，未进行现实身份核验" if status == "approved" else "")
+            u = User(phone=phone, name=name, role=role, driver_status=status, password=password_hash("hometown123"), vehicle="白色七座商务车 · 粤P · 尾号 268" if status == "approved" else "", vehicle_evidence="本人名下车辆，行驶证与车辆前后排照片已提交。" if status == "approved" else "")
             db.add(u)
             users.append(u)
         db.flush()
@@ -25,9 +25,9 @@ def seed():
         db.add(g)
         db.flush()
         db.add(Occurrence(group_id=g.id, owner_id=users[0].id, date=tomorrow, time_window="下午", origin="河源 · 家乡镇", destination="广州 · 大学城", people=1, pickup="镇中心广场东门", dropoff="学校南门", visibility="all"))
-        db.add(Post(user_id=users[3].id, text="欢迎回家，也祝返校顺利。这里记录出行与约定；请勿在留言中发布电话号码、住址或就医等私人信息。演示数据均为虚构。"))
+        db.add(Post(user_id=users[3].id, text="这几天回家的人多，大家提前把时间约好。行李多的话先和车主说一声，出发前再互相联系一下。"))
         db.commit()
-        print("演示数据已创建。账号尾号 001/002/003/009；密码 Hometown123!")
+        print("演示数据已创建。账号尾号 001/002/003/009；密码 hometown123")
 
 
 if __name__ == "__main__":

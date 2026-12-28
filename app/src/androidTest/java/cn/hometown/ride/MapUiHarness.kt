@@ -10,7 +10,7 @@ open class MapUiHarness : NativeUiHarness() {
         override fun failed(error:Throwable,description:org.junit.runner.Description) {runCatching {screenshot("failure-${description.methodName}")}}
     }
     protected fun shell(command:String)=ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).bufferedReader().use {it.readText().trim()}
-    protected fun apiToken(phone:String)=JSONObject(request("auth/login",body=JSONObject().put("phone",phone).put("password","Hometown123!"))).getString("token")
+    protected fun apiToken(phone:String)=JSONObject(request("auth/login",body=JSONObject().put("phone",phone).put("password","hometown123"))).getString("token")
     protected fun startApp() {shell("am start -W --activity-single-top -n $packageName/cn.hometown.ride.MainActivity");Thread.sleep(800)}
     protected fun tickAll() {
         roots().flatMap(::nodes).filter {it.isVisibleToUser && it.isCheckable && !it.isChecked}.forEach {check(it.performAction(AccessibilityNodeInfo.ACTION_CLICK))}

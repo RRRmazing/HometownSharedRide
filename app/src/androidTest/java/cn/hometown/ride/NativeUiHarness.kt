@@ -43,7 +43,7 @@ open class NativeUiHarness {
     }
 
     protected fun token(): String = assertionToken ?: JSONObject(request("auth/login", body = JSONObject()
-        .put("phone", "13800000001").put("password", "Hometown123!"))).getString("token").also { assertionToken = it }
+        .put("phone", "13800000001").put("password", "hometown123"))).getString("token").also { assertionToken = it }
 
     protected fun seats(vararg expected: Pair<Int, Int>) {
         val trips = JSONArray(request("trips", token()))
@@ -146,9 +146,9 @@ open class NativeUiHarness {
             fill("后端服务地址", backendUrl)
         }
         fill("手机号", phone)
-        fill("密码（至少 8 位）", "Hometown123!")
+        fill("密码（至少 8 位）", "hometown123")
         click("登录")
-        find(if (phone == "13800000009") "社区留言" else if (phone in listOf("13800000002", "13800000003", "13900000111")) "找乘客" else "先看车主计划",scroll=true)
+        find(if (phone == "13800000009") "社区留言" else if (phone in listOf("13800000002", "13800000003", "13900000111")) "找乘客" else "查看车主",scroll=true)
         status("UI login passed: $phone")
     }
 

@@ -70,6 +70,7 @@ import cn.hometown.ride.BuildConfig
                 modifier = Modifier.testTag("nav-$route").semantics { contentDescription = "导航：${labels[i]}" }, selected = active == route,
                 onClick = { nav.navigate(route) { popUpTo(nav.graph.startDestinationId) { saveState = true }; restoreState = true; launchSingleTop = true } },
                 icon = { if (route == "notices" && state.notices.any { !it.read }) BadgedBox(badge = { Badge() }) { Icon(icons[i], null) } else Icon(icons[i], null) },
+                colors = NavigationBarItemDefaults.colors(indicatorColor = androidx.compose.ui.graphics.Color.Transparent),
                 label = { Text(labels[i], maxLines = 2) }) }
         }
     }) { padding ->
@@ -207,18 +208,51 @@ import cn.hometown.ride.BuildConfig
 
 @Composable private fun AccountHome(state: RideState, vm: RideViewModel, open: (String) -> Unit) {
     val user = state.user ?: return
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        PageBar(if (user.isAdmin) "管理" else "我的", action = { IconButton(onClick = vm::refresh, enabled = !state.busy) { Icon(Icons.Outlined.Refresh, "刷新身份与审核状态") } })
-        Row(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(SkyMist, MintSoft))).padding(24.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            CommunityAvatar(user.name, size = 52.dp)
-            Column { Text(user.name, style = MaterialTheme.typography.headlineSmall); Text(if (user.isAdmin) "管理员" else if (user.isDriver) "车主 · ${statusText(user.driver_status)}" else "乘客", color = TextSecondary) }
+    Column(Modifier.fillMaxSize().background(Canvas).verticalScroll(rememberScrollState())) {
+        Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(SkyMist, MintSoft, ButterSoft.copy(alpha=.45f)))).padding(20.dp)) {
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Text(if(user.isAdmin)"管理"else"我的",Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
+                IconButton(onClick=vm::refresh,enabled=!state.busy) {Icon(Icons.Outlined.Refresh,"刷新身份与审核状态")}
+                IconButton(onClick={open("account")}) {Icon(Icons.Outlined.Settings,"账号设置")}
+            }
+            Row(Modifier.fillMaxWidth().padding(top=20.dp,bottom=24.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
+                CommunityAvatar(user.name,size=64.dp)
+                Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                    Text(user.name,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
+                    Text(if(user.isAdmin)"管理员"else if(user.isDriver)"车主 · ${statusText(user.driver_status)}"else"乘客",color=TextSecondary)
+                }
+            }
         }
-        MenuRow("查看我的公开主页") { open("profile/${user.id}") }
-        if (user.isPassenger) MenuRow("历史行程", "再来一单 · 一键返程") { open("past") }
-        MenuRow("社区留言") { open("community") }
-        if (user.isAdmin) MenuRow("成员管理", "${state.adminUsers.count { it.driver_status == "pending" }} 位待审核") { open("members") }
-        else MenuRow(if (user.isDriver) "车辆与准入" else "申请成为车主") { open("admission") }
-        MenuRow("账号", user.phone) { open("account") }
+        Row(Modifier.padding(16.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+            AccountShortcut("查看我的公开主页","看看对外展示的资料",Icons.Outlined.PersonOutline,SkyMist,Modifier.weight(1f)) {open("profile/${user.id}")}
+            if(user.isPassenger)AccountShortcut("历史行程","再来一单 · 一键返程",Icons.Outlined.History,LavenderSoft,Modifier.weight(1f)) {open("past")}
+            else AccountShortcut("社区留言","家乡圈里的消息",Icons.Outlined.Forum,MintSoft,Modifier.weight(1f)) {open("community")}
+        }
+        Surface(shape=androidx.compose.foundation.shape.RoundedCornerShape(RideShape.sheet),color=CardSurface,modifier=Modifier.padding(horizontal=16.dp)) {
+            Column(Modifier.padding(vertical=8.dp)) {
+                if(user.isPassenger)AccountMenu("社区留言",Icons.Outlined.Forum) {open("community")}
+                if(user.isAdmin)AccountMenu("成员管理",Icons.Outlined.ManageAccounts,"${state.adminUsers.count {it.driver_status=="pending"}} 位待审核") {open("members")}
+                else AccountMenu(if(user.isDriver)"车辆与准入"else"申请成为车主",Icons.Outlined.DirectionsCar) {open("admission")}
+                AccountMenu("账号",Icons.Outlined.Settings,user.phone) {open("account")}
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable private fun AccountShortcut(title:String,detail:String,icon:androidx.compose.ui.graphics.vector.ImageVector,color:androidx.compose.ui.graphics.Color,modifier:Modifier,click:()->Unit) {
+    Surface(onClick=click,shape=androidx.compose.foundation.shape.RoundedCornerShape(RideShape.field),color=color,modifier=modifier) {
+        Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+            Icon(icon,null,Modifier.size(28.dp),tint=Brand)
+            Text(title,style=MaterialTheme.typography.bodyLarge,fontWeight=FontWeight.SemiBold)
+            Text(detail,style=MaterialTheme.typography.bodySmall,color=TextSecondary)
+        }
+    }
+}
+
+@Composable private fun AccountMenu(title:String,icon:androidx.compose.ui.graphics.vector.ImageVector,detail:String="",click:()->Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick=click).padding(horizontal=20.dp,vertical=18.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
+        Icon(icon,null,tint=TextSecondary);Text(title,Modifier.weight(1f));if(detail.isNotBlank())Text(detail,style=MaterialTheme.typography.bodySmall,color=TextSecondary);Icon(Icons.Outlined.ChevronRight,null,Modifier.size(18.dp),tint=TextSecondary)
     }
 }
 

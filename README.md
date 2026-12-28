@@ -2,21 +2,21 @@
 
 面向河源老乡往返广州的原生安卓应用，包含 Kotlin + Jetpack Compose 客户端、FastAPI 后端和 PostgreSQL 数据库配置。
 
-当前版本 1.3.0：原生地图找车首页、每趟独立填写和批量发布、80字备注、远期意向、私密总报价、双方同意开放电话、填写回程。操作与实际验证见 [1.3.0 验收指导](docs/ACCEPTANCE_1.3.md)。旧版本记录保留在 docs。
+当前版本 1.4.0：原生地图找车首页、每趟独立填写和批量发布、80字备注、远期意向、私密总报价、双方同意开放电话、填写回程。操作与实际验证见 [1.4.0 验收记录](docs/ACCEPTANCE_1.4.md)。旧版本记录保留在 docs。
 
 ## 开始验收
 
-1. 安装本机的 `artifacts/HometownSharedRide-1.3.0-devicecheck.apk`，或从 Android Studio 打开项目根目录并运行 `app`。
+1. 安装本机的 `artifacts/HometownSharedRide-1.4.0-devicecheck.apk`，或从 Android Studio 打开项目根目录并运行 `app`。
 2. 日常真机体验使用云端地址 `https://hometown-shared-ride-api.onrender.com/`，不需要USB或电脑在线；云端演示密码见本机忽略文件 `.runtime/cloud-accounts.txt`，与下表本地密码不同。Render免费实例休眠后首次请求需要等待唤醒。需要本地开发时，在项目目录打开 PowerShell，运行 `./scripts/Start-PostgresDemo.ps1 -SkipInstall`。本次任务已在 `.tools/` 准备 PostgreSQL 便携环境。保持这个终端运行。
 3. 模拟器使用默认地址 `http://10.0.2.2:8000/`。真机与电脑连同一 Wi-Fi，在登录页“连接设置”填写 `http://电脑局域网IP:8000/`。电脑防火墙需允许该本机服务被手机访问。
 4. 使用下表账号。数据均为虚构；车主认证仅为课堂演示。
 
 | 角色 | 手机号 | 密码 |
 |---|---|---|
-| 乘客小谢 | 13800000001 | Hometown123! |
-| 阿林师傅 | 13800000002 | Hometown123! |
-| 陈师傅 | 13800000003 | Hometown123! |
-| 圈管理员 | 13800000009 | Hometown123! |
+| 乘客小谢 | 13800000001 | hometown123 |
+| 阿林师傅 | 13800000002 | hometown123 |
+| 陈师傅 | 13800000003 | hometown123 |
+| 圈管理员 | 13800000009 | hometown123 |
 
 拿着手机逐步操作见 [按角色轮换登录的验收指导](docs/MANUAL_ACCEPTANCE.md)：每轮集中操作一个账号，完成后按提示换下一个角色。启动及验收范围见 [验收指南](docs/ACCEPTANCE.md)，设计取舍见 [设计文档](docs/DESIGN.md)，后续开发规则见 [AGENTS.md](AGENTS.md)。
 

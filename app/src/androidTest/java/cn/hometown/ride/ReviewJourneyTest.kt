@@ -14,7 +14,7 @@ import org.junit.runner.RunWith
 @org.junit.Ignore("Historical 1.2 UI; replaced by MapReviewJourneyTest for the current navigation")
 @RunWith(AndroidJUnit4::class)
 class ReviewJourneyTest : NativeUiHarness() {
-    private fun accountToken():String=JSONObject(request("auth/login",body=JSONObject().put("phone","13800000001").put("password","Hometown123!"))).getString("token")
+    private fun accountToken():String=JSONObject(request("auth/login",body=JSONObject().put("phone","13800000001").put("password","hometown123"))).getString("token")
     private fun swipeCard(text:String) {
         val bounds=Rect().also {find(text,scroll=true).getBoundsInScreen(it)}
         val start=bounds.right-10f

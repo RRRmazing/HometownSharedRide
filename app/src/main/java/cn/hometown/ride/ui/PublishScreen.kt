@@ -46,12 +46,12 @@ import cn.hometown.ride.data.*
                     Field("出发地（大致地点）",origin,{origin=it})
                     Field("目的地（大致地点）",destination,{destination=it})
                 } else {
-                    Field("上车地点",pickup,{pickup=it})
+                    Field("上车地点",cn.hometown.ride.data.displayPlace(pickup),{pickup=it})
                     if(BuildConfig.AMAP_ANDROID_KEY.isNotBlank()) WrapRow {
                         TextButton(onClick={placeTarget="pickup"}) {Text("搜索上车地点")}
                         TextButton(onClick={mapTarget="pickup"}) {Text("地图选上车点")}
                     }
-                    Field("下车地点",dropoff,{dropoff=it})
+                    Field("下车地点",cn.hometown.ride.data.displayPlace(dropoff),{dropoff=it})
                     if(BuildConfig.AMAP_ANDROID_KEY.isNotBlank()) WrapRow {
                         TextButton(onClick={placeTarget="dropoff"}) {Text("搜索下车地点")}
                         TextButton(onClick={mapTarget="dropoff"}) {Text("地图选下车点")}
@@ -92,7 +92,7 @@ import cn.hometown.ride.data.*
     }
     preview?.let { items -> TaskPage(onDismissRequest={preview=null},title={Text("核对 ${items.size} 次出行")},text={
         Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-            items.forEach {Text("${it["date"]} · ${it["time_window"]}\n${it["pickup"]} → ${it["dropoff"]}")}
+            items.forEach {Text("${it["date"]} · ${it["time_window"]}\n${placeTitle(it["pickup"].toString())} → ${placeTitle(it["dropoff"].toString())}")}
         }
     },confirmButton={ActionButton(onClick={vm.publishDemand(mapOf("title" to if(items.size>1)"长期出行" else "单次出行","items" to items,"visibility" to "drivers")) { id -> preview=null; if(onPublished!=null)onPublished(id) else close() }},enabled=!state.busy){Text("确认发布")}},dismissButton={TextButton(onClick={preview=null}){Text("返回修改")}}) }
     if(placeTarget.isNotEmpty())PlaceSearchDialog(state,vm,{value->if(placeTarget=="pickup")pickup=value else dropoff=value;placeTarget=""}){placeTarget=""}
@@ -100,12 +100,7 @@ import cn.hometown.ride.data.*
 }
 
 @Composable fun PlaceSearchDialog(state: RideState, vm: RideViewModel, select: (String) -> Unit, onPlaceSelected: ((cn.hometown.ride.data.Place) -> Unit)? = null, close: () -> Unit) {
-    var keyword by remember { mutableStateOf("") }
-    TaskPage(onDismissRequest = close, title = { Text("搜索地点") }, text = {
-        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Field("地点名称（含城市更准确）", keyword, { keyword = it })
-            ActionButton(onClick = { vm.searchPlaces(keyword) }, enabled = keyword.isNotBlank() && !state.busy) { Text("搜索") }
-            state.places.forEach { p -> TextButton(onClick = { if (onPlaceSelected != null) onPlaceSelected(p) else select("${p.title} ${p.address} (${p.latitude},${p.longitude})") }) { Text("${p.title}\n${p.address}") } }
-        }
-    }, confirmButton = { TextButton(onClick = close) { Text("返回") } })
+    LocationPickerPage(state,vm,allowMap=false,selected={p ->
+        if(onPlaceSelected!=null)onPlaceSelected(p) else select(p.savedValue())
+    },manual=select,close=close)
 }

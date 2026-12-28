@@ -34,7 +34,7 @@ class RideRepository(private val context: Context) {
     private var lastReady: Long = 0
     var token: String = ""
         private set
-    var baseUrl: String = "http://10.0.2.2:8000/"
+    var baseUrl: String = "https://hometown-shared-ride-api.onrender.com/"
         private set
 
     suspend fun initialize() {
@@ -89,6 +89,14 @@ class RideRepository(private val context: Context) {
 
     suspend fun readDraft(userId: Int): String = context.settings.data.first()[stringPreferencesKey("journey_draft_$userId")] ?: ""
     suspend fun saveDraft(userId: Int, value: String) { context.settings.edit { it[stringPreferencesKey("journey_draft_$userId")] = value } }
+    suspend fun recentPlaces(userId: Int): List<Place> = runCatching {
+        decode<List<Place>>(gson.fromJson(context.settings.data.first()[stringPreferencesKey("recent_places_$userId")] ?: "[]", JsonElement::class.java))
+    }.getOrDefault(emptyList())
+    suspend fun rememberPlace(userId: Int, place: Place) {
+        val values = (listOf(place) + recentPlaces(userId)).distinctBy { "${it.title}:${it.latitude}:${it.longitude}" }.take(12)
+        context.settings.edit { it[stringPreferencesKey("recent_places_$userId")] = gson.toJson(values) }
+    }
+    suspend fun clearRecentPlaces(userId: Int) { context.settings.edit { it.remove(stringPreferencesKey("recent_places_$userId")) } }
     suspend fun mapPrivacyAccepted() = context.settings.data.first()[booleanPreferencesKey("amap_privacy_accepted")] ?: false
     suspend fun acceptMapPrivacy() {context.settings.edit {it[booleanPreferencesKey("amap_privacy_accepted")]=true}}
 
