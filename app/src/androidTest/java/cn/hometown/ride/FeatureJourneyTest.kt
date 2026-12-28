@@ -8,6 +8,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
+@org.junit.Ignore("Historical 1.2 UI; replaced by MapFeatureJourneyTest for the current navigation")
 @RunWith(AndroidJUnit4::class)
 class FeatureJourneyTest : NativeUiHarness() {
     private fun shell(command: String): String = ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).bufferedReader().use { it.readText() }

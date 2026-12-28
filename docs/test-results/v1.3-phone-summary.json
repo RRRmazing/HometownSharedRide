@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-28T14:32:46.4926409+08:00",
+  "passed": true,
+  "layoutPassed": null,
+  "featurePassed": true,
+  "reviewPassed": true,
+  "database": "test_phone_20261228_143037",
+  "serial": "3de622fb",
+  "apkSha256": "2C02C9B0721EFEA5C7199BA4CFF2B444B47D2ECDD3B7DB8B1262F343634A1277",
+  "type": "physical-phone-isolated-package",
+  "layoutOnPhone": false,
+  "apiPort": 18003
+}

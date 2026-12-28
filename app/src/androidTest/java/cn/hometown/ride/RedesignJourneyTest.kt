@@ -16,6 +16,7 @@ import java.net.URL
 import org.json.JSONArray
 import org.json.JSONObject
 
+@org.junit.Ignore("Historical 1.2 UI; replaced by MapBatchJourneyTest for the current navigation")
 @RunWith(AndroidJUnit4::class)
 class RedesignJourneyTest : NativeUiHarness() {
     @Test fun nativeRedesignJourney() {

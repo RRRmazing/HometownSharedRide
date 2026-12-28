@@ -50,24 +50,18 @@ import java.time.YearMonth
                 if (state.transfers.isEmpty()) item { EmptyState("暂无接替请求") }
                 items(state.transfers, key = { it.id }) { tr -> MenuRow("${tr.date} · ${tr.people} 人 · ${statusText(tr.status)}", "${tr.origin} → ${tr.destination}") { open("handover/${tr.id}") } }
             } else if (!driver && tab == 1) {
-                item { MenuRow("定期往返日历", "按日期查看和处理每一次出行") { open("calendar") } }
-                if (state.myDemands.isEmpty()) item { EmptyState("还没有需求，可发布单次或定期往返") }
+                item { MenuRow("出行日历", "按日期查看每一趟") { open("calendar") } }
+                if (state.myDemands.isEmpty()) item { EmptyState("还没有需求，可到找车填写") }
                 val groups = state.myDemands.filter { it.status in listOf("open", "matched") }.groupBy { it.group_id }.toList()
                 items(groups, key = { it.first }) { (groupId, list) ->
                     val first = list.minBy { it.date }
-                    MenuRow(if (list.size > 1) "长期出行" else "单次出行", "${first.date} · ${first.origin} → ${first.destination}" + if (list.size > 1) " · ${list.size} 次" else " · ${statusText(first.status)}") {
+                    MenuRow(if (list.size > 1) "多趟出行" else "单次出行", "${first.date} · ${first.origin} → ${first.destination}" + if (list.size > 1) " · ${list.size} 趟" else " · ${statusText(first.status)}") {
                         open(if (list.size > 1) "plan/$groupId" else "demand/${first.id}")
                     }
                 }
             } else {
                 if (state.interests.isEmpty()) item { EmptyState("暂无长期或单次承接意向") }
-                items(state.interests, key = { it.id }) { i ->
-                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("${i.date} · ${i.driver_name}", style = MaterialTheme.typography.titleMedium)
-                        Text("${i.origin} → ${i.destination}"); Text("${statusText(i.status)} · 未占座", color = TextSecondary)
-                        if (i.status == "open" && i.driver_id == state.user?.id) TextButton(onClick = { vm.post("interests/${i.id}/withdraw", success = "意向已撤回") }, enabled = !state.busy) { Text("撤回意向") }
-                    }; HorizontalDivider(color = Border)
-                }
+                items(state.interests, key = { it.id }) { i -> Column(Modifier.padding(horizontal=20.dp)) {InterestRow(i,state,vm,open)} }
             }
         }
     }
@@ -92,7 +86,8 @@ import java.time.YearMonth
 @Composable fun AgreementDetails(a: Agreement, state: RideState, vm: RideViewModel, back: () -> Unit, open: (String) -> Unit) {
     val context = LocalContext.current
     val owner = a.driver_id == state.user?.id
-    val canConfirm = a.status == "pending" && (if (a.source == "driver_offer") !owner else owner)
+    val canConfirm = a.status == "pending" && a.source == "driver_offer" && !owner
+    var quote by remember {mutableStateOf(false)}
     var confirm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     Column(Modifier.fillMaxSize()) {
         PageBar("乘车约定", back)
@@ -101,6 +96,8 @@ import java.time.YearMonth
             Text("约定 #${a.id}", color = TextSecondary, style = MaterialTheme.typography.labelMedium)
             RouteLine(a.origin, a.destination)
             Text("${if (owner) "乘客 ${a.passenger_name}" else "车主 ${a.driver_name}"} · ${a.people} 人", style = MaterialTheme.typography.titleMedium)
+            Text("${priceText(a.total_price_cents)} · 本次总价",color=Brand)
+            if(a.status in listOf("pending","confirmed","completed"))InquiryAction("agreement",a.id,state,vm)
             if (a.status == "pending") Text(when (a.source) {
                 "driver_offer" -> if (owner) "等待乘客同意 · 暂不占座" else "等待你同意 · 暂不占座"
                 "passenger_push" -> if (owner) "乘客推送 · 等待你审核 · 暂不占座" else "等待车主审核 · 暂不占座"
@@ -120,12 +117,14 @@ import java.time.YearMonth
             MenuRow("约定历史", "查看确认、变更和接替记录") { open("history/${a.id}") }
             if (a.status in listOf("pending", "confirmed")) TextButton(onClick = { confirm = "仅取消这一次约定。已确认的座位会释放，相关需求恢复找车。" to { vm.post("agreements/${a.id}/cancel", success = "本次约定已取消") } }, enabled = !state.busy) { Text("取消这次约定", color = Danger) }
         }
+        if(owner && a.status=="pending")ActionButton(onClick={quote=true},modifier=Modifier.fillMaxWidth().padding(16.dp),enabled=!state.busy) {Text(if(a.source=="driver_offer")"调整待确认报价" else "报价并表示愿意搭载")}
         if (canConfirm) Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             SecondaryButton(onClick = { confirm = "确定告知对方无法承接这一次出行？" to { vm.post("agreements/${a.id}/reject", success = "已告知对方") } }, enabled = !state.busy) { Text(if (a.source == "passenger_push") "不纳入" else if (owner) "无法接" else "不合适") }
-            ActionButton(onClick = { confirm = "确认后建立乘车约定，计入 ${a.people} 个座位。" to { vm.post("agreements/${a.id}/confirm", success = "已约好，接人时间可以后补") } }, enabled = !state.busy, modifier = Modifier.weight(1f)) { Text(if (a.source == "passenger_push") "纳入行程" else if (owner) "可以接" else "同意乘坐") }
+            ActionButton(onClick = { confirm = "${priceText(a.total_price_cents)}，共 ${a.people} 人。确认后建立本次约定并计入座位，接人时间可后补。" to { vm.post("agreements/${a.id}/confirm", mapOf("expected_price_cents" to a.total_price_cents), success = "已约好，接人时间可以后补") } }, enabled = !state.busy, modifier = Modifier.weight(1f)) { Text("同意乘坐") }
         }
     }
     confirm?.let { (text, action) -> ConfirmDialog("核对安排", text, { confirm = null }, action) }
+    if(quote)QuoteDialog("本次搭载报价","${a.date} · ${a.origin} → ${a.destination}",a.people,state,a.total_price_cents,{price->vm.put("agreements/${a.id}/quote",mapOf("total_price_cents" to price,"share_contact" to true),"报价已发送，等待乘客确认") {quote=false}}) {quote=false}
 }
 
 @Composable fun DriverRoster(t: Trip, state: RideState, vm: RideViewModel, back: () -> Unit, open: (String) -> Unit) {
@@ -223,14 +222,22 @@ import java.time.YearMonth
     var confirm by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         PageBar("这一次出行", back, action = { if (d.status == "open") TextButton(onClick = { open("edit-demand/${d.id}") }) { Text("编辑") } })
-        LightHeading("${d.date} · ${statusText(d.status)}", d.time_window)
-        DetailBody {
-            Text("需求 #${d.id}", color = TextSecondary, style = MaterialTheme.typography.labelMedium)
-            RouteLine(d.origin, d.destination); Text("${d.people} 人 · 计划 #${d.group_id}")
-            if (d.pickup.isNotBlank() || d.dropoff.isNotBlank()) RouteLine(d.pickup.ifBlank { "上车地点待补" }, d.dropoff.ifBlank { "下车地点待补" })
-            state.agreements.filter { it.occurrence_id == d.id }.forEach { a -> MenuRow("${a.driver_name} · ${statusText(a.status)}", "查看本次约定") { open("ride/${a.id}") } }
-            state.interests.filter { it.occurrence_id == d.id }.forEach { Text("${it.driver_name} · ${statusText(it.status)}的承接意向", color = TextSecondary) }
-            if (d.status in listOf("open", "matched")) TextButton(onClick = { confirm = true }, enabled = !state.busy) { Text("取消这一次", color = Danger) }
+        LightHeading("${d.date}${if(d.date_flexible)" 至 ${d.date_end} · 日期待定" else ""} · ${statusText(d.status)}", d.time_window)
+        DetailBody(Modifier.weight(1f)) {
+            RouteLine(d.pickup.ifBlank { d.origin }, d.dropoff.ifBlank { d.destination })
+            Text("${d.people} 人")
+            if (d.note.isNotBlank()) { Text("备注：${d.note}") }
+            state.agreements.filter { it.occurrence_id == d.id }.forEach { a ->
+                MenuRow("${a.driver_name} · ${statusText(a.status)}", "${priceText(a.total_price_cents)} · 查看本次约定") { open("ride/${a.id}") }
+            }
+            state.interests.filter { it.occurrence_id == d.id }.forEach { InterestRow(it,state,vm,open) }
+            TextButton(onClick={open("reuse-demand/${d.id}/true")}) { Icon(Icons.Outlined.SwapVert,null); Text("填写回程") }
+            if (d.status in listOf("open", "matched")) {
+                TextButton(onClick = { confirm = true }, enabled = !state.busy) { Text("取消这一次", color = Danger) }
+            }
+        }
+        if (d.status == "open") {
+            ActionButton(onClick={open("matches/${d.id}")},modifier=Modifier.fillMaxWidth().padding(16.dp)) { Text(if(d.date_flexible)"找有意向的车主" else "为这趟找车主") }
         }
     }
     if (confirm) ConfirmDialog("取消这一次需求", "仅取消 ${d.date} 的 ${d.origin} → ${d.destination}，同组其他日期与返程保留。", { confirm = false }) { vm.post("demands/${d.id}/cancel", success = "本次需求已取消，其他出行保留") }

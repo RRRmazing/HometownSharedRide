@@ -1,0 +1,32 @@
+
+cn.hometown.ride.MapBatchJourneyTest:
+UI login passed: 13800000001
+
+Server seat ledger verified: {1=0, 2=0}
+
+UI login passed: 13800000002
+
+Server seat ledger verified: {1=0}
+
+UI login passed: 13800000001
+
+Server seat ledger verified: {1=1}
+
+UI login passed: 13800000002
+
+Server seat ledger verified: {1=2}
+
+UI login passed: 13800000003
+
+Server seat ledger verified: {1=1, 2=1}
+
+UI login passed: 13800000001
+
+Server seat ledger verified: {1=1, 2=0}
+
+Independent batch, different people/notes, private quote, mutual contact, confirmation, offline dedup and transfer passed
+.
+
+Time: 66.873
+
+OK (1 test)

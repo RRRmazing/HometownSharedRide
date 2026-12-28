@@ -17,8 +17,8 @@ android {
         applicationId = "cn.hometown.ride"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.2.1"
+        versionCode = 5
+        versionName = "1.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         manifestPlaceholders["AMAP_ANDROID_KEY"] = amapKey
         buildConfigField("String", "AMAP_ANDROID_KEY", "\"${amapKey.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
@@ -32,10 +32,19 @@ android {
             versionNameSuffix = "-devicecheck"
             matchingFallbacks += listOf("debug")
         }
+        create("phoneAcceptance") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".acceptance130"
+            versionNameSuffix = "-acceptance"
+            matchingFallbacks += listOf("debug")
+            manifestPlaceholders["AMAP_ANDROID_KEY"] = ""
+            buildConfigField("String", "AMAP_ANDROID_KEY", "\"\"")
+        }
         release { isMinifyEnabled = false }
     }
     // Keep phone acceptance data separate from an existing debug installation.
     sourceSets.getByName("deviceCheck").manifest.srcFile("src/debug/AndroidManifest.xml")
+    sourceSets.getByName("phoneAcceptance").manifest.srcFile("src/debug/AndroidManifest.xml")
     testBuildType = providers.gradleProperty("rideTestBuildType").getOrElse("debug")
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

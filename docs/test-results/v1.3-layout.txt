@@ -1,0 +1,10 @@
+
+cn.hometown.ride.MapComposerLayoutTest:
+UI login passed: 13800000001
+
+360dp, 1.5x font, 80-character note, bounded field and return date reset verified
+.
+
+Time: 34.108
+
+OK (1 test)

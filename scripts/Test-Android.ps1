@@ -55,21 +55,21 @@ try {
     & $adbPath -P $AdbPort -s $Serial install -r app\build\outputs\apk\androidTest\debug\app-debug-androidTest.apk
     if ($LASTEXITCODE -ne 0) { throw 'Test installation failed.' }
     & $adbPath -P $AdbPort -s $Serial shell pm clear cn.hometown.ride.debug
-    $result = & $adbPath -P $AdbPort -s $Serial shell am instrument -w -e class cn.hometown.ride.RedesignJourneyTest -e backendUrl "http://127.0.0.1:$ApiPort/" cn.hometown.ride.debug.test/androidx.test.runner.AndroidJUnitRunner | Tee-Object -FilePath (Join-Path $resultPath 'instrumentation.txt')
+    $result = & $adbPath -P $AdbPort -s $Serial shell am instrument -w -e class cn.hometown.ride.MapBatchJourneyTest -e backendUrl "http://127.0.0.1:$ApiPort/" cn.hometown.ride.debug.test/androidx.test.runner.AndroidJUnitRunner | Tee-Object -FilePath (Join-Path $resultPath 'instrumentation.txt')
     $passed = ($result -join "`n") -match 'OK \(1 test\)'
     $layoutPassed = $false
     $featurePassed = $false
     if ($passed) {
-        $layout = & $adbPath -P $AdbPort -s $Serial shell am instrument -w -e class cn.hometown.ride.RedesignLayoutTest -e backendUrl "http://127.0.0.1:$ApiPort/" cn.hometown.ride.debug.test/androidx.test.runner.AndroidJUnitRunner | Tee-Object -FilePath (Join-Path $resultPath 'layout-instrumentation.txt')
+        $layout = & $adbPath -P $AdbPort -s $Serial shell am instrument -w -e class cn.hometown.ride.MapComposerLayoutTest -e backendUrl "http://127.0.0.1:$ApiPort/" cn.hometown.ride.debug.test/androidx.test.runner.AndroidJUnitRunner | Tee-Object -FilePath (Join-Path $resultPath 'layout-instrumentation.txt')
         $layoutPassed = ($layout -join "`n") -match 'OK \(1 test\)'
     }
     if ($layoutPassed) {
-        $feature = & $adbPath -P $AdbPort -s $Serial shell am instrument -w -e class cn.hometown.ride.FeatureJourneyTest -e backendUrl "http://127.0.0.1:$ApiPort/" cn.hometown.ride.debug.test/androidx.test.runner.AndroidJUnitRunner | Tee-Object -FilePath (Join-Path $resultPath 'feature-instrumentation.txt')
+        $feature = & $adbPath -P $AdbPort -s $Serial shell am instrument -w -e class cn.hometown.ride.MapFeatureJourneyTest -e backendUrl "http://127.0.0.1:$ApiPort/" cn.hometown.ride.debug.test/androidx.test.runner.AndroidJUnitRunner | Tee-Object -FilePath (Join-Path $resultPath 'feature-instrumentation.txt')
         $featurePassed = ($feature -join "`n") -match 'OK \(1 test\)'
     }
     $reviewPassed = $false
     if ($featurePassed) {
-        $review = & $adbPath -P $AdbPort -s $Serial shell am instrument -w -e class cn.hometown.ride.ReviewJourneyTest -e backendUrl "http://127.0.0.1:$ApiPort/" cn.hometown.ride.debug.test/androidx.test.runner.AndroidJUnitRunner | Tee-Object -FilePath (Join-Path $resultPath 'review-instrumentation.txt')
+        $review = & $adbPath -P $AdbPort -s $Serial shell am instrument -w -e class cn.hometown.ride.MapReviewJourneyTest -e backendUrl "http://127.0.0.1:$ApiPort/" cn.hometown.ride.debug.test/androidx.test.runner.AndroidJUnitRunner | Tee-Object -FilePath (Join-Path $resultPath 'review-instrumentation.txt')
         $reviewPassed = ($review -join "`n") -match 'OK \(1 test\)'
     }
     $passed = $passed -and $layoutPassed -and $featurePassed -and $reviewPassed

@@ -77,6 +77,7 @@ import kotlinx.coroutines.delay
 }
 
 @Composable fun DriverScheduleScreen(driverId: Int, state: RideState, vm: RideViewModel, back: () -> Unit) {
+    var futureInquiry by remember {mutableStateOf(false)}
     var requested by remember(driverId) { mutableStateOf(false) }
     var pushTrip by remember { mutableStateOf<Trip?>(null) }
     LaunchedEffect(driverId, state.busy) {
@@ -105,7 +106,7 @@ import kotlinx.coroutines.delay
                 HorizontalDivider(color = Border)
                 if (schedule.trips.isEmpty()) EmptyState("车主暂无未来公开行程")
                 schedule.trips.forEach { t ->
-                    val eligible = state.myDemands.filter { it.status == "open" && it.date == t.date }
+                    val eligible = state.myDemands.filter { !it.date_flexible && it.status == "open" && it.date == t.date }
                     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("${t.date} · ${t.time_window}", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
@@ -123,14 +124,17 @@ import kotlinx.coroutines.delay
                 }
             }
         }
+        if(state.user?.isPassenger==true)TextButton(onClick={futureInquiry=true},enabled=!state.busy,modifier=Modifier.fillMaxWidth()) {Text("询问未来安排")}
     }
+    if(futureInquiry)FutureInquiryDialog(driverId,state,vm) {futureInquiry=false}
     pushTrip?.let { trip ->
-        PushDemandDialog(trip, state.myDemands.filter { it.status == "open" && it.date == trip.date }, state, vm) { pushTrip = null }
+        PushDemandDialog(trip, state.myDemands.filter { !it.date_flexible && it.status == "open" && it.date == trip.date }, state, vm) { pushTrip = null }
     }
 }
 
 @Composable private fun PushDemandDialog(trip: Trip, demands: List<Demand>, state: RideState, vm: RideViewModel, close: () -> Unit) {
     var selectedId by remember { mutableStateOf(demands.firstOrNull()?.id) }
+    var share by remember {mutableStateOf(false)}
     TaskPage(onDismissRequest = close, title = { Text("推送我的需求") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("推送给 ${trip.driver_name} · ${trip.date} ${trip.time_window}")
@@ -144,10 +148,11 @@ import kotlinx.coroutines.delay
                     }
                 }
             }
-            Text("车主纳入后会建立约定并占用座位；车主不纳入不影响你继续找其他车主。", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+            Text("车主报价后由你决定；双方约好前不占座。", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+            Row {Checkbox(share,{share=it});Text("确认联系号码 ${state.user?.phone.orEmpty()}，向该车主开放",Modifier.padding(top=12.dp))}
         }
     }, confirmButton = {
-        ActionButton(onClick = { selectedId?.let { vm.post("trips/${trip.id}/push-requests", mapOf("occurrence_id" to it), "已推送给车主，等待审核", close) } }, enabled = !state.busy && selectedId != null) { Text("推送需求") }
+        ActionButton(onClick = { selectedId?.let { vm.post("trips/${trip.id}/push-requests", mapOf("occurrence_id" to it,"share_contact" to true), "已推送给车主，等待报价", close) } }, enabled = !state.busy && selectedId != null && share) { Text("推送需求") }
     }, dismissButton = { TextButton(onClick = close) { Text("返回") } })
 }
 

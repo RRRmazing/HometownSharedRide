@@ -48,9 +48,9 @@ import kotlin.math.roundToInt
 @Composable fun PlanDetails(id: Int, state: RideState, back: () -> Unit, open: (String) -> Unit) {
     val list=state.myDemands.filter { it.group_id==id }.sortedBy { it.date }
     Column(Modifier.fillMaxSize()) {
-        PageBar("长期出行",back)
-        LightHeading("${list.size} 次出行", "逐次安排")
-        LazyColumn { items(list,key={it.id}) { d -> MenuRow("${d.date} · ${d.time_window} · ${statusText(d.status)}", "${d.origin} → ${d.destination}") { open("demand/${d.id}") } } }
+        PageBar("这组出行",back)
+        LightHeading("${list.size} 趟出行", "逐次安排")
+        LazyColumn { items(list,key={it.id}) { d -> MenuRow("${d.date}${if(d.date_flexible)" 至 ${d.date_end}" else ""} · ${d.people}人 · ${statusText(d.status)}", "${d.origin} → ${d.destination} · ${d.time_window}" + if(d.note.isNotBlank())"\n${d.note}" else "") { open("demand/${d.id}") } } }
     }
 }
 
@@ -79,22 +79,24 @@ import kotlin.math.roundToInt
 }
 
 @Composable fun MatchPage(d: Demand, state: RideState, vm: RideViewModel, back: () -> Unit, open: (String) -> Unit) {
-    val trips=state.trips.filter { it.date==d.date && it.status=="open" && it.remaining>=d.people }
+    val trips=state.trips.filter { !d.date_flexible && it.date==d.date && it.status=="open" && it.remaining>=d.people }
+    var invite by remember {mutableStateOf<Trip?>(null)}
     Column(Modifier.fillMaxSize()) {
         PageBar("可邀请的行程",back)
-        Text("${d.date} · ${d.people} 人",Modifier.padding(20.dp),style=MaterialTheme.typography.titleMedium)
-        Text("同日候选行程，具体路线请与车主核对",Modifier.padding(horizontal=20.dp),color=TextSecondary)
+        Text("${d.date}${if(d.date_flexible)" 至 ${d.date_end} · 日期待定" else ""} · ${d.people} 人",Modifier.padding(20.dp),style=MaterialTheme.typography.titleMedium)
+        Text(if(d.date_flexible)"日期待定，可先询问车主未来安排" else "同日候选行程，具体路线请与车主核对",Modifier.padding(horizontal=20.dp),color=TextSecondary)
         LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
-            if (trips.isEmpty()) item { EmptyState("暂无同日且余座足够的行程，可查看车主未来计划") }
+            if (trips.isEmpty()) item { EmptyState(if(d.date_flexible)"先收集意向，确定日期后再约好" else "暂无同日且余座足够的行程，可查看车主未来计划") }
             items(trips,key={it.id}) { t -> Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 Text("${t.time_window} · 余 ${t.remaining} 座",style=MaterialTheme.typography.titleMedium)
                 RouteLine(t.origin,t.destination)
                 TextButton(onClick={open("profile/${t.driver_id}")}) {Text(t.driver_name)}
                 val sent=state.agreements.any {it.trip_id==t.id && it.occurrence_id==d.id && it.status in listOf("pending","confirmed")}
-                ActionButton(onClick={vm.post("trips/${t.id}/push-requests",mapOf("occurrence_id" to d.id),"已邀请车主，确认前不占座")},enabled=!state.busy && !sent && d.status=="open") {Text(if (sent) "已邀请" else "邀请车主接我")}
+                ActionButton(onClick={invite=t},enabled=!state.busy && !sent && d.status=="open") {Text(if (sent) "已邀请" else "邀请车主接我")}
                 HorizontalDivider(color=Border)
             } }
         }
         TextButton(onClick={open("drivers")},modifier=Modifier.fillMaxWidth()) {Text("查看车主未来计划")}
     }
+    invite?.let {t->PassengerInviteDialog(t,d,state,vm) {invite=null}}
 }

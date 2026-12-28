@@ -28,11 +28,12 @@ import com.amap.api.maps.MapView
 import com.amap.api.maps.MapsInitializer
 import com.amap.api.maps.model.LatLng
 import com.amap.api.maps.model.CameraPosition
+import com.amap.api.maps.model.MarkerOptions
 import java.util.Locale
 
 @Composable fun MapPicker(state: RideState, vm: RideViewModel, initialPlace: String, onSelect: (String) -> Unit, close: () -> Unit) {
     val context = LocalContext.current
-    var consent by remember { mutableStateOf(false) }
+    val consent by vm.mapConsent.collectAsState()
     var selected by remember { mutableStateOf<LatLng?>(null) }
     var label by remember { mutableStateOf(initialPlace.substringBeforeLast(" (", initialPlace)) }
     var searching by remember { mutableStateOf(false) }
@@ -46,7 +47,7 @@ import java.util.Locale
             } else if (!consent) {
                 Text("打开地图将联网向高德地图请求地图资源，服务可能处理网络及设备信息。本页不请求你的实时定位。")
                 TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://lbs.amap.com/pages/privacy/"))) }) { Text("查看高德地图开放平台隐私权政策") }
-                ActionButton(onClick = { consent = true }) { Text("同意并打开地图") }
+                ActionButton(onClick = vm::acceptMapPrivacy) { Text("同意并打开地图") }
             } else {
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     TextButton(onClick = { searching = true }, modifier = Modifier.fillMaxWidth()) { Text("搜索地点 / 村镇名称") }
@@ -69,7 +70,7 @@ import java.util.Locale
     }, close = { searching = false })
 }
 
-@Composable private fun NativeMap(modifier: Modifier, focus: LatLng?, focusRevision: Int, onPoint: (LatLng, Boolean) -> Unit) {
+@Composable internal fun NativeMap(modifier: Modifier, focus: LatLng?, focusRevision: Int, preview: Boolean = false, onPoint: (LatLng, Boolean) -> Unit) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val map = remember {
@@ -81,6 +82,7 @@ import java.util.Locale
         }
     }
     val callback by rememberUpdatedState(onPoint)
+    var previewMarker by remember {mutableStateOf<com.amap.api.maps.model.Marker?>(null)}
     DisposableEffect(map, lifecycle) {
         map.map.setOnMapLoadedListener { callback(map.map.cameraPosition.target, false) }
         map.map.setOnCameraChangeListener(object : AMap.OnCameraChangeListener {
@@ -113,6 +115,10 @@ import java.util.Locale
         }
     }
     LaunchedEffect(focus, focusRevision) {
+        if(preview) {
+            previewMarker?.remove()
+            previewMarker=focus?.let {map.map.addMarker(MarkerOptions().position(it).title("上车点"))}
+        }
         focus?.let {
             map.map.moveCamera(CameraUpdateFactory.newLatLngZoom(it, 17f))
             callback(it, false)
@@ -137,7 +143,7 @@ import java.util.Locale
     }
 }
 
-private fun parseMapPoint(value: String): LatLng? {
+internal fun parseMapPoint(value: String): LatLng? {
     val match = Regex("""\((-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)\)\s*$""").find(value) ?: return null
     val lat = match.groupValues[1].toDoubleOrNull() ?: return null
     val lng = match.groupValues[2].toDoubleOrNull() ?: return null

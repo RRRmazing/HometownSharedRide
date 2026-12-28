@@ -80,7 +80,8 @@ open class NativeUiHarness {
                 }?.let { return it }
             }
             if (scroll && attempt < 8) {
-                val scrollable = roots.flatMap(::nodes).filter { it.isScrollable }
+                val candidates = roots.flatMap(::nodes).filter { it.isScrollable && !it.isEditable }
+                val scrollable = candidates.filter {n->n.actionList.any {it.id==AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_DOWN.id}}.ifEmpty {candidates}
                 scrollable.lastOrNull()?.performAction(if (attempt < 4) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
             }
             Thread.sleep(300)
@@ -147,7 +148,7 @@ open class NativeUiHarness {
         fill("手机号", phone)
         fill("密码（至少 8 位）", "Hometown123!")
         click("登录")
-        find(if (phone == "13800000009") "社区留言" else if (phone in listOf("13800000002", "13800000003", "13900000111")) "找乘客" else "这次，去哪里？")
+        find(if (phone == "13800000009") "社区留言" else if (phone in listOf("13800000002", "13800000003", "13900000111")) "找乘客" else "先看车主计划",scroll=true)
         status("UI login passed: $phone")
     }
 

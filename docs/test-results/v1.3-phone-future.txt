@@ -1,0 +1,14 @@
+
+cn.hometown.ride.MapFeatureJourneyTest:
+After single publish: 可邀请的行程 | 2026-12-29 至 2026-12-29 · 日期待定 · 1 人 | 日期待定，可先询问车主未来安排 | 乡 | 先收集意向，确定日期后再约好 | 查看车主未来计划 | 需求已发布
+
+UI login passed: 13800000002
+
+UI login passed: 13900000222
+
+Flexible-date publishing, future inquiry, mutual phone, private total quote and isolated edit draft verified
+.
+
+Time: 35.753
+
+OK (1 test)

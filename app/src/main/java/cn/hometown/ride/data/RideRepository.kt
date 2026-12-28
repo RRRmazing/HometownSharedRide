@@ -3,6 +3,7 @@ package cn.hometown.ride.data
 import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.google.gson.Gson
 import com.google.gson.JsonElement
@@ -14,6 +15,8 @@ import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.*
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeout
 
 private val Context.settings by preferencesDataStore("ride_settings")
 
@@ -27,6 +30,8 @@ interface RideApi {
 class RideRepository(private val context: Context) {
     val gson = Gson()
     private var api: RideApi? = null
+    private var writeApi: RideApi? = null
+    private var lastReady: Long = 0
     var token: String = ""
         private set
     var baseUrl: String = "http://10.0.2.2:8000/"
@@ -40,13 +45,19 @@ class RideRepository(private val context: Context) {
     }
 
     private fun rebuild() {
-        val client = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS)
+        lastReady = 0
+        val client = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).retryOnConnectionFailure(true)
             .addInterceptor { chain ->
                 val request = chain.request().newBuilder()
                 if (token.isNotBlank()) request.header("Authorization", "Bearer $token")
                 chain.proceed(request.build())
             }.build()
         api = Retrofit.Builder().baseUrl(baseUrl).client(client).addConverterFactory(GsonConverterFactory.create(gson)).build().create(RideApi::class.java)
+        // A form can outlive the server's idle keep-alive timeout. Writes must
+        // start on a fresh socket instead of a stale read connection, without
+        // enabling automatic replay of a possibly committed mutation.
+        val writer=client.newBuilder().retryOnConnectionFailure(false).connectionPool(okhttp3.ConnectionPool(0,1,TimeUnit.SECONDS)).build()
+        writeApi=Retrofit.Builder().baseUrl(baseUrl).client(writer).addConverterFactory(GsonConverterFactory.create(gson)).build().create(RideApi::class.java)
     }
 
     suspend fun server(url: String) {
@@ -76,9 +87,35 @@ class RideRepository(private val context: Context) {
         }
     }
 
+    suspend fun readDraft(userId: Int): String = context.settings.data.first()[stringPreferencesKey("journey_draft_$userId")] ?: ""
+    suspend fun saveDraft(userId: Int, value: String) { context.settings.edit { it[stringPreferencesKey("journey_draft_$userId")] = value } }
+    suspend fun mapPrivacyAccepted() = context.settings.data.first()[booleanPreferencesKey("amap_privacy_accepted")] ?: false
+    suspend fun acceptMapPrivacy() {context.settings.edit {it[booleanPreferencesKey("amap_privacy_accepted")]=true}}
+
+    suspend fun awaitServer(waiting: (String) -> Unit) {
+        if(lastReady != 0L && android.os.SystemClock.elapsedRealtime()-lastReady < 300000)return
+        waiting("正在连接服务，免费云端休眠后需稍等…")
+        withTimeout(110000) {
+            while(true) {
+                try {
+                    val result=requireNotNull(api).get("health")
+                    check(result.asJsonObject.get("status").asString=="ok")
+                    lastReady=android.os.SystemClock.elapsedRealtime()
+                    waiting("")
+                    return@withTimeout
+                } catch(e:kotlinx.coroutines.CancellationException) {throw e}
+                catch(e:Exception) {
+                    if(e is retrofit2.HttpException && e.code() !in listOf(502,503,504))throw e
+                    waiting("正在唤醒云端服务，请稍候…")
+                    delay(2000)
+                }
+            }
+        }
+    }
+
     suspend fun get(path: String, query: Map<String, String> = emptyMap()) = requireNotNull(api).get(path, query)
-    suspend fun post(path: String, body: Any = emptyMap<String, String>()) = requireNotNull(api).post(path, gson.toJsonTree(body).asJsonObject)
-    suspend fun put(path: String, body: Any) = requireNotNull(api).put(path, gson.toJsonTree(body).asJsonObject)
-    suspend fun delete(path: String) = requireNotNull(api).delete(path)
+    suspend fun post(path: String, body: Any = emptyMap<String, String>()) = requireNotNull(writeApi).post(path, gson.toJsonTree(body).asJsonObject)
+    suspend fun put(path: String, body: Any) = requireNotNull(writeApi).put(path, gson.toJsonTree(body).asJsonObject)
+    suspend fun delete(path: String) = requireNotNull(writeApi).delete(path)
     inline fun <reified T> decode(value: JsonElement): T = gson.fromJson(value, object : TypeToken<T>() {}.type)
 }

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="cn.hometown.ride.PrivateFieldsTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-28T06:29:01.088Z" hostname="CAPTAIN-001" time="0.067">
+  <properties/>
+  <testcase name="confirmedResponseDisplaysOnlyDetailsActuallyReturnedByTheServer" classname="cn.hometown.ride.PrivateFieldsTest" time="0.055"/>
+  <testcase name="pendingDriverResponseOmitsPrivateDetailsWithoutBreakingTheRoster" classname="cn.hometown.ride.PrivateFieldsTest" time="0.004"/>
+  <testcase name="visibleDemandContainsOnlyCoarseLocations" classname="cn.hometown.ride.PrivateFieldsTest" time="0.008"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

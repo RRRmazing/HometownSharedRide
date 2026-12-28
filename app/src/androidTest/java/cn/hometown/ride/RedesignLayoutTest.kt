@@ -12,6 +12,7 @@ import org.junit.runner.RunWith
 import java.io.File
 
 /** Runs after the role journey against the same dedicated emulator and database. */
+@org.junit.Ignore("Historical 1.2 UI; replaced by MapComposerLayoutTest for the current navigation")
 @RunWith(AndroidJUnit4::class)
 class RedesignLayoutTest : NativeUiHarness() {
     private fun shell(command: String): String = ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).bufferedReader().use { it.readText().trim() }

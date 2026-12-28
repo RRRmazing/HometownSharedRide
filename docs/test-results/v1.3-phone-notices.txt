@@ -1,0 +1,10 @@
+
+cn.hometown.ride.MapReviewJourneyTest:
+UI login passed: 13800000001
+
+Optional driver date clear and actual swipe-delete/undo regression passed
+.
+
+Time: 11.437
+
+OK (1 test)

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="cn.hometown.ride.JourneyDraftTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-28T06:29:01.002Z" hostname="CAPTAIN-001" time="0.08">
+  <properties/>
+  <testcase name="moneyDoesNotRoundOrAcceptScientificNotation" classname="cn.hometown.ride.JourneyDraftTest" time="0.033"/>
+  <testcase name="noteLimitDoesNotSplitSupplementaryCharacters" classname="cn.hometown.ride.JourneyDraftTest" time="0.007"/>
+  <testcase name="eachJourneyKeepsOwnPeopleNoteAndUnselectedReturnIsInvalid" classname="cn.hometown.ride.JourneyDraftTest" time="0.027"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

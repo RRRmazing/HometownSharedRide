@@ -58,8 +58,8 @@ import androidx.compose.ui.unit.dp
     HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = Border)
 }
 
-@Composable fun DetailBody(content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp), content = content)
+@Composable fun DetailBody(modifier: Modifier = Modifier.fillMaxSize(), content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp), content = content)
 }
 
 @Composable fun LightHeading(title: String, value: String) {
