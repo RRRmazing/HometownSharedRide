@@ -1,0 +1,13 @@
+{
+  "passenger_plan_sizes": [
+    1,
+    4
+  ],
+  "drivers": 8,
+  "own_history_available": true,
+  "places_status": 200,
+  "place_results": 9,
+  "driver_private_points_hidden": true,
+  "roles_login_and_logout": true,
+  "unauthenticated_denied": true
+}

@@ -1,0 +1,21 @@
+{
+  "migrated": true,
+  "counts": {
+    "users": 16,
+    "demand_groups": 49,
+    "driver_favorites": 2,
+    "notices": 11,
+    "posts": 3,
+    "trips": 77,
+    "vouches": 12,
+    "occurrences": 52,
+    "agreements": 40,
+    "interests": 1,
+    "audits": 42,
+    "transfers": 0
+  },
+  "tokens_copied": 0,
+  "seat_ledger_mismatches": 0,
+  "passwords_rotated": true,
+  "local_backup": "before-cloud-20261228-085410.dump"
+}
