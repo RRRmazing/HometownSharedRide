@@ -124,3 +124,17 @@ def test_pending_offer_price_not_silently_replaced_by_resend(setup):
     assert first.status_code==201
     assert c.post(f'/demands/{o}/offer',headers=h[3],json={**body,'total_price_cents':12000}).status_code==409
     assert c.get('/agreements',headers=h[1]).json()[0]['total_price_cents']==9000
+
+
+def test_private_journey_note_reaches_confirmed_agreement_as_snapshot(setup):
+    s=setup; c,h=s['client'],s['headers']; t=trip(s)
+    body=item(s,note='私密村口接人说明')
+    o=c.post('/demands',headers=h[1],json={'items':[body]}).json()[0]['id']
+    a=apply(s,t,o)
+    assert c.get('/agreements',headers=h[3]).json()[0]['note']==''
+    assert c.get('/agreements',headers=h[1]).json()[0]['note']==body['note']
+    assert c.post(f'/agreements/{a}/confirm',headers=h[3]).status_code==200
+    assert c.get('/agreements',headers=h[3]).json()[0]['note']==body['note']
+    assert c.post(f'/agreements/{a}/cancel',headers=h[1]).status_code==200
+    assert c.put(f'/demands/{o}',headers=h[1],json={**body,'note':'后来改过'}).status_code==200
+    assert c.get('/agreements',headers=h[1]).json()[0]['note']==body['note']

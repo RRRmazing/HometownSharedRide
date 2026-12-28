@@ -548,7 +548,7 @@ def offer(occurrence_id: int, body: Offer, u: User = Depends(current_user), db: 
         if existing.total_price_cents != body.total_price_cents:
             raise HTTPException(409, '已有待确认报价，请在该约定中调整并通知乘客')
         return agreement_view(db, existing, u)
-    a = Agreement(trip_id=t.id, occurrence_id=o.id, passenger_id=o.owner_id, people=o.people, source="driver_offer", pickup=o.pickup, dropoff=o.dropoff, date=t.date, time_window=t.time_window, origin=t.origin, destination=t.destination, total_price_cents=body.total_price_cents, contact_shared=body.share_contact)
+    a = Agreement(trip_id=t.id, occurrence_id=o.id, passenger_id=o.owner_id, people=o.people, source="driver_offer", pickup=o.pickup, dropoff=o.dropoff, date=t.date, time_window=t.time_window, origin=t.origin, destination=t.destination, note=o.note, total_price_cents=body.total_price_cents, contact_shared=body.share_contact)
     db.add(a)
     notify(db, o.owner_id, f"{u.name} 愿意承接 {o.date} 的出行，请查看安排并决定。", "request")
     db.commit()
@@ -571,7 +571,7 @@ def application(trip_id: int, body: Apply, u: User = Depends(current_user), db: 
         raise HTTPException(403, "该车主不在需求可见范围内")
     a = db.scalar(select(Agreement).where(Agreement.trip_id == t.id, Agreement.occurrence_id == o.id, Agreement.status.in_(["pending", "confirmed"])))
     if not a:
-        a = Agreement(trip_id=t.id, occurrence_id=o.id, passenger_id=u.id, people=o.people, source=body.source, pickup=o.pickup, dropoff=o.dropoff, date=t.date, time_window=t.time_window, origin=t.origin, destination=t.destination, contact_shared=body.share_contact)
+        a = Agreement(trip_id=t.id, occurrence_id=o.id, passenger_id=u.id, people=o.people, source=body.source, pickup=o.pickup, dropoff=o.dropoff, date=t.date, time_window=t.time_window, origin=t.origin, destination=t.destination, note=o.note, contact_shared=body.share_contact)
         db.add(a)
         notify(db, t.driver_id, f"收到 {u.name} 的搭乘申请，{o.people} 人，{o.date}。", "request")
     db.commit()
@@ -627,7 +627,7 @@ def push_demand(trip_id: int, body: PushRequest, u: User = Depends(current_user)
     if t.status != "open":
         raise HTTPException(409, "该行程已暂停或不可预约")
     a = Agreement(trip_id=t.id, occurrence_id=o.id, passenger_id=u.id, people=o.people, source="passenger_push", contact_shared=body.share_contact,
-                  pickup=o.pickup, dropoff=o.dropoff, date=t.date, time_window=t.time_window, origin=t.origin, destination=t.destination)
+                  pickup=o.pickup, dropoff=o.dropoff, date=t.date, time_window=t.time_window, origin=t.origin, destination=t.destination, note=o.note)
     db.add(a)
     db.flush()
     notify(db, t.driver_id, f"{u.name} 想把 {o.date} {o.people} 人的需求纳入你的行程：{o.origin} → {o.destination}，请审核。", "request")

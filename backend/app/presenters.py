@@ -30,6 +30,8 @@ def agreement_view(db, a, user):
     data.update(date=a.date or trip.date, origin=a.origin or trip.origin, destination=a.destination or trip.destination,
                 time_window=a.time_window or trip.time_window, driver_name=db.get(User, trip.driver_id).name, driver_id=trip.driver_id)
     passenger = db.get(User, a.passenger_id) if a.passenger_id else None
+    if a.status not in ('confirmed', 'completed') and user.id != a.passenger_id:
+        data['note'] = ''
     if user.id in (a.passenger_id, trip.driver_id):
         data["total_price_cents"] = a.total_price_cents
     data["passenger_name"] = passenger.name if passenger else a.guest_name
