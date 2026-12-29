@@ -106,7 +106,7 @@ class PlaceRepository(private val context: Context) {
                     client.setLocationListener { result ->
                         if (continuation.isActive) {
                             if (result != null && result.errorCode == 0) {
-                                val title = result.poiName.orEmpty().ifBlank { result.street.orEmpty() + result.streetNum.orEmpty() }.ifBlank { result.address.orEmpty() }
+                                val title = (result.street.orEmpty() + result.streetNum.orEmpty()).ifBlank { result.address.orEmpty() }.ifBlank { result.poiName.orEmpty().let { if(it.isBlank()) "" else "${it}附近" } }
                                 if (title.isBlank()) continuation.resumeWithException(IllegalStateException("已定位，但暂无地点名称，请在地图上确认"))
                                 else continuation.resume(Place(title, result.address.orEmpty(), result.latitude, result.longitude, result.city))
                             } else continuation.resumeWithException(IllegalStateException("定位未成功，请重试或手动选点"))

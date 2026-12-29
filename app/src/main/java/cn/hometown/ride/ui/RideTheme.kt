@@ -23,6 +23,7 @@ val TextSecondary = Color(0xFF5C6E82)
 val Canvas = Color(0xFFF7F8FA)
 val CardSurface = Color(0xFFFFFFFF)
 val Border = Color(0xFFECEEF1)
+val FixedAreaSurface = Color(0xFFE1EAF5)
 val Success = Color(0xFF28754F)
 val Attention = Color(0xFF4F72AA)
 val Danger = Color(0xFFBA1A1A)
@@ -39,6 +40,10 @@ object RideSpace {
     val gap = 12.dp
     val small = 8.dp
     val control = 48.dp
+    val composerHandle = 20.dp
+    val composerLift = 24.dp
+    val composerInset = 8.dp
+    val composerPublishGap = 8.dp
 }
 
 private val RideTypography = Typography(

@@ -21,16 +21,16 @@ import cn.hometown.ride.data.*
 import java.time.LocalDate
 import java.time.YearMonth
 
-@Composable fun JourneyIndex(state: RideState, vm: RideViewModel, open: (String) -> Unit) {
+@Composable fun JourneyIndex(state: RideState, vm: RideViewModel, open: (String) -> Unit, initialTab:Int=0) {
     val driver = state.user?.isDriver == true
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableIntStateOf(initialTab) }
     Column(Modifier.fillMaxSize()) {
-        PageBar(if (driver) "我的行程" else "我的出行", action = {
+        PageBar(if (driver) "我的行程" else "我的出行", containerColor = Canvas, action = {
             IconButton(onClick = vm::refresh, enabled = !state.busy) { Icon(Icons.Outlined.Refresh, "刷新安排") }
             if (driver) IconButton(onClick = { open("publish") }) { Icon(Icons.Outlined.Add, "发布新行程") }
         })
-        Choices(if (driver) listOf("行程", "接替", "意向") else listOf("约定", "需求", "意向"), tab) { tab = it }
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
+        Choices(if (driver) listOf("行程", "接替", "意向") else listOf("订单", "我的需求", "我的意向", "车主意向"), tab) { tab = it }
+        if(!driver && tab==1) MyDemandList(state,vm,open,Modifier.weight(1f)) else LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
             if (!driver && tab == 0) {
                 val ordered = state.agreements.sortedWith(compareBy<Agreement> { it.status !in listOf("pending", "confirmed") }.thenBy { it.date }.thenBy { it.id })
                 if (ordered.isEmpty()) item { EmptyState("还没有约定，去找一趟顺路车吧") }
@@ -49,19 +49,10 @@ import java.time.YearMonth
             } else if (driver && tab == 1) {
                 if (state.transfers.isEmpty()) item { EmptyState("暂无接替请求") }
                 items(state.transfers, key = { it.id }) { tr -> MenuRow("${tr.date} · ${tr.people} 人 · ${statusText(tr.status)}", "${tr.origin} → ${tr.destination}") { open("handover/${tr.id}") } }
-            } else if (!driver && tab == 1) {
-                item { MenuRow("出行日历", "按日期查看每一趟") { open("calendar") } }
-                if (state.myDemands.isEmpty()) item { EmptyState("还没有需求，可到找车填写") }
-                val groups = state.myDemands.filter { it.status in listOf("open", "matched") }.groupBy { it.group_id }.toList()
-                items(groups, key = { it.first }) { (groupId, list) ->
-                    val first = list.minBy { it.date }
-                    MenuRow(if (list.size > 1) "多趟出行" else "单次出行", "${first.date} · ${first.origin} → ${first.destination}" + if (list.size > 1) " · ${list.size} 趟" else " · ${statusText(first.status)}") {
-                        open(if (list.size > 1) "plan/$groupId" else "demand/${first.id}")
-                    }
-                }
             } else {
-                if (state.interests.isEmpty()) item { EmptyState("暂无长期或单次承接意向") }
-                items(state.interests, key = { it.id }) { i -> Column(Modifier.padding(horizontal=20.dp)) {InterestRow(i,state,vm,open)} }
+                val interests = state.interests.filter { driver || if(tab==2) it.source=="passenger_inquiry" else it.source!="passenger_inquiry" }
+                if (interests.isEmpty()) item { EmptyState(if(!driver && tab==2)"暂无我发出的意向" else "暂无车主发出的意向") }
+                items(interests, key = { it.id }) { i -> Column(Modifier.padding(horizontal=20.dp)) {InterestRow(i,state,vm,open)} }
             }
         }
     }
@@ -75,7 +66,7 @@ import java.time.YearMonth
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("${a.origin} → ${a.destination}", fontWeight = FontWeight.Medium)
-            Text("${if (driver) a.passenger_name else a.driver_name} · ${a.people} 人", color = TextSecondary)
+            Text("${if (driver) a.passenger_name else a.driver_name} · ${a.people} 人 · ${rideModeLabel(a.ride_mode)}", color = TextSecondary)
             StatusTag(a.status)
         }
         Icon(Icons.Outlined.ChevronRight, null, tint = TextSecondary)
@@ -90,7 +81,7 @@ import java.time.YearMonth
     var quote by remember {mutableStateOf(false)}
     var confirm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     Column(Modifier.fillMaxSize()) {
-        PageBar("乘车约定", back)
+        PageBar("${rideModeLabel(a.ride_mode)}订单", back)
         LightHeading("${a.date} · ${statusText(a.status)}", if (a.status == "confirmed") a.pickup_time.ifBlank { "已约好 · 时间待补" } else a.time_window)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             Text("约定 #${a.id}", color = TextSecondary, style = MaterialTheme.typography.labelMedium)
@@ -178,15 +169,15 @@ import java.time.YearMonth
     val month = YearMonth.parse(monthText)
     val demands = state.myDemands.filter { group == null || it.group_id == group }
     Column(Modifier.fillMaxSize()) {
-        PageBar("定期往返", back, action = { IconButton(onClick = vm::refresh, enabled = !state.busy) { Icon(Icons.Outlined.Refresh, "刷新日历") } })
+        PageBar("出行日历", back, action = { IconButton(onClick = vm::refresh, enabled = !state.busy) { Icon(Icons.Outlined.Refresh, "刷新日历") } })
         LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             item {
                 var expanded by remember { mutableStateOf(false) }
                 Box {
-                    TextButton(onClick = { expanded = true }) { Text(if (group == null) "全部出行计划" else "计划 #$group") ; Icon(Icons.Outlined.ExpandMore, null) }
+                    TextButton(onClick = { expanded = true }) { Text(if (group == null) "全部出行计划" else groups[group]?.let { "${it.minBy { d -> d.date }.date} · ${it.first().origin} → ${it.first().destination}" } ?: "全部出行计划") ; Icon(Icons.Outlined.ExpandMore, null) }
                     DropdownMenu(expanded, { expanded = false }) {
                         DropdownMenuItem(text = { Text("全部出行计划") }, onClick = { group = null; expanded = false })
-                        groups.forEach { (id, list) -> DropdownMenuItem(text = { Text("计划 #$id · ${list.first().origin} / ${list.first().destination}") }, onClick = { group = id; expanded = false; val first = LocalDate.parse(list.minBy { it.date }.date); selected = first.toString(); monthText = YearMonth.from(first).toString() }) }
+                        groups.forEach { (id, list) -> DropdownMenuItem(text = { Text("${list.minBy { it.date }.date} · ${list.first().origin} → ${list.first().destination} · ${list.size}趟") }, onClick = { group = id; expanded = false; val first = LocalDate.parse(list.minBy { it.date }.date); selected = first.toString(); monthText = YearMonth.from(first).toString() }) }
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -225,7 +216,7 @@ import java.time.YearMonth
         LightHeading("${d.date}${if(d.date_flexible)" 至 ${d.date_end} · 日期待定" else ""} · ${statusText(d.status)}", d.time_window)
         DetailBody(Modifier.weight(1f)) {
             RouteLine(d.pickup.ifBlank { d.origin }, d.dropoff.ifBlank { d.destination })
-            Text("${d.people} 人")
+            Text("${d.people} 人 · ${rideModeLabel(d.ride_mode)}")
             if (d.note.isNotBlank()) { Text("备注：${d.note}") }
             state.agreements.filter { it.occurrence_id == d.id }.forEach { a ->
                 MenuRow("${a.driver_name} · ${statusText(a.status)}", "${priceText(a.total_price_cents)} · 查看本次约定") { open("ride/${a.id}") }

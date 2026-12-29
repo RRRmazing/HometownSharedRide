@@ -61,7 +61,7 @@ import cn.hometown.ride.BuildConfig
     val homeMap=remember {HomeMapHolder()}
     DisposableEffect(homeMap) {onDispose {homeMap.destroy()}}
     val entry by nav.currentBackStackEntryAsState()
-    val active = entry?.destination?.route ?: if (user.isAdmin) "me" else "home"
+    val active = (entry?.destination?.route ?: if (user.isAdmin) "me" else "home").let {if(it=="my-demands")"plans" else it}
     var origin by rememberSaveable { mutableStateOf("") }
     var destination by rememberSaveable { mutableStateOf("") }
     var date by rememberSaveable { mutableStateOf(rideToday().plusDays(1).toString()) }
@@ -71,7 +71,7 @@ import cn.hometown.ride.BuildConfig
     val icons = if (user.isAdmin) listOf(Icons.Outlined.ManageAccounts, Icons.Outlined.NotificationsNone)
                 else listOf(Icons.Outlined.Route, Icons.Outlined.CalendarMonth, Icons.Outlined.NotificationsNone, Icons.Outlined.PersonOutline)
     val back: () -> Unit = { nav.popBackStack(); Unit }
-    val open: (String) -> Unit = { nav.navigate(it) { launchSingleTop = true } }
+    val open: (String) -> Unit = { route -> nav.navigate(route) { if(route=="my-demands")popUpTo("home"); launchSingleTop = true } }
     Scaffold(containerColor = Canvas, snackbarHost = { SnackbarHost(messages, Modifier.padding(bottom = if (active in roots) 0.dp else 80.dp)) }, bottomBar = {
         if (active in roots) NavigationBar(containerColor = CardSurface) {
             roots.forEachIndexed { i, route -> NavigationBarItem(
@@ -102,15 +102,20 @@ import cn.hometown.ride.BuildConfig
                 composable("plan/{id}") { e -> PlanDetails(e.arguments?.getString("id")?.toIntOrNull() ?: 0, state, back, open) }
                 composable("past") { PastJourneys(state, back, open) }
                 composable("reuse/{id}/{reverse}") { e -> state.agreements.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { old -> val reverse=e.arguments?.getString("reverse")=="true"; JourneyComposer(state,vm,open,back,seed=JourneyDraft(pickup=(if(reverse)old.dropoff else old.pickup).ifBlank {if(reverse)old.destination else old.origin},dropoff=(if(reverse)old.pickup else old.dropoff).ifBlank {if(reverse)old.origin else old.destination},people=old.people),source=if(reverse)"由 ${old.date} 出行填写回程" else "沿用 ${old.date} 的地点") } ?: MissingPage(back) }
-                composable("reuse-demand/{id}/{reverse}") { e -> state.myDemands.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { old -> val reverse=e.arguments?.getString("reverse")=="true"; JourneyComposer(state,vm,open,back,seed=JourneyDraft(pickup=if(reverse)old.dropoff else old.pickup,dropoff=if(reverse)old.pickup else old.dropoff,people=old.people),source=if(reverse)"由 ${old.date} 出行填写回程" else "沿用 ${old.date} 的地点") } ?: MissingPage(back) }
+                composable("reuse-demand/{id}/{reverse}") { e -> state.myDemands.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { old -> val reverse=e.arguments?.getString("reverse")=="true"; JourneyComposer(state,vm,open,back,seed=JourneyDraft(pickup=if(reverse)old.dropoff else old.pickup,dropoff=if(reverse)old.pickup else old.dropoff,people=old.people,rideMode=old.ride_mode,sourceOccurrenceId=old.id,returnOfId=if(reverse)old.id else null),source=if(reverse)"由 ${old.date} 出行填写回程" else "沿用 ${old.date} 的地点") } ?: MissingPage(back) }
                 composable("edit-trip/{id}") { e -> state.myTrips.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { PublishScreen(state, vm, back, editTrip = it) } ?: MissingPage(back) }
-                composable("edit-demand/{id}") { e -> state.myDemands.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { d -> JourneyComposer(state,vm,open,back,seed=JourneyDraft(pickup=d.pickup,dropoff=d.dropoff,date=d.date,time=d.time_window,people=d.people,note=d.note,flexible=d.date_flexible,end=d.date_end),edit=d) } ?: MissingPage(back) }
+                composable("edit-demand/{id}") { e -> state.myDemands.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { d -> JourneyComposer(state,vm,open,back,seed=JourneyDraft(pickup=d.pickup,dropoff=d.dropoff,date=d.date,time=d.time_window,people=d.people,note=d.note,flexible=d.date_flexible,end=d.date_end,rideMode=d.ride_mode),edit=d) } ?: MissingPage(back) }
                 composable("plans") { JourneyIndex(state, vm, open) }
+                composable("my-demands") { JourneyIndex(state,vm,open,initialTab=1) }
                 composable("notices") { NoticesScreen(state, vm) }
                 composable("me") { AccountHome(state, vm, open) }
                 composable("account") { Column { PageBar("账号", back); MeScreen(state, vm, 2, true) } }
                 composable("community") { Column { PageBar("社区留言", back); MeScreen(state, vm, 0, true) } }
-                composable("admission") { Column { PageBar(if (user.isDriver) "车辆与准入" else "申请成为车主", back); MeScreen(state, vm, 1, true, onVouch = { open("vouch/${it.id}") }) } }
+                composable("admission") {
+                    if(user.isPassenger) DriverAdmissionPage(user,state.busy,back) {vehicle,evidence ->
+                        vm.post("drivers/apply",mapOf("vehicle" to vehicle,"evidence" to evidence),"申请已提交，请联系管理员核查")
+                    } else Column { PageBar("车辆与准入", back); MeScreen(state, vm, 1, true, onVouch = { open("vouch/${it.id}") }) }
+                }
                 composable("vouch/{id}") { e -> state.candidates.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { VouchPage(it, state, vm, back) } ?: MissingPage(back) }
                 composable("members") { Column { PageBar("成员管理", back); LazyColumn { items(state.adminUsers, key = { it.id }) { member -> MenuRow(member.name, "${member.phone} · ${statusText(member.driver_status)}") { open("member/${member.id}") } } } } }
                 composable("member/{id}") { e ->
@@ -181,7 +186,7 @@ import cn.hometown.ride.BuildConfig
                 if (demands.isEmpty()) item { EmptyState("暂无可见需求") }
                 items(demands, key = { it.id }) { d ->
                     Column(Modifier.fillMaxWidth().padding(vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row { Text(d.date, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium); Text("${d.people} 人") }
+                        Row { Text(d.date, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium); Text("${d.people} 人 · ${rideModeLabel(d.ride_mode)}") }
                         Text("${d.origin} → ${d.destination}", style = MaterialTheme.typography.bodyLarge)
                         Text("${d.passenger_name} · ${d.time_window}", color = TextSecondary)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -221,7 +226,7 @@ import cn.hometown.ride.BuildConfig
 @Composable private fun AccountHome(state: RideState, vm: RideViewModel, open: (String) -> Unit) {
     val user = state.user ?: return
     Column(Modifier.fillMaxSize().background(Canvas).verticalScroll(rememberScrollState())) {
-        Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(SkyMist, MintSoft, ButterSoft.copy(alpha=.45f)))).padding(20.dp)) {
+        Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Canvas, SkyMist, MintSoft, ButterSoft.copy(alpha=.45f)))).padding(20.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Text(if(user.isAdmin)"管理"else"我的",Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
                 IconButton(onClick=vm::refresh,enabled=!state.busy) {Icon(Icons.Outlined.Refresh,"刷新身份与审核状态")}
@@ -240,11 +245,15 @@ import cn.hometown.ride.BuildConfig
             if(user.isPassenger)AccountShortcut("历史行程","再来一单 · 一键返程",Icons.Outlined.History,LavenderSoft,Modifier.weight(1f)) {open("past")}
             else AccountShortcut("社区留言","家乡圈里的消息",Icons.Outlined.Forum,MintSoft,Modifier.weight(1f)) {open("community")}
         }
+        if(user.isPassenger) {
+            DriverJoinEntry(user) {open("admission")}
+            Spacer(Modifier.height(16.dp))
+        }
         Surface(shape=androidx.compose.foundation.shape.RoundedCornerShape(RideShape.sheet),color=CardSurface,modifier=Modifier.padding(horizontal=16.dp)) {
             Column(Modifier.padding(vertical=8.dp)) {
                 if(user.isPassenger)AccountMenu("社区留言",Icons.Outlined.Forum) {open("community")}
                 if(user.isAdmin)AccountMenu("成员管理",Icons.Outlined.ManageAccounts,"${state.adminUsers.count {it.driver_status=="pending"}} 位待审核") {open("members")}
-                else AccountMenu(if(user.isDriver)"车辆与准入"else"申请成为车主",Icons.Outlined.DirectionsCar) {open("admission")}
+                else if(user.isDriver) AccountMenu("车辆与准入",Icons.Outlined.DirectionsCar) {open("admission")}
                 AccountMenu("账号",Icons.Outlined.Settings,user.phone) {open("account")}
             }
         }

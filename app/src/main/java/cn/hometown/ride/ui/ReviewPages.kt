@@ -89,10 +89,14 @@ import kotlinx.coroutines.launch
     val trips=state.trips.filter { !d.date_flexible && it.date==d.date && it.status=="open" && it.remaining>=d.people }
     var invite by remember {mutableStateOf<Trip?>(null)}
     Column(Modifier.fillMaxSize()) {
-        PageBar("可邀请的行程",back)
-        Text("${d.date}${if(d.date_flexible)" 至 ${d.date_end} · 日期待定" else ""} · ${d.people} 人",Modifier.padding(20.dp),style=MaterialTheme.typography.titleMedium)
-        Text(if(d.date_flexible)"日期待定，可先询问车主未来安排" else "同日候选行程，具体路线请与车主核对",Modifier.padding(horizontal=20.dp),color=TextSecondary)
-        LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+        PageBar("可邀请的行程",back,containerColor=FixedAreaSurface)
+        Surface(color=FixedAreaSurface,modifier=Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(horizontal=20.dp,vertical=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                Text("${d.date}${if(d.date_flexible)" 至 ${d.date_end} · 日期待定" else ""} · ${d.people} 人 · ${rideModeLabel(d.ride_mode)}",style=MaterialTheme.typography.titleMedium)
+                Text(if(d.date_flexible)"日期待定，可先询问车主未来安排" else "同日候选行程，具体路线请与车主核对",color=TextSecondary)
+            }
+        }
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().clipToBounds().background(CardSurface),contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
             if (trips.isEmpty()) item { EmptyState(if(d.date_flexible)"先收集意向，确定日期后再约好" else "暂无同日且余座足够的行程，可查看车主未来计划") }
             items(trips,key={it.id}) { t -> Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 Text("${t.time_window} · 余 ${t.remaining} 座",style=MaterialTheme.typography.titleMedium)
@@ -103,7 +107,11 @@ import kotlinx.coroutines.launch
                 HorizontalDivider(color=Border)
             } }
         }
-        TextButton(onClick={open("drivers")},modifier=Modifier.fillMaxWidth()) {Text("查看车主未来计划")}
+        Surface(color=FixedAreaSurface,shadowElevation=3.dp,modifier=Modifier.fillMaxWidth()) {
+            ActionButton(onClick={open("drivers")},modifier=Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=14.dp).heightIn(min=52.dp)) {
+                Text("查看车主未来计划")
+            }
+        }
     }
     invite?.let {t->PassengerInviteDialog(t,d,state,vm) {invite=null}}
 }

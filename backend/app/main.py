@@ -23,7 +23,7 @@ async def lifespan(app):
     yield
 
 
-app = FastAPI(title="家乡顺风车 API", version="1.3.0", lifespan=lifespan)
+app = FastAPI(title="家乡顺风车 API", version="1.5.0", lifespan=lifespan)
 from .maps import router as maps_router
 app.include_router(maps_router)
 from .contacts import router as contacts_router
@@ -44,7 +44,7 @@ async def concurrent_conflict(request, exc):
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "version": "1.3.0"}
+    return {"status": "ok", "version": "1.5.0"}
 
 
 def issue_token(db, user):
@@ -326,7 +326,7 @@ def trip_status(trip_id: int, status: str, u: User = Depends(current_user), db: 
 
 @app.get("/demands")
 def demands(mine: bool = False, date: str = "", origin: str = "", destination: str = "", u: User = Depends(current_user), db: Session = Depends(session)):
-    q = select(Occurrence)
+    q = select(Occurrence).where(Occurrence.removed == False)
     if mine:
         q = q.where(Occurrence.owner_id == u.id)
     else:
@@ -413,10 +413,23 @@ def inquire_future(driver_id: int, body: PushRequest, u: User = Depends(current_
     return {'ok': True}
 
 
+@app.get("/features")
+def features():
+    return {"demand_pairs": True, "ride_modes": True}
+
+
 @app.post("/demands", status_code=201)
 def create_demand(body: DemandCreate, u: User = Depends(current_user), db: Session = Depends(session)):
     passenger(u)
-    payload_hash = hashlib.sha256(body.model_dump_json(exclude={'request_key'}).encode()).hexdigest()
+    hash_exclude = {'request_key'}
+    for field in ('source_occurrence_id', 'return_of_id'):
+        if getattr(body, field) is None:
+            hash_exclude.add(field)
+    # Preserve old idempotency hashes for pre-mode requests when possible.
+    hash_exclude = {key: True for key in hash_exclude}
+    if all(item.ride_mode == 'carpool' for item in body.items):
+        hash_exclude['items'] = {'__all__': {'ride_mode'}}
+    payload_hash = hashlib.sha256(body.model_dump_json(exclude=hash_exclude).encode()).hexdigest()
     from .location_labels import coarse_label
     labels = {}
     for item in body.items:
@@ -436,6 +449,20 @@ def create_demand(body: DemandCreate, u: User = Depends(current_user), db: Sessi
             if prior.request_hash != payload_hash:
                 raise HTTPException(409, "同一个发布请求不能更改内容，请重新核对")
             return [occurrence_view(db, x, u) for x in db.scalars(select(Occurrence).where(Occurrence.group_id == prior.id).order_by(Occurrence.id))]
+    source_id = body.source_occurrence_id or body.return_of_id
+    if source_id:
+        if len(body.items) != 1 or (body.return_of_id and body.source_occurrence_id not in (None, body.return_of_id)):
+            raise HTTPException(422, "追加出行每次只填写一趟，并使用同一来源")
+        source = get(db, Occurrence, source_id)
+        if source.owner_id != u.id or source.removed:
+            raise HTTPException(403, "只能沿用自己的未删除需求")
+        if body.return_of_id:
+            if source.return_of_id is not None:
+                raise HTTPException(409, "请在去程上添加回程")
+            if db.scalar(select(Occurrence.id).where(Occurrence.return_of_id == source.id, Occurrence.removed == False)):
+                raise HTTPException(409, "这趟已有回程，请编辑现有回程")
+            if str(body.items[0].date) < source.date:
+                raise HTTPException(409, "回程日期不能早于去程日期")
     if body.visibility == "selected" and not body.selected_drivers:
         raise HTTPException(400, "请选择可见车主")
     for key in body.selected_drivers:
@@ -451,7 +478,7 @@ def create_demand(body: DemandCreate, u: User = Depends(current_user), db: Sessi
         if identity in seen:
             raise HTTPException(400, "同组中有重复出行，请核对日期和方向")
         seen.add(identity)
-        o = Occurrence(group_id=group.id, owner_id=u.id, visibility=body.visibility, selected_drivers=body.selected_drivers, **{**item.model_dump(), "date": str(item.date), "date_end": str(item.date_end) if item.date_flexible else ""})
+        o = Occurrence(group_id=group.id, owner_id=u.id, source_occurrence_id=source_id, return_of_id=body.return_of_id, visibility=body.visibility, selected_drivers=body.selected_drivers, **{**item.model_dump(), "date": str(item.date), "date_end": str(item.date_end) if item.date_flexible else ""})
         db.add(o)
         items.append(o)
     db.commit()
@@ -482,6 +509,15 @@ def update_demand(occurrence_id: int, body: DemandUpdate, u: User = Depends(curr
     active = db.scalar(select(Agreement.id).where(Agreement.occurrence_id == o.id, Agreement.status.in_(["pending", "confirmed"])).limit(1))
     if active:
         raise HTTPException(409, "已有待确认或已确认的约定，请先处理约定后再修改需求")
+    if o.removed:
+        raise HTTPException(409, "需求已删除")
+    if o.return_of_id:
+        parent = get(db, Occurrence, o.return_of_id)
+        if str(body.date) < parent.date:
+            raise HTTPException(409, "回程日期不能早于去程日期")
+    for child in db.scalars(select(Occurrence).where(Occurrence.return_of_id == o.id, Occurrence.removed == False)):
+        if str(body.date) > child.date:
+            raise HTTPException(409, "去程日期不能晚于已有回程日期")
     future(body.date)
     duplicate = db.scalar(select(Occurrence.id).where(
         Occurrence.owner_id == u.id, Occurrence.id != o.id,
@@ -493,6 +529,7 @@ def update_demand(occurrence_id: int, body: DemandUpdate, u: User = Depends(curr
         raise HTTPException(409, "已有一份相同的活动需求，请核对日期和方向")
     o.date = str(body.date)
     o.time_window = body.time_window
+    o.ride_mode = body.ride_mode
     o.origin = body.origin
     o.destination = body.destination
     o.people = body.people
@@ -506,6 +543,33 @@ def update_demand(occurrence_id: int, body: DemandUpdate, u: User = Depends(curr
     o.revision += 1
     db.commit()
     return occurrence_view(db, o, u)
+
+
+@app.post("/demands/{occurrence_id}/remove")
+def remove_demand_pair(occurrence_id: int, u: User = Depends(current_user), db: Session = Depends(session)):
+    lock_account(db, u)
+    passenger(u)
+    root = get(db, Occurrence, occurrence_id)
+    if root.owner_id != u.id:
+        raise HTTPException(403, "只能删除自己的需求")
+    rows = db.scalars(select(Occurrence).where(or_(Occurrence.id == root.id, Occurrence.return_of_id == root.id)).order_by(Occurrence.id)).all()
+    ids = [x.id for x in rows]
+    # Same order as confirmation and transfer: trips -> occurrences -> agreements.
+    active = db.scalars(select(Agreement).where(Agreement.occurrence_id.in_(ids), Agreement.status.in_(["pending", "confirmed"]))).all()
+    for trip_id in sorted({a.trip_id for a in active}):
+        db.execute(select(Trip).where(Trip.id == trip_id).with_for_update())
+    for row in rows:
+        db.execute(select(Occurrence).where(Occurrence.id == row.id).with_for_update())
+    active = db.scalars(select(Agreement).where(Agreement.occurrence_id.in_(ids), Agreement.status.in_(["pending", "confirmed"])).order_by(Agreement.id)).all()
+    for agreement in active:
+        cancel(db, agreement, u, "乘客删除出行需求")
+    for row in rows:
+        db.refresh(row)
+        row.removed = True
+        if row.status != "completed":
+            row.status = "cancelled"
+    db.commit()
+    return {"ok": True, "removed_ids": ids}
 
 
 @app.post("/demands/{occurrence_id}/cancel")
@@ -548,7 +612,7 @@ def offer(occurrence_id: int, body: Offer, u: User = Depends(current_user), db: 
         if existing.total_price_cents != body.total_price_cents:
             raise HTTPException(409, '已有待确认报价，请在该约定中调整并通知乘客')
         return agreement_view(db, existing, u)
-    a = Agreement(trip_id=t.id, occurrence_id=o.id, passenger_id=o.owner_id, people=o.people, source="driver_offer", pickup=o.pickup, dropoff=o.dropoff, date=t.date, time_window=t.time_window, origin=t.origin, destination=t.destination, note=o.note, total_price_cents=body.total_price_cents, contact_shared=body.share_contact)
+    a = Agreement(trip_id=t.id, occurrence_id=o.id, passenger_id=o.owner_id, people=o.people, source="driver_offer", pickup=o.pickup, dropoff=o.dropoff, date=t.date, time_window=t.time_window, origin=t.origin, destination=t.destination, ride_mode=o.ride_mode, note=o.note, total_price_cents=body.total_price_cents, contact_shared=body.share_contact)
     db.add(a)
     notify(db, o.owner_id, f"{u.name} 愿意承接 {o.date} 的出行，请查看安排并决定。", "request")
     db.commit()
@@ -571,7 +635,7 @@ def application(trip_id: int, body: Apply, u: User = Depends(current_user), db: 
         raise HTTPException(403, "该车主不在需求可见范围内")
     a = db.scalar(select(Agreement).where(Agreement.trip_id == t.id, Agreement.occurrence_id == o.id, Agreement.status.in_(["pending", "confirmed"])))
     if not a:
-        a = Agreement(trip_id=t.id, occurrence_id=o.id, passenger_id=u.id, people=o.people, source=body.source, pickup=o.pickup, dropoff=o.dropoff, date=t.date, time_window=t.time_window, origin=t.origin, destination=t.destination, note=o.note, contact_shared=body.share_contact)
+        a = Agreement(trip_id=t.id, occurrence_id=o.id, passenger_id=u.id, people=o.people, source=body.source, pickup=o.pickup, dropoff=o.dropoff, date=t.date, time_window=t.time_window, origin=t.origin, destination=t.destination, ride_mode=o.ride_mode, note=o.note, contact_shared=body.share_contact)
         db.add(a)
         notify(db, t.driver_id, f"收到 {u.name} 的搭乘申请，{o.people} 人，{o.date}。", "request")
     db.commit()
@@ -626,7 +690,7 @@ def push_demand(trip_id: int, body: PushRequest, u: User = Depends(current_user)
         raise HTTPException(409, "需求或行程状态不适合推送")
     if t.status != "open":
         raise HTTPException(409, "该行程已暂停或不可预约")
-    a = Agreement(trip_id=t.id, occurrence_id=o.id, passenger_id=u.id, people=o.people, source="passenger_push", contact_shared=body.share_contact,
+    a = Agreement(trip_id=t.id, occurrence_id=o.id, passenger_id=u.id, people=o.people, source="passenger_push", ride_mode=o.ride_mode, contact_shared=body.share_contact,
                   pickup=o.pickup, dropoff=o.dropoff, date=t.date, time_window=t.time_window, origin=t.origin, destination=t.destination, note=o.note)
     db.add(a)
     db.flush()
@@ -684,7 +748,7 @@ def offline(trip_id: int, body: Offline, u: User = Depends(current_user), db: Se
             occurrence = candidates[0]
             if occurrence.people != body.people:
                 raise HTTPException(409, "人数与已有需求不一致")
-    a = Agreement(trip_id=t.id, occurrence_id=occurrence.id if occurrence else None, passenger_id=passenger.id if passenger else None, guest_name=body.name, guest_phone=body.phone, people=body.people, source="phone", pickup=body.pickup, dropoff=body.dropoff, date=t.date, time_window=t.time_window, origin=t.origin, destination=t.destination)
+    a = Agreement(trip_id=t.id, occurrence_id=occurrence.id if occurrence else None, passenger_id=passenger.id if passenger else None, guest_name=body.name, guest_phone=body.phone, people=body.people, source="phone", ride_mode=occurrence.ride_mode if occurrence else "carpool", pickup=body.pickup, dropoff=body.dropoff, date=t.date, time_window=t.time_window, origin=t.origin, destination=t.destination)
     db.add(a)
     db.flush()
     confirm(db, a.id, u)

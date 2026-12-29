@@ -17,8 +17,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
-@Composable fun PageBar(title: String, back: (() -> Unit)? = null, action: @Composable RowScope.() -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).background(CardSurface).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+@Composable fun PageBar(title: String, back: (() -> Unit)? = null, containerColor: androidx.compose.ui.graphics.Color = Canvas, action: @Composable RowScope.() -> Unit = {}) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).background(containerColor).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         if (back != null) IconButton(onClick = back) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "返回") }
         Text(title, Modifier.weight(1f).padding(horizontal = 12.dp), style = MaterialTheme.typography.titleLarge)
         action()
@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.dp
 @Composable fun TaskPage(onDismissRequest: () -> Unit, title: @Composable () -> Unit, text: @Composable () -> Unit,
                         confirmButton: @Composable () -> Unit = {}, dismissButton: @Composable () -> Unit = {}) {
     BackHandler(onBack = onDismissRequest)
-    Surface(Modifier.fillMaxSize(), color = CardSurface) {
+    Surface(Modifier.fillMaxSize(), color = Canvas) {
         Column(Modifier.fillMaxSize().imePadding()) {
             Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onDismissRequest) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "返回上一页") }

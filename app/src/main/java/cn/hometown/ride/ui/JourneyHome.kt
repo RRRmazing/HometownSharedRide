@@ -24,6 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -81,7 +83,7 @@ import java.util.UUID
         if(locating)return
         locating=true;locationError=""
         scope.launch {
-            try {val p=vm.locatePlace();if(force || latest.pickup.isBlank()) {change(latest.copy(pickup=p.savedValue()));mapFocus=LatLng(p.latitude,p.longitude);revision++;vm.rememberPlace(p)}}
+            try {val p=vm.locatePlace();if(force || latest.pickup.isBlank()) {pendingPoint=null;mapError="";change(latest.copy(pickup=p.savedValue()));mapFocus=LatLng(p.latitude,p.longitude);revision++;vm.rememberPlace(p)}}
             catch(e:CancellationException) {throw e}
             catch(e:Exception) {locationError=e.message ?: "定位未成功，可搜索或地图选点"}
             finally {locating=false}
@@ -111,26 +113,38 @@ import java.util.UUID
         finally {resolving=false}
     }
     fun next() {
+        if(!state.demandPairs && (current.rideMode=="charter" || current.sourceOccurrenceId!=null || current.returnOfId!=null)) {
+            vm.message("服务端需要更新后才能保存包整车性质和关联行程");return
+        }
         when {current.pickup.isBlank()->placeTarget="pickup";current.dropoff.isBlank()->placeTarget="dropoff";!current.valid()->timeOpen=true;else->review=true}
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val density=LocalDensity.current
         val ready=current.dropoff.isNotBlank()
-        val peek=((if(ready) {if(envelope.items.size>1)450f else 400f} else 248f)*density.fontScale.coerceAtMost(1.4f)).dp.coerceAtMost(maxHeight*.75f)
-        val panelHeight=if(ready)maxHeight*.9f else (maxHeight*.49f*density.fontScale.coerceAtMost(1.35f)).coerceAtLeast(peek)
+        val peek=(((if(ready) {if(envelope.items.size>1)480f else 440f} else 360f)*density.fontScale.coerceAtMost(1.4f)).dp+RideSpace.composerLift).coerceAtMost(maxHeight*.75f)
+        val panelHeight=if(ready)maxHeight*.9f else (maxHeight*.66f*density.fontScale.coerceAtMost(1.35f)).coerceAtLeast(peek)
         val offset=runCatching {with(density) {sheet.bottomSheetState.requireOffset().toDp()}}.getOrDefault(maxHeight-peek)
         val mapHeight=(offset+12.dp).coerceIn(100.dp,maxHeight)
         BottomSheetScaffold(scaffoldState=sheet,sheetPeekHeight=peek,
             sheetShape=RoundedCornerShape(topStart=RideShape.sheet,topEnd=RideShape.sheet),sheetContainerColor=Canvas,sheetShadowElevation=0.dp,
             sheetDragHandle={
-                Box(Modifier.fillMaxWidth().height(48.dp).testTag("出行面板拖动柄").semantics {contentDescription="出行面板拖动柄"}.clickable {scope.launch {if(sheet.bottomSheetState.currentValue==SheetValue.Expanded)sheet.bottomSheetState.partialExpand() else sheet.bottomSheetState.expand()}},contentAlignment=Alignment.Center) {
+                Box(Modifier.fillMaxWidth().height(RideSpace.composerHandle).testTag("出行面板拖动柄").semantics {
+                    contentDescription="出行面板拖动提示"
+                    customActions=listOf(
+                        CustomAccessibilityAction("展开面板") {scope.launch {sheet.bottomSheetState.expand()};true},
+                        CustomAccessibilityAction("收起面板") {scope.launch {sheet.bottomSheetState.partialExpand()};true}
+                    )
+                },contentAlignment=Alignment.Center) {
                     Box(Modifier.size(36.dp,4.dp).background(Border,CircleShape))
                 }
             },sheetContent={
-                Column(Modifier.fillMaxWidth().height(panelHeight).verticalScroll(rememberScrollState()).padding(horizontal=16.dp)) {
+                Column(Modifier.fillMaxWidth().height(panelHeight).verticalScroll(rememberScrollState()).padding(horizontal=RideSpace.composerInset)) {
                     Surface(shape=RoundedCornerShape(RideShape.sheet),color=CardSurface,shadowElevation=1.dp) {
                     Column(Modifier.padding(horizontal=16.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                    Text(if(source.isNotBlank())source else "顺风车",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold,modifier=Modifier.padding(bottom=4.dp))
+                    Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                        FilterChip(selected=current.rideMode!="charter",onClick={change(current.copy(rideMode="carpool"))},label={Text("拼车")})
+                        FilterChip(selected=current.rideMode=="charter",onClick={change(current.copy(rideMode="charter"))},label={Text("包整车")})
+                    }
                     if(envelope.items.size>1)LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         itemsIndexed(envelope.items) {i,d -> FilterChip(selected=i==index,onClick={selected=i},label={Text("第${i+1}趟 · ${d.people}人")})}
                     }
@@ -139,6 +153,7 @@ import java.util.UUID
                             Row(Modifier.fillMaxWidth().heightIn(min=54.dp).semantics {contentDescription="上车地点";stateDescription=placeTitle(current.pickup)}.clickable {placeTarget="pickup"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                                 Box(Modifier.size(8.dp).background(Success,CircleShape))
                                 Column(Modifier.weight(1f)) {
+                                    Text("已选上车点",style=MaterialTheme.typography.labelSmall,color=TextSecondary)
                                     Text(if(locating)"正在定位…" else placeTitle(current.pickup).ifBlank {"上车地点"},style=MaterialTheme.typography.bodyLarge,maxLines=1,overflow=TextOverflow.Ellipsis,color=if(current.pickup.isBlank())TextSecondary else Success)
                                 }
                                 Icon(Icons.Outlined.ChevronRight,null,Modifier.size(18.dp),tint=TextSecondary)
@@ -153,27 +168,28 @@ import java.util.UUID
                         }
                         if(ready)IconButton(onClick={pendingPoint=null;change(current.copy(pickup=current.dropoff,dropoff=current.pickup));mapFocus=parseMapPoint(current.dropoff);revision++}) {Icon(Icons.Outlined.SwapVert,"交换起终点")}
                     }
-                    if(ready) {
-                        TextButton(onClick={timeOpen=true},modifier=Modifier.fillMaxWidth().heightIn(min=54.dp),contentPadding=PaddingValues(0.dp)) {
-                            Icon(Icons.Outlined.Schedule,null,Modifier.size(20.dp));Text(journeyDate(current),Modifier.weight(1f).padding(start=10.dp),color=TextPrimary,maxLines=2)
-                            Text("${current.people}人",color=TextPrimary);Icon(Icons.Outlined.ChevronRight,null,Modifier.size(18.dp))
+                    run {
+                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                            TextButton(onClick={timeOpen=true},modifier=Modifier.weight(1f).heightIn(min=54.dp),contentPadding=PaddingValues(0.dp)) {
+                                Icon(Icons.Outlined.Schedule,null,Modifier.size(20.dp))
+                                Text(journeyDate(current),Modifier.weight(1f).padding(start=8.dp),color=TextPrimary,maxLines=3)
+                            }
+                            IconButton(onClick={change(current.copy(people=current.people-1))},enabled=current.people>1) {Icon(Icons.Outlined.Remove,"减少人数")}
+                            Text("${current.people}人",maxLines=1)
+                            IconButton(onClick={change(current.copy(people=current.people+1))},enabled=current.people<7) {Icon(Icons.Outlined.Add,"增加人数")}
                         }
-                        ActionButton(onClick=::next,enabled=!state.busy && !resolving && !mapMoving && mapError.isBlank(),modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)) {
-                            Text(if(!current.valid())"选择时间和人数" else if(edit!=null)"保存这趟需求" else if(envelope.items.size>1)"发布 ${envelope.items.size} 趟出行" else "发布需求 · 找车")
+                        if(ready) Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center) {
+                            SoftHomeAction("行程备注",current.note,Icons.Outlined.EditNote,Modifier.fillMaxWidth().padding(horizontal=12.dp),ButterSoft) {noteOpen=true}
+                        }
+                        Spacer(Modifier.height(RideSpace.composerPublishGap))
+                        ActionButton(onClick=::next,enabled=envelope.items.all {it.valid()} && !state.busy && !resolving && !mapMoving && mapError.isBlank(),modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)) {
+                            Text(if(edit!=null)"保存这趟需求" else if(envelope.items.size>1)"发布 ${envelope.items.size} 趟出行" else "发布需求找车")
                         }
                     }
                     }
                     }
                     Spacer(Modifier.height(16.dp))
                     if(ready) {
-                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                            SoftHomeAction("行程备注",current.note.ifBlank {"行李、同行说明"},Icons.Outlined.EditNote,Modifier.weight(1f),ButterSoft) {noteOpen=true}
-                            if(edit==null)SoftHomeAction("再来一趟","其他日期或回程",Icons.Outlined.Add,Modifier.weight(1f),LavenderSoft) {
-                                if(envelope.items.size>=60) {vm.message("一次最多安排60趟出行");return@SoftHomeAction}
-                                save(envelope.copy(key=UUID.randomUUID().toString(),items=envelope.items+JourneyDraft(pickup=current.pickup,dropoff=current.dropoff)))
-                                selected=envelope.items.size;timeOpen=true
-                            }
-                        }
                         if(envelope.items.size>1) {
                             Spacer(Modifier.height(16.dp));Text("每一趟单独安排",style=MaterialTheme.typography.titleMedium)
                             envelope.items.forEachIndexed {i,d ->
@@ -218,7 +234,7 @@ import java.util.UUID
                         else Text("搜索地点，开始这趟出行",color=TextSecondary)
                     }
                     Surface(shape=CircleShape,shadowElevation=2.dp,modifier=Modifier.align(Alignment.BottomEnd).padding(16.dp)) {
-                        IconButton(onClick={if(native)requestLocation(true)else placeTarget="pickup"},enabled=!locating) {Icon(Icons.Outlined.MyLocation,"回到当前位置")}
+                        IconButton(onClick={if(native)requestLocation(true)else placeTarget="pickup"},enabled=!locating) {Icon(Icons.Outlined.MyLocation,"定位并设为上车点")}
                     }
                     if(locationError.isNotBlank())Surface(shape=RoundedCornerShape(12.dp),modifier=Modifier.align(Alignment.BottomStart).padding(start=16.dp,end=76.dp,bottom=20.dp)) {
                         Text(locationError,Modifier.padding(10.dp),color=TextSecondary,style=MaterialTheme.typography.bodySmall)
@@ -227,7 +243,7 @@ import java.util.UUID
                 Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically) {
                     if(back!=null)Surface(shape=CircleShape) {IconButton(onClick=back) {Icon(Icons.Outlined.ArrowBack,"返回")}}
                     Surface(shape=RoundedCornerShape(18.dp),color=CardSurface.copy(alpha=.94f)) {
-                        Text(if(edit!=null)"修改这趟需求" else vm.lastPlaceCity.removeSuffix("市").ifBlank {"选点"},Modifier.padding(horizontal=14.dp,vertical=10.dp),style=MaterialTheme.typography.bodyLarge,fontWeight=FontWeight.Medium)
+                        Text(if(edit!=null)"修改这趟需求" else if(current.returnOfId!=null)"添加回程" else if(current.sourceOccurrenceId!=null)"再来一趟" else vm.lastPlaceCity.removeSuffix("市").ifBlank {"选点"},Modifier.padding(horizontal=14.dp,vertical=10.dp),style=MaterialTheme.typography.bodyLarge,fontWeight=FontWeight.Medium)
                     }
                     Spacer(Modifier.weight(1f))
                     Surface(shape=CircleShape,color=CardSurface.copy(alpha=.94f)) {IconButton(onClick=vm::refresh,enabled=!state.busy) {Icon(Icons.Outlined.Refresh,"刷新")}}
@@ -262,17 +278,24 @@ import java.util.UUID
     }},confirmButton={TextButton(onClick={vm.acceptMapPrivacy();privacy=false}) {Text("同意并继续")}},dismissButton={TextButton(onClick={privacy=false}) {Text("暂不开启")}})
     if(review)JourneyReviewSheet(envelope,edit!=null,state.busy,{review=false},{i->selected=i;review=false;timeOpen=true}) {
         if(edit!=null)vm.put("demands/${edit.id}",current.payload()+mapOf("origin" to "","destination" to "","visibility" to edit.visibility,"selected_drivers" to edit.selected_drivers),"这趟需求已修改") {review=false;back?.invoke()}
-        else vm.publishJourneys(mapOf("title" to "出行需求","items" to envelope.items.map {it.payload()},"request_key" to envelope.key)) {items->
-            review=false;save(JourneyEnvelope());open(if(items.size==1)"matches/${items.first().id}"else"plan/${items.first().group_id}")
+        else vm.publishJourneys(buildMap<String,Any> {
+            put("title","出行需求");put("items",envelope.items.map {it.payload()});put("request_key",envelope.key)
+            current.sourceOccurrenceId?.let {put("source_occurrence_id",it)}
+            current.returnOfId?.let {put("return_of_id",it)}
+        }) {
+            review=false;save(JourneyEnvelope());vm.saveDraft(gson.toJson(JourneyEnvelope()));open("my-demands")
         }
     }
 }
 
 @Composable private fun SoftHomeAction(title:String,detail:String,icon:androidx.compose.ui.graphics.vector.ImageVector,modifier:Modifier,color:androidx.compose.ui.graphics.Color,click:()->Unit) {
-    Surface(onClick=click,shape=RoundedCornerShape(RideShape.field),color=color,modifier=modifier) {
-        Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-            Icon(icon,null,Modifier.size(24.dp),tint=Brand);Text(title,style=MaterialTheme.typography.bodyLarge,fontWeight=FontWeight.Medium)
-            Text(detail,style=MaterialTheme.typography.bodySmall,color=TextSecondary,maxLines=1,overflow=TextOverflow.Ellipsis)
+    Surface(onClick=click,shape=MaterialTheme.shapes.small,color=color,modifier=modifier.heightIn(min=RideSpace.control).semantics {if(detail.isNotBlank())stateDescription="已填写：$detail"}) {
+        Row(Modifier.padding(horizontal=10.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            Spacer(Modifier.weight(1f))
+            Icon(icon,null,Modifier.size(18.dp),tint=Brand)
+            Text(title,style=MaterialTheme.typography.labelLarge,color=TextSecondary,maxLines=1,overflow=TextOverflow.Ellipsis)
+            if(detail.isNotBlank())Icon(Icons.Outlined.Check,null,Modifier.size(16.dp),tint=Success)
+            Spacer(Modifier.weight(1f))
         }
     }
 }
@@ -297,7 +320,7 @@ import java.util.UUID
                     Surface(shape=RoundedCornerShape(RideShape.field),color=Canvas) {
                         Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                             Row(verticalAlignment=Alignment.CenterVertically) {
-                                Text("第${i+1}趟 · ${d.people}人",Modifier.weight(1f),fontWeight=FontWeight.SemiBold)
+                                Text((if(envelope.items.size>1)"第${i+1}趟 · " else "")+"${d.people}人 · ${rideModeLabel(d.rideMode)}",Modifier.weight(1f),fontWeight=FontWeight.SemiBold)
                                 TextButton(onClick={edit(i)}) {Text(if(d.valid())"修改"else"补充时间")}
                             }
                             Text(journeyDate(d),color=if(d.valid())TextPrimary else Danger)

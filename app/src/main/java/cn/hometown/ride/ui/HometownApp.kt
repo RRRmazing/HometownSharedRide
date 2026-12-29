@@ -70,11 +70,11 @@ import cn.hometown.ride.data.displayTime
 
 @Composable fun NoticesScreen(state: RideState, vm: RideViewModel) {
     var tab by rememberSaveable { mutableStateOf("all") }
-    val categories = listOf("all" to "全部", "request" to "约车请求", "change" to "行程变动", "account" to "账号", "other" to "其他")
+    val categories = listOf("all" to "全部", "request" to "约车进展", "change" to "行程变动", "account" to "系统通知", "other" to "其他")
     val visible = state.notices.filter { tab == "all" || it.category == tab }
     val unreadInTab = visible.count { !it.read }
     Column(Modifier.fillMaxSize()) {
-        PageBar("消息", action = {
+        PageBar("消息", containerColor = Canvas, action = {
             IconButton(onClick = vm::refresh, enabled = !state.busy) { Icon(Icons.Outlined.Refresh, "刷新消息") }
             TextButton(onClick = {
                 val label = categories.firstOrNull { it.first == tab }?.second ?: "全部"

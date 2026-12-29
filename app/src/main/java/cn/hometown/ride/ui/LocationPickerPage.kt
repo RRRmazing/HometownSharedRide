@@ -59,11 +59,11 @@ import kotlinx.coroutines.launch
         }
     }
     BackHandler(onBack=close)
-    Surface(Modifier.fillMaxSize(), color=CardSurface) {
+    Surface(Modifier.fillMaxSize(), color=Canvas) {
         Column(Modifier.fillMaxSize().imePadding()) {
             Row(Modifier.fillMaxWidth().padding(top=8.dp,end=16.dp,bottom=12.dp),verticalAlignment=Alignment.CenterVertically) {
                 IconButton(onClick=close) { Icon(Icons.AutoMirrored.Outlined.ArrowBack,"返回") }
-                Surface(Modifier.weight(1f),shape=RoundedCornerShape(18.dp),color=Canvas) {
+                Surface(Modifier.weight(1f),shape=RoundedCornerShape(18.dp),color=CardSurface) {
                     Row(verticalAlignment=Alignment.CenterVertically) {
                         TextButton(onClick={cityOpen=true},contentPadding=PaddingValues(horizontal=12.dp)) {
                             Text(city.ifBlank { "全国" },modifier=Modifier.widthIn(max=76.dp),maxLines=1,overflow=TextOverflow.Ellipsis); Icon(Icons.Outlined.ArrowDropDown,null,Modifier.size(18.dp))

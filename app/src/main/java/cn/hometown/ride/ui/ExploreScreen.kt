@@ -63,7 +63,7 @@ import java.time.LocalDate
     TaskPage(onDismissRequest = close, title = { Text("承接这次出行") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("先发出承接邀请，乘客同意后建立约定。")
-            Text("${demand.date} · ${demand.origin} → ${demand.destination} · ${demand.people} 人")
+            Text("${demand.date} · ${demand.origin} → ${demand.destination} · ${demand.people} 人 · ${rideModeLabel(demand.ride_mode)}")
             if (candidates.isEmpty()) Text("暂无同日且余座足够的行程，请先到发布页添加行程。")
             if(demand.date_flexible)Text("先表达意愿，乘客确定日期后再选择具体行程")
             candidates.forEach { t -> SecondaryButton(onClick = {selected=t}, enabled = !state.busy) { Text("#${t.id} ${t.origin} → ${t.destination} · ${t.time_window}") } }

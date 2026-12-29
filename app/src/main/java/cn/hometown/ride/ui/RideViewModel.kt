@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 import retrofit2.HttpException
 
 data class RideState(
+    val demandPairs: Boolean = false,
     val connectionStatus: String = "",
     val initialized: Boolean = false, val busy: Boolean = false, val user: User? = null,
     val undoNoticeId: Int? = null, val server: String = "https://hometown-shared-ride-api.onrender.com/", val message: String? = null,
@@ -84,7 +85,9 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
         }
         val profileId = mutable.value.profile?.id.takeIf { mutable.value.user?.id == user.id }
         // Publish one complete snapshot so a failed refresh cannot mix accounts or versions.
-        val next = RideState(initialized = true, busy = true, server = repository.baseUrl, user = user,
+        val pairSupport = try { repository.decode<com.google.gson.JsonObject>(repository.get("features")).get("demand_pairs")?.asBoolean == true }
+            catch(e:CancellationException) {throw e} catch(_:Exception) {false}
+        val next = RideState(demandPairs = pairSupport, initialized = true, busy = true, server = repository.baseUrl, user = user,
             trips = if (!user.isAdmin) repository.decode(repository.get("trips")) else emptyList(), demands = if (user.isDriver) repository.decode(repository.get("demands")) else emptyList(),
             myTrips = if (user.isDriver) repository.decode(repository.get("trips", mapOf("mine" to "true"))) else emptyList(),
             myDemands = if (user.isPassenger) repository.decode(repository.get("demands", mapOf("mine" to "true"))) else emptyList(),

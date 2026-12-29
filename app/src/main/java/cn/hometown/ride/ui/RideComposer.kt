@@ -17,13 +17,13 @@ import java.time.LocalDate
 import java.util.UUID
 
 data class JourneyDraft(val id: String = UUID.randomUUID().toString(), val pickup: String = "", val dropoff: String = "",
-    val date: String = "", val time: String = "时间可协商", val people: Int = 1, val note: String = "", val flexible: Boolean = false, val end: String = "") {
+    val date: String = "", val time: String = "时间随意", val people: Int = 1, val note: String = "", val flexible: Boolean = false, val end: String = "", val departureStart: String? = null, val departureFinish: String? = null, val rideMode: String = "carpool", val sourceOccurrenceId: Int? = null, val returnOfId: Int? = null) {
     fun valid() = pickup.isNotBlank() && dropoff.isNotBlank() && people in 1..7 && time.isNotBlank() && runCatching {
         val start = LocalDate.parse(date)
         start >= rideToday() && (!flexible || LocalDate.parse(end) >= start)
     }.getOrDefault(false)
     fun payload(): Map<String, Any> = buildMap {
-        put("date",date); put("time_window",time); put("pickup",pickup); put("dropoff",dropoff); put("people",people); put("note",note)
+        put("ride_mode",rideMode); put("date",date); put("time_window",time); put("pickup",pickup); put("dropoff",dropoff); put("people",people); put("note",note)
         put("date_flexible",flexible); if(flexible)put("date_end",end)
     }
 }

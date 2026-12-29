@@ -71,6 +71,10 @@ class Occurrence(Base):
     __tablename__ = "occurrences"
     id: Mapped[int] = mapped_column(primary_key=True)
     group_id: Mapped[int] = mapped_column(ForeignKey("demand_groups.id"))
+    source_occurrence_id: Mapped[int | None] = mapped_column(ForeignKey("occurrences.id"), nullable=True)
+    return_of_id: Mapped[int | None] = mapped_column(ForeignKey("occurrences.id"), nullable=True)
+    removed: Mapped[bool] = mapped_column(default=False)
+    ride_mode: Mapped[str] = mapped_column(String(20), default="carpool")
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     date: Mapped[str] = mapped_column(String(10), index=True)
     time_window: Mapped[str] = mapped_column(String(50))
@@ -87,6 +91,7 @@ class Occurrence(Base):
     date_end: Mapped[str] = mapped_column(String(10), default="")
     revision: Mapped[int] = mapped_column(Integer, default=1)
     __table_args__ = (
+        Index("uq_visible_return", "return_of_id", unique=True, sqlite_where=text("removed = 0"), postgresql_where=text("removed = false")),
         CheckConstraint("people >= 1 AND people <= 7"),
         Index("uq_open_occurrence", "owner_id", "date", "time_window", "origin", "destination", unique=True,
               sqlite_where=text("status IN ('open', 'matched')"), postgresql_where=text("status IN ('open', 'matched')")),
@@ -103,6 +108,7 @@ class Agreement(Base):
     guest_phone: Mapped[str] = mapped_column(String(20), default="")
     people: Mapped[int] = mapped_column(Integer)
     status: Mapped[str] = mapped_column(String(20), default="pending")
+    ride_mode: Mapped[str] = mapped_column(String(20), default="carpool")
     source: Mapped[str] = mapped_column(String(20), default="app")
     # Immutable snapshot of the trip at agreement creation/transfer time so a
     # later trip edit cannot rewrite what the two parties agreed to.

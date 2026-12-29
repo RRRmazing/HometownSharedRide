@@ -35,6 +35,7 @@ class TripBatchCreate(BaseModel):
 
 
 class DemandItem(BaseModel):
+    ride_mode: Literal["carpool", "charter"] = "carpool"
     date: date
     time_window: str = Field(min_length=1, max_length=50)
     origin: str = Field(default="", max_length=100)
@@ -56,6 +57,8 @@ class DemandItem(BaseModel):
 
 
 class DemandCreate(BaseModel):
+    source_occurrence_id: int | None = Field(default=None, gt=0)
+    return_of_id: int | None = Field(default=None, gt=0)
     title: str = Field(default="出行计划", min_length=1, max_length=100)
     visibility: Literal["all", "drivers", "selected"] = "drivers"
     selected_drivers: list[int] = Field(default_factory=list, max_length=50)

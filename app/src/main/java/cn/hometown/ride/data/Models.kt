@@ -16,11 +16,11 @@ data class DriverSchedule(val driver: User = User(), val trips: List<Trip> = emp
 data class Vouch(val name: String, val note: String)
 data class Auth(val token: String, val user: User)
 data class Trip(val id: Int, val driver_id: Int, val driver_name: String, val date: String, val time_window: String, val origin: String, val destination: String, val capacity: Int, val reserved: Int, val remaining: Int, val status: String, val note: String, val updated_at: String)
-data class Demand(val id: Int, val group_id: Int, val owner_id: Int, val passenger_name: String, val date: String, val time_window: String, val origin: String, val destination: String, val people: Int, val visibility: String, val status: String, val pickup: String = "", val dropoff: String = "", val selected_drivers: List<Int> = emptyList(), val note: String = "", val date_flexible: Boolean = false, val date_end: String = "", val revision: Int = 1) {
+data class Demand(val id: Int, val group_id: Int, val owner_id: Int, val passenger_name: String, val date: String, val time_window: String, val origin: String, val destination: String, val people: Int, val visibility: String, val status: String, val pickup: String = "", val dropoff: String = "", val selected_drivers: List<Int> = emptyList(), val note: String = "", val date_flexible: Boolean = false, val date_end: String = "", val revision: Int = 1, val return_of_id: Int? = null, val source_occurrence_id: Int? = null, val ride_mode: String = "carpool") {
     constructor() : this(id = 0, group_id = 0, owner_id = 0, passenger_name = "", date = "", time_window = "",
         origin = "", destination = "", people = 0, visibility = "", status = "")
 }
-data class Agreement(val id: Int, val trip_id: Int, val driver_id: Int, val passenger_id: Int?, val occurrence_id: Int?, val passenger_name: String, val driver_name: String, val date: String, val time_window: String, val origin: String, val destination: String, val people: Int, val status: String, val source: String, val pickup: String = "", val dropoff: String = "", val pickup_time: String = "", val contact_phone: String = "", val note: String = "", val total_price_cents: Int? = null) {
+data class Agreement(val id: Int, val trip_id: Int, val driver_id: Int, val passenger_id: Int?, val occurrence_id: Int?, val passenger_name: String, val driver_name: String, val date: String, val time_window: String, val origin: String, val destination: String, val people: Int, val status: String, val source: String, val pickup: String = "", val dropoff: String = "", val pickup_time: String = "", val contact_phone: String = "", val note: String = "", val total_price_cents: Int? = null, val ride_mode: String = "carpool") {
     // Gson must run the constructor when private fields are omitted by the server.
     constructor() : this(id = 0, trip_id = 0, driver_id = 0, passenger_id = null, occurrence_id = null,
         passenger_name = "", driver_name = "", date = "", time_window = "", origin = "", destination = "",
@@ -57,3 +57,5 @@ fun statusText(status: String) = when (status) {
     "none" -> "尚未申请"
     else -> status
 }
+
+fun rideModeLabel(mode:String) = if(mode=="charter") "包整车" else "拼车"
