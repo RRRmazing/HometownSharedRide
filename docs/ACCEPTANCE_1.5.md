@@ -1,6 +1,6 @@
 # 1.5.0 去返配对、逐趟发布与性质标记
 
-状态：候选源码与 APK 已完成；本机 PostgreSQL、独立模拟器和真机隔离后端验证已完成。现有 Render/Neon 云端尚未部署此版本，用户原 devicecheck 主安装仍保留 1.4.2 与原数据；不可把隔离验收称为云端上线。
+状态：2026-12-29 已上线 Render/Neon 1.5.0，并覆盖安装到用户原 devicecheck 主应用；原账号、设置与业务数据保留。本机测试、真机隔离验收与实际云端/主应用验证分别记录。
 
 ## 用户确认后的行为
 
@@ -32,11 +32,17 @@
 - 后端测试最初因 Windows 沙箱套接字限制挂起，沙箱外正常重跑通过。首次 PostgreSQL 命令路径错误，修正工具路径并新建专用库后全套通过；均不计为产品缺陷。
 
 - 窄屏补充：360dp、1.3 倍字体下同一完整流程通过，结束后恢复模拟器设置；日志 .runtime/pairs-narrow-ui-final.log。首轮因测试先拿令牌再通过 UI 退出登录导致断言令牌失效，修正测试顺序后通过，不是应用业务失败。
-- 最后一次真机补拍时设备断开，未完成补拍及临时 debug/test 包清理。此前真机完整流程已通过且截图保存在 artifacts/pairs-phone；窄屏新增截图保存在 artifacts/pairs-narrow。临时验收包与用户主包不同，不把断开的补拍记为通过。
-- 可审核候选包：artifacts/HometownSharedRide-1.5.0-devicecheck.apk，SHA256 25189A0F5FE19AFCA70092785386D00059AC2C9C8C413CBB2A8589B50E580AA1。
+- 候选阶段补拍曾因设备断开中止，未记为通过；此前完整真机流程截图位于 artifacts/pairs-phone，窄屏截图位于 artifacts/pairs-narrow。手机重连后的主包安装、核对和测试包清理已完成，见下方上线记录。
+- 交付 APK：artifacts/HometownSharedRide-1.5.0-devicecheck.apk，SHA256 25189A0F5FE19AFCA70092785386D00059AC2C9C8C413CBB2A8589B50E580AA1。
 
-## 尚待上线
+## 云端上线与主安装（已完成）
 
-- 需要备份现有云端业务数据，推送已验证源码，部署 Render 并执行 Neon 迁移，然后核对旧记录、性质字段与能力接口；当前尚未执行。
-- 云端升级需按 AGENTS.md 的外部发布授权规则获得用户明确同意。之后才覆盖主 devicecheck 安装，保留原账号、设置与业务数据；不更新桌面 htr 文件夹。
-- 不对旧反向路线自动配对；历史记录的人工配对入口尚未提供。本轮没有新增短信验证、支付或司机整车运力规则。
+- 用户明确授权后，推送源码提交 045e55f 到现有私有仓库，Render 完成部署。健康接口返回 1.5.0，/features 返回去返配对及性质支持；云库 Alembic 为 d302_demand_pairs_modes。
+- 上线前只读备份至忽略文件 .runtime/cloud-before-v15-20261229-201206.json，排除 tokens。直连数据库端口不可达，采用现有 Neon HTTPS SQL 接口，以单条 SELECT 得到一致性快照。
+- 升级后逐条核对所有旧业务表、旧字段：原记录保留且旧字段无变化。16 账号、77 车主行程、54 条需求、40 条订单；座位总账差异 0。性质默认值、配对默认空值与移除标记默认值验证通过。
+- 云端使用乘客/车主/管理员三个临时登录会话作读取与越权核对：本人需求及订单性质可见，公开列表不泄露精确地点或私人配对关联。只清除这 3 个临时会话，没有调用注销全部设备的接口；验证开始前的登录会话均保留。结果 .runtime/cloud-v15-verification.json。
+- 真机重新连接后，用原包名 cn.hometown.ride.devicecheck 覆盖安装 1.5.0-devicecheck。安装前后 ride_settings.preferences_pb 文件逐字节一致，确认原登录信息、服务地址及草稿保留；结果 .runtime/v15-phone-install.json。
+- 主应用随后以原账号实际进入云端订单和我的需求，显示拼车性质及加减操作列。只读核对，没有对云端发布、删除需求或确认订单。截图 artifacts/find-ride-142/v15-main-journeys.png、v15-main-demands.png。
+- 已清理本次新装的 cn.hometown.ride.debug 和 cn.hometown.ride.debug.test，手机仅保留原 devicecheck 主应用；未更新桌面 htr 文件夹。
+- 升级前本机有两趟未发布旧草稿，保留旧批次核对入口，未替用户发布或清空；新建及关联追加流程均逐趟发布。旧反向需求不自动猜测配对；历史人工配对入口尚未提供。
+- 本轮没有新增短信验证、支付或司机整车运力规则。
