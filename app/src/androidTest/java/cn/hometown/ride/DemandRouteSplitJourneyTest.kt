@@ -31,9 +31,9 @@ class DemandRouteSplitJourneyTest:MapUiHarness() {
         val root=before.first {it.getInt("id")==returning.getInt("return_of_id")}
         startApp();login("13800000001",configure=true)
         nav("行程");click("我的需求",scroll=false)
-        click(root.getString("date"),scroll=false);find("保存这趟需求")
+        click(root.getString("date"),scroll=false);find("保存这趟去程")
         absent("上车地点","下车地点","交换起终点","保存这组地点")
-        described("增加人数");click("保存这趟需求",scroll=false);find("我的出行")
+        described("增加人数");click("保存这趟去程",scroll=false);find("我的出行")
         check(rows().first {it.getInt("id")==root.getInt("id")}.getInt("people")==2)
         check(rows().first {it.getInt("id")==returning.getInt("id")}.getInt("people")==1)
         click("东源县国有资产监督管理局附近",scroll=false);find("保存这组地点")

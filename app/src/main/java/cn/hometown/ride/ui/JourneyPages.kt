@@ -224,9 +224,9 @@ import java.time.YearMonth
 }
 
 @Composable fun DemandDetails(d: Demand, state: RideState, vm: RideViewModel, back: () -> Unit, open: (String) -> Unit) {
-    var confirm by remember { mutableStateOf(false) }
+    val editable=d.status=="open" && state.agreements.none {it.occurrence_id==d.id && it.status in listOf("pending","confirmed")}
     Column(Modifier.fillMaxSize()) {
-        PageBar("这一次出行", back, action = { if (d.status == "open") TextButton(onClick = { open("edit-demand/${d.id}") }) { Text("编辑") } })
+        PageBar(if(d.return_of_id==null)"这趟去程"else"这趟回程", back, action = { if (editable) TextButton(onClick = { open("edit-demand/${d.id}") }) { Text("编辑") } })
         LightHeading("${d.date}${if(d.date_flexible)" 至 ${d.date_end} · 日期待定" else ""} · ${statusText(d.status)}", d.time_window)
         DetailBody(Modifier.weight(1f)) {
             Text("${d.people} 人 · ${rideModeLabel(d.ride_mode)}")
@@ -235,17 +235,14 @@ import java.time.YearMonth
                 MenuRow("${a.driver_name} · ${statusText(a.status)}", "${priceText(a.total_price_cents)} · 查看本次约定") { open("ride/${a.id}") }
             }
             state.interests.filter { it.occurrence_id == d.id }.forEach { InterestRow(it,state,vm,open) }
-            TextButton(onClick={open("reuse-demand/${d.id}/true")}) { Icon(Icons.Outlined.SwapVert,null); Text("填写回程") }
-            if (d.status in listOf("open", "matched")) {
-                TextButton(onClick = { confirm = true }, enabled = !state.busy) { Text("取消这一次", color = Danger) }
-            }
+            DemandOperations(d,state,vm,back,open)
         }
         if (d.status == "open") {
             ActionButton(onClick={open("matches/${d.id}")},modifier=Modifier.fillMaxWidth().padding(16.dp)) { Text(if(d.date_flexible)"找有意向的车主" else "为这趟找车主") }
         }
     }
-    if (confirm) ConfirmDialog("取消这一次需求", "仅取消 ${d.date} 的 ${d.origin} → ${d.destination}，同组其他日期与返程保留。", { confirm = false }) { vm.post("demands/${d.id}/cancel", success = "本次需求已取消，其他出行保留") }
 }
+
 
 @Composable fun HistoryPage(id: Int, state: RideState, vm: RideViewModel, back: () -> Unit) {
     var requested by remember(id) { mutableStateOf(false) }

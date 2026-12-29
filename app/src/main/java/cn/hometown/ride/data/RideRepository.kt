@@ -88,6 +88,8 @@ class RideRepository(private val context: Context) {
     }
 
     suspend fun readDraft(userId: Int): String = context.settings.data.first()[stringPreferencesKey("journey_draft_$userId")] ?: ""
+    suspend fun readDemandForm(userId:Int,key:String):String = context.settings.data.first()[stringPreferencesKey("demand_form_${userId}_$key")] ?: ""
+    suspend fun saveDemandForm(userId:Int,key:String,value:String) {context.settings.edit {it[stringPreferencesKey("demand_form_${userId}_$key")]=value}}
     suspend fun saveDraft(userId: Int, value: String) { context.settings.edit { it[stringPreferencesKey("journey_draft_$userId")] = value } }
     suspend fun recentPlaces(userId: Int): List<Place> = runCatching {
         decode<List<Place>>(gson.fromJson(context.settings.data.first()[stringPreferencesKey("recent_places_$userId")] ?: "[]", JsonElement::class.java))

@@ -133,14 +133,14 @@ private data class DemandRemoval(val pair:DemandPair,val id:Int,val confirmed:Bo
     deleting?.let {d ->
         val pair=pairs.firstOrNull {d.id in it.legs.map {leg ->leg.id}}
         val both=d.return_of_id==null && pair?.returning!=null
-        ConfirmDialog(if(both)"删除去程和回程"else"删除这趟需求",
+        ConfirmDialog(if(both)"取消去程和回程"else"取消这趟需求",
             "${d.date} · ${placeTitle(d.pickup).ifBlank {d.origin}} → ${placeTitle(d.dropoff).ifBlank {d.destination}}。"+
-                (if(both)"删除去程会连同对应的回程一起删除。"else if(d.return_of_id!=null)"只删除回程，去程保留。"else "删除这趟去程。")+
+                (if(both)"取消去程会连同对应的回程一起取消。"else if(d.return_of_id!=null)"只取消回程，去程保留。"else "取消这趟去程。")+
                 "相关待确认或已约好订单会取消，释放座位并通知车主；已完成订单与历史保留。",{deleting=null}) {
             if(pair!=null && !state.busy && removal==null) {
                 removal=DemandRemoval(pair,d.id)
                 deleting=null
-                vm.post("demands/${d.id}/remove",success=if(both)"去程和回程已删除"else"这趟需求已删除") {
+                vm.post("demands/${d.id}/remove",success=if(both)"去程和回程已取消"else"这趟需求已取消") {
                     removal=removal?.copy(confirmed=true)
                 }
             }
@@ -166,7 +166,6 @@ private fun Modifier.deletionTone(marked:Boolean):Modifier = if(!marked)this els
 }
 
 @Composable private fun DemandPairRow(pair:DemandPair,state:RideState,open:(String)->Unit,markedId:Int?,hiding:Boolean,embedded:Boolean,onSeries:(()->Unit)?,cancel:(Demand)->Unit) {
-    var menu by rememberSaveable(pair.outbound.id) {mutableStateOf(false)}
     val root=pair.outbound
     val wholeMarked=markedId==root.id
     Surface(color=if(wholeMarked)DeletionSurface else if(embedded)androidx.compose.ui.graphics.Color.Transparent else DemandGroupSurface,shape=MaterialTheme.shapes.medium,
@@ -182,17 +181,7 @@ private fun Modifier.deletionTone(marked:Boolean):Modifier = if(!marked)this els
                     Surface(color=if(marked)DeletionSurface else if(index==0)OutboundSurface else ReturnSurface,shape=MaterialTheme.shapes.small,
                         border=BorderStroke(if(marked)RideSpace.deletionBorder else 1.dp,if(marked)DeletionOutline else DemandOutline),
                         modifier=modifier.testTag(if(marked)"deleting-demand-${d.id}"else"demand-surface-${d.id}").deletionTone(marked)) {
-                        Row(Modifier.height(IntrinsicSize.Min)) {
-                            DemandLeg(d,if(index==0)"去程"else"回程",state,open,Modifier.weight(1f))
-                            VerticalDivider(Modifier.fillMaxHeight(),color=DemandOutline)
-                            Column(Modifier.width(RideSpace.control).fillMaxHeight()) {
-                                if(index==0) {
-                                    IconButton(onClick={menu=!menu},enabled=state.demandPairs && !state.busy,modifier=Modifier.weight(1f).fillMaxWidth().testTag("demand-add-${d.id}")) {Icon(Icons.Outlined.Add,"添加出行",tint=Brand)}
-                                    HorizontalDivider(color=DemandOutline)
-                                }
-                                IconButton(onClick={cancel(d)},enabled=!state.busy && state.demandPairs,modifier=Modifier.weight(1f).fillMaxWidth().testTag("demand-remove-${d.id}")) {Icon(Icons.Outlined.Remove,"删除${if(index==0)"去程"else"回程"}",tint=Danger)}
-                            }
-                        }
+                        DemandLeg(d,if(index==0)"去程"else"回程",state,open,Modifier.fillMaxWidth(),allowReturn=index==0 && pair.returning==null)
                     }
                 }
                 val hideReturn=hiding && markedId==pair.returning?.id
@@ -215,18 +204,12 @@ private fun Modifier.deletionTone(marked:Boolean):Modifier = if(!marked)this els
                     }
                 }
             }
-            if(menu && !state.busy) Surface(color=CardSurface,shape=MaterialTheme.shapes.small) {
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End) {
-                    TextButton(onClick={menu=false;open("reuse-demand/${root.id}/false")}) {Text("再来一趟")}
-                    TextButton(onClick={menu=false;open("reuse-demand/${root.id}/true")},enabled=pair.returning==null) {Text(if(pair.returning==null)"添加回程"else"已有回程")}
 
-                }
-            }
         }
     }
 }
 
-@Composable private fun DemandLeg(d:Demand,label:String,state:RideState,open:(String)->Unit,modifier:Modifier) {
+@Composable private fun DemandLeg(d:Demand,label:String,state:RideState,open:(String)->Unit,modifier:Modifier,allowReturn:Boolean=false) {
     val editable=d.status=="open" && state.agreements.none {it.occurrence_id==d.id && it.status in listOf("pending","confirmed")}
     Surface(onClick={open(if(editable)"edit-demand/${d.id}"else "demand/${d.id}")},enabled=!state.busy,color=androidx.compose.ui.graphics.Color.Transparent,shape=RectangleShape,modifier=modifier.testTag("demand-leg-${d.id}")) {
         Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
@@ -237,7 +220,11 @@ private fun Modifier.deletionTone(marked:Boolean):Modifier = if(!marked)this els
             Text(d.date,style=MaterialTheme.typography.bodyLarge,fontWeight=FontWeight.SemiBold)
             Text(if(d.date_flexible)"至 ${d.date_end} · 日期待定"else d.time_window,style=MaterialTheme.typography.bodySmall)
             Text("${d.people}人 · ${rideModeLabel(d.ride_mode)}",style=MaterialTheme.typography.bodySmall,color=TextSecondary)
-            if(d.status=="open")TextButton(onClick={open("matches/${d.id}")},enabled=!state.busy,contentPadding=PaddingValues(0.dp)) {Text("邀请车主")}
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                if(d.status=="open")TextButton(onClick={open("matches/${d.id}")},enabled=!state.busy,contentPadding=PaddingValues(0.dp)) {Text("邀请车主")}
+                Spacer(Modifier.weight(1f))
+                if(allowReturn && d.status in listOf("open","matched"))TextButton(onClick={open("reuse-demand/${d.id}/true")},enabled=!state.busy && state.demandPairs,contentPadding=PaddingValues(start=8.dp),modifier=Modifier.testTag("demand-return-${d.id}")) {Text("添加回程")}
+            }
         }
     }
 }

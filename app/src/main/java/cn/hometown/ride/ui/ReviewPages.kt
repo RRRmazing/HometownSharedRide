@@ -63,8 +63,8 @@ import kotlinx.coroutines.launch
 
 @Composable fun PastJourneys(state: RideState, back: () -> Unit, open: (String) -> Unit) {
     val rides=state.agreements.filter { it.passenger_id==state.user?.id && it.status in listOf("completed","cancelled") }.sortedByDescending { it.date }
-    val linked=state.agreements.mapNotNull { it.occurrence_id }.toSet()
-    val demands=state.myDemands.filter { it.status in listOf("completed","cancelled") && it.id !in linked }.sortedByDescending { it.date }
+    val linked=rides.mapNotNull { it.occurrence_id }.toSet()
+    val demands=state.pastDemands.filter { it.status in listOf("completed","cancelled") && it.id !in linked }.sortedByDescending { it.date }
     Column(Modifier.fillMaxSize()) {
         PageBar("历史行程",back)
         LazyColumn(contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
@@ -78,7 +78,7 @@ import kotlinx.coroutines.launch
             items(demands,key={"d${it.id}"}) { d -> Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 Text("${d.date} · ${statusText(d.status)}",color=TextSecondary)
                 RouteLine(d.origin,d.destination)
-                WrapRow { SecondaryButton(onClick={open("reuse-demand/${d.id}/false")}) {Text("再来一单")}; TextButton(onClick={open("reuse-demand/${d.id}/true")}) {Text("一键返程")} }
+                WrapRow { SecondaryButton(onClick={open("reuse-past-demand/${d.id}/false")}) {Text("再来一单")}; TextButton(onClick={open("reuse-past-demand/${d.id}/true")}) {Text("一键返程")} }
                 HorizontalDivider(color=Border)
             } }
         }

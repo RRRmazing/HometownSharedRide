@@ -18,6 +18,7 @@ data class RideState(
     val undoNoticeId: Int? = null, val server: String = "https://hometown-shared-ride-api.onrender.com/", val message: String? = null,
     val trips: List<Trip> = emptyList(), val demands: List<Demand> = emptyList(),
     val myTrips: List<Trip> = emptyList(), val myDemands: List<Demand> = emptyList(),
+    val pastDemands: List<Demand> = emptyList(),
     val agreements: List<Agreement> = emptyList(), val transfers: List<Transfer> = emptyList(),
     val notices: List<Notice> = emptyList(), val posts: List<Post> = emptyList(),
     val drivers: List<User> = emptyList(), val candidates: List<User> = emptyList(), val adminUsers: List<User> = emptyList(),
@@ -91,6 +92,7 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
             trips = if (!user.isAdmin) repository.decode(repository.get("trips")) else emptyList(), demands = if (user.isDriver) repository.decode(repository.get("demands")) else emptyList(),
             myTrips = if (user.isDriver) repository.decode(repository.get("trips", mapOf("mine" to "true"))) else emptyList(),
             myDemands = if (user.isPassenger) repository.decode(repository.get("demands", mapOf("mine" to "true"))) else emptyList(),
+            pastDemands = if(user.isPassenger)repository.decode<List<Demand>>(repository.get("demands",mapOf("mine" to "true","history" to "true"))).filter {it.status in listOf("completed","cancelled")}else emptyList(),
             agreements = repository.decode(repository.get("agreements")), transfers = if (user.isDriver) repository.decode(repository.get("transfers")) else emptyList(),
             notices = repository.decode(repository.get("notices")), posts = repository.decode(repository.get("posts")),
             interests = repository.decode(repository.get("interests")),
@@ -121,6 +123,11 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun clearMessage() = mutable.update { it.copy(message = null, undoNoticeId = null) }
+    suspend fun readDemandForm(key:String):String = mutable.value.user?.id?.let {repository.readDemandForm(it,key)}.orEmpty()
+    fun saveDemandForm(key:String,value:String) {
+        val id=mutable.value.user?.id ?: return
+        viewModelScope.launch {repository.saveDemandForm(id,key,value)}
+    }
     fun message(text: String) = mutable.update { it.copy(message = text) }
     fun refresh() = task { }
     fun login(server: String, phone: String, password: String, name: String?) = task(wake = false) {
