@@ -327,8 +327,14 @@ def trip_status(trip_id: int, status: str, u: User = Depends(current_user), db: 
 
 
 @app.get("/demands")
-def demands(mine: bool = False, date: str = "", origin: str = "", destination: str = "", u: User = Depends(current_user), db: Session = Depends(session)):
-    q = select(Occurrence).where(Occurrence.removed == False)
+def demands(mine: bool = False, date: str = "", origin: str = "", destination: str = "", history: bool = False, u: User = Depends(current_user), db: Session = Depends(session)):
+    if history and not mine:
+        raise HTTPException(403, "历史需求仅本人可查看")
+    q = select(Occurrence)
+    if history:
+        q = q.where(Occurrence.status.in_(["completed", "cancelled"]))
+    else:
+        q = q.where(Occurrence.removed == False)
     if mine:
         q = q.where(Occurrence.owner_id == u.id)
     else:

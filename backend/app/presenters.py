@@ -19,7 +19,7 @@ def occurrence_view(db, item, user):
     data = {k: getattr(item, k) for k in ("id", "group_id", "owner_id", "date", "time_window", "origin", "destination", "people", "visibility", "status", "ride_mode")}
     data["passenger_name"] = db.get(User, item.owner_id).name
     if item.owner_id == user.id:
-        data.update(source_occurrence_id=item.source_occurrence_id, return_of_id=item.return_of_id, pickup=item.pickup, dropoff=item.dropoff, selected_drivers=item.selected_drivers, note=item.note)
+        data.update(source_occurrence_id=item.source_occurrence_id, return_of_id=item.return_of_id, pickup=item.pickup, dropoff=item.dropoff, selected_drivers=item.selected_drivers, note=item.note, removed=item.removed)
     data.update(date_flexible=item.date_flexible, date_end=item.date_end, revision=item.revision)
     return data
 
