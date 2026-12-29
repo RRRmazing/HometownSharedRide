@@ -13,6 +13,7 @@ import com.amap.api.services.help.Inputtips
 import com.amap.api.services.help.InputtipsQuery
 import com.amap.api.services.poisearch.PoiSearch
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -24,6 +25,12 @@ import kotlin.coroutines.resumeWithException
 
 /** Android map/search credentials stay with the SDK; screens use the ViewModel only. */
 class PlaceRepository(private val context: Context) {
+    private var devicePlace: Place? = null
+    private var devicePlaceAt = 0L
+
+    fun recentDevicePlace(): Place? = devicePlace?.takeIf {
+        android.os.SystemClock.elapsedRealtime() - devicePlaceAt in 0L..120000L
+    }
     private fun prepare() {
         check(BuildConfig.AMAP_ANDROID_KEY.isNotBlank()) { "地点服务尚未配置，请手动填写地点" }
         ServiceSettings.updatePrivacyShow(context, true, true)
@@ -100,22 +107,29 @@ class PlaceRepository(private val context: Context) {
             withTimeout(18000) {
                 suspendCancellableCoroutine { continuation ->
                     client.setLocationOption(AMapLocationClientOption().apply {
-                        isOnceLocation = true; isOnceLocationLatest = true; isNeedAddress = true
-                        isLocationCacheEnable = false; httpTimeOut = 12000
+                        isOnceLocation = true; isOnceLocationLatest = false; isNeedAddress = true
+                        isLocationCacheEnable = true; httpTimeOut = 12000
                     })
                     client.setLocationListener { result ->
                         if (continuation.isActive) {
-                            if (result != null && result.errorCode == 0) {
-                                val title = (result.street.orEmpty() + result.streetNum.orEmpty()).ifBlank { result.address.orEmpty() }.ifBlank { result.poiName.orEmpty().let { if(it.isBlank()) "" else "${it}附近" } }
-                                if (title.isBlank()) continuation.resumeWithException(IllegalStateException("已定位，但暂无地点名称，请在地图上确认"))
-                                else continuation.resume(Place(title, result.address.orEmpty(), result.latitude, result.longitude, result.city))
-                            } else continuation.resumeWithException(IllegalStateException("定位未成功，请重试或手动选点"))
+                            if (result != null && result.errorCode == 0 && result.latitude.isFinite() && result.longitude.isFinite() && result.latitude in -90.0..90.0 && result.longitude in -180.0..180.0) {
+                                val title = (result.street.orEmpty() + result.streetNum.orEmpty()).ifBlank { result.address.orEmpty() }.ifBlank { result.poiName.orEmpty().let { if(it.isBlank()) "当前位置" else "${it}附近" } }
+                                val place=Place(title, result.address.orEmpty(), result.latitude, result.longitude, result.city)
+                                devicePlace=place
+                                devicePlaceAt=android.os.SystemClock.elapsedRealtime()-(System.currentTimeMillis()-result.time).coerceAtLeast(0L)
+                                continuation.resume(place)
+                            } else {
+                                android.util.Log.w("RideLocation","Device location failed: code=${result?.errorCode}")
+                                continuation.resumeWithException(IllegalStateException("定位未成功，请点击定位重试或手动选点"))
+                            }
                         }
                     }
                     continuation.invokeOnCancellation { client.stopLocation() }
                     client.startLocation()
                 }
             }
+        } catch (e: TimeoutCancellationException) {
+            throw IllegalStateException("定位暂未完成，请点击定位重试或选择上车点",e)
         } catch (e: CancellationException) { throw e }
         finally { client.stopLocation(); client.onDestroy() }
     }

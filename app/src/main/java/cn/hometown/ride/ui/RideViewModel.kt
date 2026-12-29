@@ -175,6 +175,7 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
         check(mutableMapConsent.value) { "请先同意地图服务" }
         return placeRepository.locate()
     }
+    fun recentDevicePlace(): Place? = if(mutableMapConsent.value)placeRepository.recentDevicePlace()else null
     suspend fun recentPlaces(): List<Place> = mutable.value.user?.id?.let { repository.recentPlaces(it) }.orEmpty()
     fun rememberPlace(place: Place) {
         place.city?.takeIf {it.isNotBlank()}?.let {lastPlaceCity=it}

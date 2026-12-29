@@ -223,3 +223,15 @@
 - 已验证：仅运行一个独立模拟器专项 `DemandReuseInfoJourneyTest`，26.691秒通过。通过真实接口发布关联去程及回程，核对沿用/反向地点、source/return链接、两趟独立备注保存和后续编辑，并断言多趟页起终点标签各出现一次。记录 `artifacts/ride-flow/test_rideflow_20261230021909_de4b70/`。
 - 已验证：真机专项 `PhysicalDemandRouteSplitTest#plusFormsAndInlineNotesKeepTheThreePhoneCards`，17.351秒通过。核查两个加号入口、既有编辑页的直接备注框，及多趟页唯一地点标题和点击进入地图。输入测试备注但不提交；对比前后完整需求响应完全一致，未增加、删除或修改原三张卡片。首轮测试在总列表选中了已有回程的卡片而未找到“添加回程”；已将测试入口限定到无回程的多趟详情再核查，产品未改动。日志 `.runtime/demand-plus-physical-first.log`、`.runtime/demand-plus-physical.log`。
 - 已交付：使用 `adb install -r` 覆盖真机原包，保留原账号和设置，未更新桌面htr。APK SHA256：`DDE46C8DCD036DBE25931698BD057D1B3CD9B05F653163D4B1F6782C09479457`。真机截图只保存在被忽略的 `artifacts/demand-plus-phone/`，不发布包含系统浮窗的画面。
+
+
+## 2026-12-30 找车首页等距留白及清除定位修复
+
+- 已实现：首页展开面板按空表单内容测量高度，信息卡片与车主卡片之间、车主卡片与底部导航之间均为16dp，尺寸集中在 `RideSpace.composerCardGap`。填写终点后沿用已测高度，超出内容可滚动。
+- 已实现：设备定位单独缓存，按SDK实际定位时间判断两分钟有效期，不拿手动选择或历史地点冒充当前位置。清除优先立即回填有效设备定位，无缓存时重新定位且不先跳回全国地图。SDK不再强制等待最新Wi-Fi扫描结果并禁用缓存；取得有效坐标但无地址名时仍可显示“当前位置”。
+- 已实现：定位与地图逆地理解析绑定当前草稿ID和请求代次。清除、手动上车点、地图操作或切换草稿会作废旧请求；旧结果/错误不覆盖新表单。定位超时单独转为可重试提示，避免被普通协程取消吞掉后留下空起点。
+- 已验证：Debug/deviceCheck构建、Lint、18项客户端单元测试通过，日志 `.runtime/home-reset-build.log`。未修改服务端、座位业务或数据库模型，本轮未重跑后端回归。
+- 已验证：独立模拟器 `FindRideHomeResetTest` 一条专项，35.075秒通过。实际测量两处留白差不超过2px，检查填写终点前后面板高度、其他字段重置及连续清除。使用本地seed，不启动额外服务、不写原草稿。日志 `.runtime/home-reset-emulator.log`。
+- 已验证：原应用真机专项 `PhysicalHomeResetTest`，14.2秒通过。真实定位成功；手动起点选择后保持不被旧结果改写；连续三次清除均恢复设备定位，自动化动作到观察回填分别为401/387/406ms。清除后的日期、终点、人数及备注重置正确，旧错误/定位等待提示未残留。前后完整需求响应一致；原账号草稿在finally中恢复，未发布、删除或取消需求。日志 `.runtime/home-reset-native-physical.log`。
+- 过程边界：最初隔离Compose页面的真机测试未正常结束，已主动停止，不计作通过；该类限定为模拟器使用，真机改用原应用短专项。原应用首轮断言把地点名称与包含详细地址的完整存储值比较，已改为按实际地点标题比较，仅重跑该真机专项；日志 `.runtime/home-reset-isolated-physical.log`、`.runtime/home-reset-native-first.log` 保留实际失败/停止结果。
+- 已交付：新包通过 `adb install -r` 覆盖真机原应用，账号、设置、需求及原草稿保留。已查看 `artifacts/home-reset/phone.png`，原生地图、已恢复起点、两处等距留白实际显示正常；截图含精确地点，仅本机保存，不发布。APK SHA256：`ED7B7B65C9764DD71A7C853B68C90DAFF16D30BA0F3FC4CE50E5FF13836A3827`。

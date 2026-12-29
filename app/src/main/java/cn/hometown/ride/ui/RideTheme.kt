@@ -52,6 +52,7 @@ object RideSpace {
     val composerLift = 24.dp
     val composerInset = 8.dp
     val composerPublishGap = 8.dp
+    val composerCardGap = 16.dp
     const val composerExpandedFraction = .66f
     val routeStroke = 5.dp
     val deletionBorder = 3.dp

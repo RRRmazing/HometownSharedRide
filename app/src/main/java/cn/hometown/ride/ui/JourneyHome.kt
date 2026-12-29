@@ -39,6 +39,7 @@ import cn.hometown.ride.data.*
 import com.google.gson.Gson
 import com.amap.api.maps.model.LatLng
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -72,6 +73,8 @@ import java.util.UUID
     val scope=rememberCoroutineScope()
     val composerScroll=rememberScrollState()
     var locating by remember {mutableStateOf(false)}
+    var locationJob by remember {mutableStateOf<Job?>(null)}
+    var pickupGeneration by remember {mutableLongStateOf(0L)}
     var locationError by remember {mutableStateOf("")}
     var locationRequested by remember {mutableStateOf(false)}
     var mapFocus by remember {mutableStateOf(parseMapPoint(current.pickup))}
@@ -87,14 +90,26 @@ import java.util.UUID
     DisposableEffect(Unit) {onDispose {taskVisibilityCallback(false)}}
     val sheet=rememberBottomSheetScaffoldState(bottomSheetState=rememberStandardBottomSheetState(initialValue=if(edit!=null && !routeOnly)SheetValue.PartiallyExpanded else SheetValue.Expanded,skipHiddenState=true))
     LaunchedEffect(current.dropoff.isNotBlank()) {if(current.dropoff.isNotBlank() && edit==null)sheet.bottomSheetState.expand()}
+    fun invalidatePickup() {
+        pickupGeneration++;locationJob?.cancel();locationJob=null;locating=false
+        pendingPoint=null;resolving=false;mapError="";locationError=""
+    }
     fun locate(force:Boolean=false) {
-        if(locating)return
-        locating=true;locationError=""
-        scope.launch {
-            try {val p=vm.locatePlace();if(force || latest.pickup.isBlank()) {pendingPoint=null;mapError="";change(latest.copy(pickup=p.savedValue()));mapFocus=LatLng(p.latitude,p.longitude);revision++;vm.rememberPlace(p)}}
+        invalidatePickup()
+        val generation=pickupGeneration
+        val draftId=latest.id
+        locating=true
+        locationJob=scope.launch {
+            try {
+                val p=vm.locatePlace()
+                if(generation==pickupGeneration && latest.id==draftId && (force || latest.pickup.isBlank())) {
+                    pendingPoint=null;mapError="";change(latest.copy(pickup=p.savedValue()))
+                    mapFocus=LatLng(p.latitude,p.longitude);revision++;vm.rememberPlace(p)
+                }
+            }
             catch(e:CancellationException) {throw e}
-            catch(e:Exception) {locationError=e.message ?: "定位未成功，可搜索或地图选点"}
-            finally {locating=false}
+            catch(e:Exception) {if(generation==pickupGeneration && latest.id==draftId)locationError=e.message ?: "定位未成功，可搜索或地图选点"}
+            finally {if(generation==pickupGeneration)locating=false}
         }
     }
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
@@ -108,17 +123,24 @@ import java.util.UUID
         else permission.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION))
     }
     LaunchedEffect(consent,current.id) {
-        if(native && latest.pickup.isBlank())requestLocation()
+        invalidatePickup()
+        parseMapPoint(current.pickup)?.let {mapFocus=it}
+        revision++
+        if(native && !informationOnly && latest.pickup.isBlank())requestLocation()
     }
-    LaunchedEffect(current.id) {mapFocus=parseMapPoint(current.pickup);revision++;pendingPoint=null;mapError=""}
-    LaunchedEffect(pendingPoint) {
+    LaunchedEffect(pendingPoint,current.id,pickupGeneration) {
         val point=pendingPoint ?: return@LaunchedEffect
+        val generation=pickupGeneration
+        val draftId=current.id
         resolving=true;mapError=""
-        delay(450)
-        try {val resolved=vm.resolvePlace(point.latitude,point.longitude);change(latest.copy(pickup=resolved.point.savedValue()))}
+        try {
+            delay(450)
+            val resolved=vm.resolvePlace(point.latitude,point.longitude)
+            if(generation==pickupGeneration && latest.id==draftId)change(latest.copy(pickup=resolved.point.savedValue()))
+        }
         catch(e:CancellationException) {throw e}
-        catch(_:Exception) {mapError="无法识别此处地址，请重试或点击填写地点"}
-        finally {resolving=false}
+        catch(_:Exception) {if(generation==pickupGeneration && latest.id==draftId)mapError="无法识别此处地址，请重试或点击填写地点"}
+        finally {if(generation==pickupGeneration)resolving=false}
     }
     fun submit() {
         if(edit!=null && routeOnly)vm.put("demands/${edit.id}/route",mapOf("pickup" to current.pickup,"dropoff" to current.dropoff),"这组出行地点已修改") {back?.invoke()}
@@ -138,9 +160,12 @@ import java.util.UUID
         when {current.pickup.isBlank()->placeTarget="pickup";current.dropoff.isBlank()->placeTarget="dropoff";!current.valid()->timeOpen=true;else->submit()}
     }
     fun clearForm() {
-        pendingPoint=null;mapError="";locationError="";mapMoving=false;resolving=false
+        val devicePlace=vm.recentDevicePlace()
+        invalidatePickup();mapMoving=false
         placeTarget="";pickerMap=false;timeOpen=false;noteOpen=false;selected=0
-        save(JourneyEnvelope());mapFocus=null;revision++
+        save(JourneyEnvelope(items=listOf(JourneyDraft(pickup=devicePlace?.savedValue().orEmpty()))))
+        devicePlace?.let {mapFocus=LatLng(it.latitude,it.longitude)}
+        revision++
         scope.launch {composerScroll.scrollTo(0);sheet.bottomSheetState.expand()}
     }
     if(informationOnly) {
@@ -168,10 +193,12 @@ import java.util.UUID
     } else BoxWithConstraints(Modifier.fillMaxSize()) {
         val density=LocalDensity.current
         val ready=current.dropoff.isNotBlank()
+        var emptyHomeHeight by remember {mutableStateOf<androidx.compose.ui.unit.Dp?>(null)}
         var modeHeight by remember {mutableStateOf(48.dp)}
         var routeHeight by remember {mutableStateOf(140.dp)}
         val peek=(RideSpace.composerHandle+24.dp+modeHeight+routeHeight+6.dp+8.dp).coerceAtMost(maxHeight*.8f)
         val expandedHeight=(if(routeOnly)300.dp*density.fontScale.coerceAtMost(1.35f) else maxHeight*RideSpace.composerExpandedFraction*density.fontScale.coerceAtMost(1.35f)).coerceAtLeast(peek).coerceAtMost(maxHeight*.9f)
+        val maxHomeHeight=maxHeight*.9f
         val offset=runCatching {with(density) {sheet.bottomSheetState.requireOffset().toDp()}}.getOrDefault(maxHeight-peek)
         val mapHeight=(offset+12.dp).coerceIn(100.dp,maxHeight)
         BottomSheetScaffold(scaffoldState=sheet,sheetPeekHeight=peek,
@@ -187,8 +214,11 @@ import java.util.UUID
                     Box(Modifier.size(36.dp,4.dp).background(Border,CircleShape))
                 }
             },sheetContent={
-                Column(Modifier.fillMaxWidth().height(expandedHeight).verticalScroll(composerScroll).padding(horizontal=RideSpace.composerInset)) {
-                    Surface(shape=RoundedCornerShape(RideShape.sheet),color=CardSurface,shadowElevation=1.dp) {
+                val emptyHome=back==null && !ready && envelope.items.size==1
+                val panelHeight=if(emptyHome)Modifier.heightIn(max=maxHomeHeight).onSizeChanged {emptyHomeHeight=with(density){it.height.toDp()}}
+                    else Modifier.height(if(back==null)emptyHomeHeight ?: expandedHeight else expandedHeight)
+                Column(Modifier.fillMaxWidth().then(panelHeight).verticalScroll(composerScroll).padding(horizontal=RideSpace.composerInset)) {
+                    Surface(shape=RoundedCornerShape(RideShape.sheet),color=CardSurface,shadowElevation=1.dp,modifier=Modifier.testTag("home-journey-card")) {
                     Column(Modifier.padding(horizontal=16.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                     if(!routeOnly)Row(Modifier.fillMaxWidth().onSizeChanged {modeHeight=with(density){it.height.toDp()}},horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
                         FilterChip(selected=current.rideMode!="charter",onClick={change(current.copy(rideMode="carpool"))},label={Text("拼车")})
@@ -219,7 +249,7 @@ import java.util.UUID
                                 }
                             }
                         }
-                        if(ready)IconButton(onClick={pendingPoint=null;change(current.copy(pickup=current.dropoff,dropoff=current.pickup));mapFocus=parseMapPoint(current.dropoff);revision++}) {Icon(Icons.Outlined.SwapVert,"交换起终点")}
+                        if(ready)IconButton(onClick={invalidatePickup();change(current.copy(pickup=current.dropoff,dropoff=current.pickup));mapFocus=parseMapPoint(current.dropoff);revision++}) {Icon(Icons.Outlined.SwapVert,"交换起终点")}
                     }
                     if(routeOnly) {
                         ActionButton(onClick=::submit,enabled=current.pickup.isNotBlank() && current.dropoff.isNotBlank() && !state.busy,modifier=Modifier.fillMaxWidth()) {Text("保存这组地点")}
@@ -243,7 +273,7 @@ import java.util.UUID
                     }
                     }
                     }
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(RideSpace.composerCardGap))
                     if(ready) {
                         if(envelope.items.size>1) {
                             Spacer(Modifier.height(16.dp));Text("每一趟单独安排",style=MaterialTheme.typography.titleMedium)
@@ -256,13 +286,13 @@ import java.util.UUID
                             TextButton(onClick={remove=true}) {Text("删除当前这趟",color=Danger)}
                         }
                     } else {
-                        Surface(shape=RoundedCornerShape(RideShape.sheet),color=CardSurface) {
+                        Surface(shape=RoundedCornerShape(RideShape.sheet),color=CardSurface,modifier=Modifier.testTag("home-drivers-card")) {
                             Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=18.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                                 HomeFeature("查看车主",Icons.Outlined.DirectionsCar,Brand,BrandSoft,Modifier.weight(1f)) {open("drivers")}
                             }
                         }
                     }
-                    Spacer(Modifier.height(28.dp))
+                    Spacer(Modifier.height(RideSpace.composerCardGap))
                 }
             }) {
             Box(Modifier.fillMaxSize().background(Canvas)) {
@@ -271,7 +301,11 @@ import java.util.UUID
                         NativeMap(Modifier.fillMaxSize(),mapFocus,revision,preview=ready,destination=if(ready)parseMapPoint(current.dropoff)else null,retained=mapHolder,
                             originLabel=placeTitle(current.pickup),destinationLabel=placeTitle(current.dropoff),mapActive=pageActive,
                             onUserPoint={point,moving ->
-                                if(!ready) {mapMoving=moving;if(!moving)pendingPoint=point}
+                                if(!ready && pageActive) {
+                                    if(!moving || !mapMoving)invalidatePickup()
+                                    mapMoving=moving
+                                    if(!moving)pendingPoint=point
+                                }
                             },onTouch={scope.launch {sheet.bottomSheetState.partialExpand()}}) {_,_->}
                         if(!ready) {
                             CenterPin(Modifier.align(Alignment.Center).offset(y=(-22).dp).size(32.dp,44.dp))
@@ -312,12 +346,13 @@ import java.util.UUID
         val target=placeTarget
         LocationPickerPage(state,vm,if(target=="pickup")current.pickup else current.dropoff,if(target=="pickup")"选择上车地点"else"选择下车地点",
             near=savedPlace(current.pickup),selected={p ->
-                pendingPoint=null;mapError="";change(if(target=="pickup")latest.copy(pickup=p.savedValue()) else latest.copy(dropoff=p.savedValue()))
+                if(target=="pickup")invalidatePickup()else {pendingPoint=null;mapError=""}
+                change(if(target=="pickup")latest.copy(pickup=p.savedValue()) else latest.copy(dropoff=p.savedValue()))
                 if(target=="pickup") {mapFocus=LatLng(p.latitude,p.longitude);revision++}
                 placeTarget="";if(target=="dropoff" && latest.date.isBlank())timeOpen=true
-            },manual={value ->pendingPoint=null;mapError="";change(if(target=="pickup")latest.copy(pickup=value)else latest.copy(dropoff=value));placeTarget="";if(target=="dropoff" && latest.date.isBlank())timeOpen=true},close={placeTarget=""})
+            },manual={value ->if(target=="pickup")invalidatePickup()else {pendingPoint=null;mapError=""};change(if(target=="pickup")latest.copy(pickup=value)else latest.copy(dropoff=value));placeTarget="";if(target=="dropoff" && latest.date.isBlank())timeOpen=true},close={placeTarget=""})
     }
-    if(pickerMap)MapPicker(state,vm,current.pickup,{value->pendingPoint=null;mapError="";change(latest.copy(pickup=value));mapFocus=parseMapPoint(value);revision++;pickerMap=false}) {pickerMap=false}
+    if(pickerMap)MapPicker(state,vm,current.pickup,{value->invalidatePickup();change(latest.copy(pickup=value));mapFocus=parseMapPoint(value);revision++;pickerMap=false}) {pickerMap=false}
     if(timeOpen)JourneyScheduleSheet(current,{change(it);timeOpen=false}) {timeOpen=false}
     if(noteOpen)ModalBottomSheet(onDismissRequest={noteOpen=false},containerColor=CardSurface) {
         var note by rememberSaveable {mutableStateOf(current.note)}
