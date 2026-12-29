@@ -1,5 +1,11 @@
 package cn.hometown.ride.ui
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -52,6 +58,8 @@ import cn.hometown.ride.BuildConfig
 @Composable private fun RideNavigation(state: RideState, vm: RideViewModel, messages: SnackbarHostState) {
     val user = state.user ?: return
     val nav = rememberNavController()
+    val homeMap=remember {HomeMapHolder()}
+    DisposableEffect(homeMap) {onDispose {homeMap.destroy()}}
     val entry by nav.currentBackStackEntryAsState()
     val active = entry?.destination?.route ?: if (user.isAdmin) "me" else "home"
     var origin by rememberSaveable { mutableStateOf("") }
@@ -77,10 +85,14 @@ import cn.hometown.ride.BuildConfig
         Column(Modifier.fillMaxSize().padding(padding)) {
             if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if(state.connectionStatus.isNotBlank())Text(state.connectionStatus,Modifier.fillMaxWidth().padding(12.dp),color=Brand)
-            NavHost(nav, if (user.isAdmin) "me" else "home", Modifier.weight(1f)) {
+            NavHost(nav, if (user.isAdmin) "me" else "home", Modifier.weight(1f),
+                enterTransition={if(initialState.destination.route in roots && targetState.destination.route in roots)EnterTransition.None else fadeIn(tween(180))},
+                exitTransition={if(initialState.destination.route in roots && targetState.destination.route in roots)ExitTransition.None else fadeOut(tween(180))},
+                popEnterTransition={if(initialState.destination.route in roots && targetState.destination.route in roots)EnterTransition.None else fadeIn(tween(180))},
+                popExitTransition={if(initialState.destination.route in roots && targetState.destination.route in roots)ExitTransition.None else fadeOut(tween(180))}) {
                 composable("home") {
                     if (user.isDriver) DiscoveryResults(state, vm, true, origin, { origin = it }, destination, { destination = it }, date, { date = it }, open)
-                    else JourneyComposer(state, vm, open)
+                    else JourneyComposer(state, vm, open,mapHolder=homeMap)
                 }
                 composable("results") { Column { PageBar("候选行程", back); DiscoveryResults(state, vm, false, origin, { origin = it }, destination, { destination = it }, date, { date = it }, open, people) } }
                 composable("drivers") { DriversScreen(state, vm, back, open) }

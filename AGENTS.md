@@ -27,6 +27,8 @@
 
 ## 验证与交付
 
+- 用户最新交付偏好：新 APK 直接覆盖安装到已连接真机，不再更新桌面 htr 文件夹；保留原账号、设置和业务数据。
+
 - 后端：在 `backend/` 执行 `../.venv/Scripts/python -m pytest tests -q`，同时支持 `TEST_DATABASE_URL` 指定独立 PostgreSQL 测试库。测试库会清空表，只能使用专用测试库。
 - 安卓：`gradlew.bat :app:assembleDebug :app:lintDebug :app:testDebugUnitTest`。涉及交互流程时执行独立模拟器集成测试。
 - 维护 `docs/ACCEPTANCE.md` 中的实际结果，明确区分“已验证”“需 Key 配置”“尚未提供”。不得把编译通过称为真机验证。

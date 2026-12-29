@@ -1,6 +1,6 @@
 package cn.hometown.ride.ui
 
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -11,30 +11,37 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import cn.hometown.ride.data.*
-import kotlin.math.roundToInt
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 @Composable fun NoticeCard(n: Notice, busy: Boolean, delete: () -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    var dragging by remember { mutableStateOf(false) }
-    var drag by remember { mutableFloatStateOf(0f) }
+    var expanded by remember(n.id) { mutableStateOf(false) }
+    var offset by remember(n.id) { mutableFloatStateOf(0f) }
+    var settling by remember(n.id) { mutableStateOf<Job?>(null) }
+    val scope=rememberCoroutineScope()
     val width = with(LocalDensity.current) { 80.dp.toPx() }
-    val animated by animateFloatAsState(if (expanded) -width else 0f, tween(180), label="message-actions")
+    fun settle(open:Boolean) {
+        expanded=open
+        settling?.cancel()
+        settling=scope.launch {animate(offset,if(open)-width else 0f,animationSpec=tween(180)) {value,_->offset=value}}
+    }
     Box(Modifier.fillMaxWidth().clipToBounds()) {
-        if (expanded || dragging) TextButton(onClick=delete, enabled=!busy && expanded, modifier=Modifier.align(Alignment.CenterEnd).width(80.dp).heightIn(min=64.dp)) { Text("删除", color=Danger) }
-        Surface(shape=RoundedCornerShape(22.dp), color=CardSurface, modifier=Modifier.fillMaxWidth().offset { IntOffset((if (dragging) drag else animated).roundToInt(),0) }.semantics {
+        TextButton(onClick=delete, enabled=!busy && expanded, modifier=Modifier.align(Alignment.CenterEnd).width(80.dp).heightIn(min=64.dp)) { Text("删除", color=Danger) }
+        Surface(shape=RoundedCornerShape(22.dp), color=CardSurface, modifier=Modifier.fillMaxWidth().graphicsLayer {translationX=offset}.testTag("notice-${n.id}").semantics {
             customActions=listOf(CustomAccessibilityAction("删除消息") { if (!busy) delete(); !busy })
-        }.pointerInput(expanded,busy) {
-            if (!busy) detectHorizontalDragGestures(onDragStart={ dragging=true; drag=if (expanded) -width else 0f }, onDragCancel={dragging=false}, onDragEnd={expanded=drag < -width*.35f; dragging=false}) { change, amount -> change.consume(); drag=(drag+amount).coerceIn(-width,0f) }
+        }.pointerInput(n.id,busy,width) {
+            if (!busy) detectHorizontalDragGestures(onDragStart={settling?.cancel()},onDragCancel={settle(expanded)},onDragEnd={settle(offset < -width*.35f)}) {change,amount ->change.consume();offset=(offset+amount).coerceIn(-width,0f)}
         }) {
             Column(Modifier.padding(16.dp), verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically) { Text("出行动态",Modifier.weight(1f),style=MaterialTheme.typography.labelLarge); if (!n.read) Tag("未读") }

@@ -41,7 +41,7 @@ import java.util.UUID
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun JourneyComposer(state: RideState, vm: RideViewModel, open: (String)->Unit, back: (() -> Unit)? = null,
-    seed: JourneyDraft? = null, source: String = "", edit: Demand? = null) {
+    seed: JourneyDraft? = null, source: String = "", edit: Demand? = null, mapHolder:HomeMapHolder?=null) {
     val stored by vm.draft.collectAsState()
     val gson=remember {Gson()}
     var localJson by rememberSaveable {mutableStateOf("")}
@@ -198,7 +198,7 @@ import java.util.UUID
             Box(Modifier.fillMaxSize().background(Canvas)) {
                 Box(Modifier.fillMaxWidth().height(mapHeight)) {
                     if(native && consent) {
-                        NativeMap(Modifier.fillMaxSize(),mapFocus,revision,preview=ready,destination=if(ready)parseMapPoint(current.dropoff)else null,
+                        NativeMap(Modifier.fillMaxSize(),mapFocus,revision,preview=ready,destination=if(ready)parseMapPoint(current.dropoff)else null,retained=mapHolder,
                             onUserPoint={point,moving ->
                                 if(!ready) {mapMoving=moving;if(!moving)pendingPoint=point}
                             },onTouch={scope.launch {sheet.bottomSheetState.partialExpand()}}) {_,_->}

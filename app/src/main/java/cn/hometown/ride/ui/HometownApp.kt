@@ -3,6 +3,8 @@ package cn.hometown.ride.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -86,9 +88,9 @@ import cn.hometown.ride.data.displayTime
                 FilterChip(selected = tab == value, onClick = { tab = value }, label = { Text(if (unread > 0) "$label $unread" else label) }, modifier = Modifier.testTag("notice-$value"))
             }
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = RideSpace.page, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (visible.isEmpty()) EmptyState("暂无该分类消息。约定有进展时，会在这里通知你。")
-            visible.forEach { n -> key(n.id) { NoticeCard(n, state.busy) { vm.deleteNotice(n.id) } } }
+        LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(horizontal=RideSpace.page,vertical=4.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            if (visible.isEmpty()) item {EmptyState("暂无该分类消息。约定有进展时，会在这里通知你。")}
+            items(visible,key={it.id}) { n -> NoticeCard(n, state.busy) { vm.deleteNotice(n.id) } }
         }
     }
 }

@@ -24,7 +24,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import cn.hometown.ride.BuildConfig
 import com.amap.api.maps.AMap
 import com.amap.api.maps.CameraUpdateFactory
-import com.amap.api.maps.MapView
+import com.amap.api.maps.TextureMapView
 import com.amap.api.maps.MapsInitializer
 import com.amap.api.maps.model.LatLng
 import com.amap.api.maps.model.CameraPosition
@@ -112,20 +112,28 @@ import cn.hometown.ride.data.savedValue
     }
 }
 
+/** Owned by the signed-in navigation, so tab switches don't restart the map engine. */
+class HomeMapHolder {
+    internal var view:TextureMapView?=null
+    internal fun destroy() {view?.onDestroy();view=null}
+}
+
 @Composable internal fun NativeMap(modifier: Modifier, focus: LatLng?, focusRevision: Int, preview: Boolean = false,
     destination: LatLng? = null, onUserPoint: ((LatLng, Boolean) -> Unit)? = null,
-    onTouch: (() -> Unit)? = null, onPoint: (LatLng, Boolean) -> Unit) {
+    onTouch: (() -> Unit)? = null, retained:HomeMapHolder?=null, onPoint: (LatLng, Boolean) -> Unit) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val map = remember {
+    val map = remember(retained) {
         MapsInitializer.updatePrivacyShow(context.applicationContext, true, true)
         MapsInitializer.updatePrivacyAgree(context.applicationContext, true)
-        MapView(context).apply {
+        // TextureView follows Compose clipping and page visibility; SurfaceView can
+        // leave its separately composed surface visible during navigation.
+        retained?.view ?: TextureMapView(context).apply {
             onCreate(null)
             map.uiSettings.isZoomControlsEnabled = false
             map.uiSettings.isRotateGesturesEnabled = false
             map.moveCamera(CameraUpdateFactory.newLatLngZoom(focus ?: LatLng(34.3, 108.9), if (focus == null) 4f else 17f))
-        }
+        }.also {retained?.view=it}
     }
     val callback by rememberUpdatedState(onPoint)
     val userCallback by rememberUpdatedState(onUserPoint)
@@ -172,7 +180,9 @@ import cn.hometown.ride.data.savedValue
             map.map.setOnCameraChangeListener(null)
             map.map.setOnMapLoadedListener(null)
             map.map.setOnMapTouchListener(null)
-            map.onPause(); map.onDestroy()
+            previewMarker?.remove();destinationMarker?.remove()
+            map.onPause()
+            if(retained==null)map.onDestroy()
         }
     }
     LaunchedEffect(focus, focusRevision, destination) {
@@ -190,7 +200,10 @@ import cn.hometown.ride.data.savedValue
             callback(it, false)
         }
     }
-    AndroidView(factory = { map }, modifier = modifier)
+    AndroidView(factory = {
+        (map.parent as? android.view.ViewGroup)?.removeView(map)
+        map
+    }, modifier = modifier)
 }
 
 /** The bottom tip is aligned exactly to the map viewport center. */
