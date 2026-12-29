@@ -4,6 +4,7 @@ from sqlalchemy import select
 from .db import Base, engine, SessionLocal
 from .models import User, Trip, DemandGroup, Occurrence, Post, today
 from .security import password_hash
+from .default_demands import add_default_demands
 
 
 def seed():
@@ -20,11 +21,8 @@ def seed():
             users.append(u)
         db.flush()
         tomorrow = str(today() + timedelta(days=1))
-        db.add_all([Trip(driver_id=users[1].id, date=tomorrow, time_window="下午 14:00—16:00", origin="河源 · 家乡镇", destination="广州 · 大学城", capacity=4, note="走高速，可带一个行李箱；具体接人时间提前联系。"), Trip(driver_id=users[2].id, date=tomorrow, time_window="下午 15:00 左右", origin="河源 · 家乡镇", destination="广州 · 天河", capacity=3, note="沿途顺路接送，行李较多请提前说明。")])
-        g = DemandGroup(owner_id=users[0].id, title="返校计划")
-        db.add(g)
-        db.flush()
-        db.add(Occurrence(group_id=g.id, owner_id=users[0].id, date=tomorrow, time_window="下午", origin="河源 · 家乡镇", destination="广州 · 大学城", people=1, pickup="镇中心广场东门", dropoff="学校南门", visibility="all"))
+        db.add_all([Trip(driver_id=users[1].id, date=tomorrow, time_window="14:00—16:00", origin="河源 · 家乡镇", destination="广州 · 大学城", capacity=4, note="走高速，可带一个行李箱；具体接人时间提前联系。"), Trip(driver_id=users[2].id, date=tomorrow, time_window="15:00 准时出发", origin="河源 · 家乡镇", destination="广州 · 天河", capacity=3, note="沿途顺路接送，行李较多请提前说明。")])
+        add_default_demands(db, users[0].id)
         db.add(Post(user_id=users[3].id, text="这几天回家的人多，大家提前把时间约好。行李多的话先和车主说一声，出发前再互相联系一下。"))
         db.commit()
         print("演示数据已创建。账号尾号 001/002/003/009；密码 hometown123")

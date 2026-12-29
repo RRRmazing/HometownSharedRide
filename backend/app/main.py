@@ -28,6 +28,8 @@ from .maps import router as maps_router
 app.include_router(maps_router)
 from .contacts import router as contacts_router
 app.include_router(contacts_router)
+from .demand_routes import router as demand_routes_router
+app.include_router(demand_routes_router)
 
 
 @app.exception_handler(IntegrityError)
@@ -498,6 +500,9 @@ def update_demand(occurrence_id: int, body: DemandUpdate, u: User = Depends(curr
     o = get(db, Occurrence, occurrence_id)
     if o.owner_id != u.id:
         raise HTTPException(403, "只能修改自己的需求")
+    if not body.edit_places:
+        body.pickup, body.dropoff = o.pickup, o.dropoff
+        body.origin, body.destination = o.origin, o.destination
     if o.status != "open":
         raise HTTPException(409, "仅寻找中的需求可编辑；已约好、已完成或已取消的需求不可直接修改")
     if body.visibility == "selected" and not body.selected_drivers:

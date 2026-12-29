@@ -1,0 +1,105 @@
+{
+  "captured_on": "2026-12-30",
+  "plans": [
+    {
+      "title": "返校与回家",
+      "legs": [
+        {
+          "date": "2026-12-30",
+          "time_window": "14:00—16:00",
+          "origin": "河源市 · 东源县 · 仙塘镇",
+          "destination": "广州市 · 番禺区 · 小谷围街道",
+          "people": 1,
+          "visibility": "all",
+          "ride_mode": "carpool",
+          "pickup": "东源县国有资产监督管理局附近\n广东省河源市东源县仙塘镇行政大道东源县财政局 (23.791724,114.743455)",
+          "dropoff": "大学城中环东路382号\n广东省 广州市 番禺区 大学城内环东路 靠近华南理工大学大学城校区学生公寓C11号楼 (23.051657,113.400419)",
+          "note": "",
+          "date_flexible": false,
+          "date_end": "",
+          "key": "1",
+          "return_key": null,
+          "source_key": null
+        },
+        {
+          "date": "2027-01-04",
+          "time_window": "时间随意",
+          "origin": "广州市 · 番禺区 · 小谷围街道",
+          "destination": "河源市 · 东源县 · 仙塘镇",
+          "people": 1,
+          "visibility": "drivers",
+          "ride_mode": "carpool",
+          "pickup": "大学城中环东路382号\n广东省 广州市 番禺区 大学城内环东路 靠近华南理工大学大学城校区学生公寓C11号楼 (23.051657,113.400419)",
+          "dropoff": "东源县国有资产监督管理局附近\n广东省河源市东源县仙塘镇行政大道东源县财政局 (23.791724,114.743455)",
+          "note": "",
+          "date_flexible": false,
+          "date_end": "",
+          "key": "63",
+          "return_key": "1",
+          "source_key": "1"
+        }
+      ]
+    },
+    {
+      "title": "大学城去永平",
+      "legs": [
+        {
+          "date": "2026-12-30",
+          "time_window": "20:00—21:00",
+          "origin": "广州市 · 番禺区 · 小谷围街道",
+          "destination": "龙岩市 · 漳平市 · 新桥镇",
+          "people": 1,
+          "visibility": "drivers",
+          "ride_mode": "carpool",
+          "pickup": "大学城中环东路382号\n广东省 广州市 番禺区 大学城内环东路 靠近华南理工大学大学城校区学生公寓C11号楼 (23.051657,113.400421)",
+          "dropoff": "福建省龙岩市漳平市新桥镇城柯段 (25.709393,117.520205)",
+          "note": "",
+          "date_flexible": false,
+          "date_end": "",
+          "key": "54",
+          "return_key": null,
+          "source_key": null
+        }
+      ]
+    },
+    {
+      "title": "两次回家",
+      "legs": [
+        {
+          "date": "2027-01-02",
+          "time_window": "14:00 准时出发",
+          "origin": "广州 · 大学城",
+          "destination": "河源 · 家乡镇",
+          "people": 1,
+          "visibility": "all",
+          "ride_mode": "carpool",
+          "pickup": "大学城南地铁站D口",
+          "dropoff": "镇中心广场东侧便利店",
+          "note": "",
+          "date_flexible": false,
+          "date_end": "",
+          "key": "40",
+          "return_key": null,
+          "source_key": null
+        },
+        {
+          "date": "2027-01-09",
+          "time_window": "14:00 准时出发",
+          "origin": "广州 · 大学城",
+          "destination": "河源 · 家乡镇",
+          "people": 1,
+          "visibility": "all",
+          "ride_mode": "carpool",
+          "pickup": "大学城南地铁站D口",
+          "dropoff": "镇中心广场东侧便利店",
+          "note": "",
+          "date_flexible": false,
+          "date_end": "",
+          "key": "42",
+          "return_key": null,
+          "source_key": null
+        }
+      ]
+    }
+  ]
+}

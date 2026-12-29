@@ -98,22 +98,18 @@ def enrich(db):
         if i != 7: agreement(t,guests[i%len(guests)],'confirmed',2 if i==4 else 1)
     # Full, partial, empty and paused trips are all visible as real states.
     agreement(by_driver[drivers[2].id][0],guests[4],'confirmed',3)
-    agreement(by_driver[drivers[0].id][1],passenger,'pending',source='passenger_push')
+    agreement(by_driver[drivers[0].id][1],guests[1],'pending',source='passenger_push')
     agreement(by_driver[drivers[1].id][1],guests[5],'pending',source='driver_offer')
     agreement(by_driver[drivers[3].id][2],guests[0],'pending')
     for k,driver in enumerate(drivers[:2]):
         t=by_driver[driver.id][3]
         a=Agreement(trip_id=t.id,people=1,source='phone',status='confirmed',guest_name=['李叔','陈姨'][k],guest_phone=f'1390000090{k}',date=t.date,time_window=t.time_window,origin=t.origin,destination=t.destination,note='电话里已约好，到集合点前再联系。')
         db.add(a);t.reserved+=1
-    # Small passenger has several open requests to push, including weekly return journeys.
-    group=DemandGroup(owner_id=passenger.id,title='这两周的返校安排');db.add(group);db.flush()
-    for offset,origin,dest in [(1,'河源 · 家乡镇','广州 · 大学城'),(5,'广州 · 大学城','河源 · 家乡镇'),(8,'河源 · 家乡镇','广州 · 大学城'),(12,'广州 · 大学城','河源 · 家乡镇')]:
-        db.add(Occurrence(group_id=group.id,owner_id=passenger.id,date=str(day+timedelta(days=offset)),time_window='14:00左右',origin=origin,destination=dest,people=1,pickup=meeting_point(origin),dropoff=meeting_point(dest)))
-    for i in range(3): occurrence(passenger,by_driver[drivers[i+2].id][i+2],'去'+by_driver[drivers[i+2].id][i+2].destination.split(' · ')[0],visibility=['all','drivers','selected'][i])
+    # Keep the primary passenger at the three phone-retained demo cards.
     for i,owner in enumerate(guests): occurrence(owner,by_driver[drivers[(i+4)%8].id][4],'这周的出行',people=2 if i%2 else 1)
     db.flush()
-    o=db.scalar(select(Occurrence).where(Occurrence.group_id==group.id).order_by(Occurrence.id))
-    db.add(Interest(driver_id=drivers[1].id,occurrence_id=o.id))
+    o=db.scalar(select(Occurrence).where(Occurrence.owner_id==passenger.id,Occurrence.status=='open',Occurrence.removed==False).order_by(Occurrence.id))
+    if o is not None: db.add(Interest(driver_id=drivers[1].id,occurrence_id=o.id))
     for driver in [drivers[2],drivers[5]]:
         if not db.scalar(select(DriverFavorite.id).where(DriverFavorite.passenger_id==passenger.id,DriverFavorite.driver_id==driver.id)):
             db.add(DriverFavorite(passenger_id=passenger.id,driver_id=driver.id))

@@ -67,8 +67,14 @@ class DemandCreate(BaseModel):
 
 
 class DemandUpdate(DemandItem):
+    edit_places: bool = True
     visibility: Literal["all", "drivers", "selected"] = "drivers"
     selected_drivers: list[int] = Field(default_factory=list, max_length=50)
+
+
+class DemandRouteUpdate(BaseModel):
+    pickup: str = Field(min_length=1, max_length=300)
+    dropoff: str = Field(min_length=1, max_length=300)
 
 
 class Apply(BaseModel):
