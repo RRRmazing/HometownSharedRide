@@ -212,3 +212,14 @@
 - 已验证：原生底图与仅地点窗口的真机截图已查看。截图含用户系统浮窗，仅保存在被忽略的 `artifacts/demand-route-phone/`，不发布截图。手机通过 `adb install -r` 覆盖安装，账号和设置保留，没有更新桌面htr。当前APK SHA256：`7DC0D283EFA1DCFAB3B57F805B51AA8C204447C8231988E4E4407E5A683AF589`。
 
 本轮按用户要求集中回归受影响模块，没有重跑后端全套或扩展模拟器批量流程。地图Key配置沿用已工作配置，无新增Key要求。
+
+
+## 2026-12-30 补齐加号入口、内嵌备注及多趟共用地点
+
+- 已实现：“再来一趟”和“添加回程”使用与单趟编辑相同的信息表单，只显示性质、日期时间、人数和备注，地点由关联需求沿用；回程反向沿用。发布接口、source/return关联和成功返回我的需求的行为不变。
+- 已实现：上述两个新增表单及现有单趟编辑页，备注入口改为现有80字直接输入框；保留原字数限制及计数，表单避让输入法并可滚动。找车首页继续保留简洁备注入口。
+- 已实现：多趟详情的大卡片仅在顶部显示一组共用起终点，点击仍进入整组地点编辑；内部各趟不重复地点。逐趟加减、编辑、邀请及删除反馈保持原有行为。
+- 已验证：最终Debug/deviceCheck构建、Lint、18项客户端单元测试均通过，日志 `.runtime/demand-plus-final-build.log`。本轮只改Android UI，不修改服务端、模型或座位事务，未重复运行后端回归或更新云端。
+- 已验证：仅运行一个独立模拟器专项 `DemandReuseInfoJourneyTest`，26.691秒通过。通过真实接口发布关联去程及回程，核对沿用/反向地点、source/return链接、两趟独立备注保存和后续编辑，并断言多趟页起终点标签各出现一次。记录 `artifacts/ride-flow/test_rideflow_20261230021909_de4b70/`。
+- 已验证：真机专项 `PhysicalDemandRouteSplitTest#plusFormsAndInlineNotesKeepTheThreePhoneCards`，17.351秒通过。核查两个加号入口、既有编辑页的直接备注框，及多趟页唯一地点标题和点击进入地图。输入测试备注但不提交；对比前后完整需求响应完全一致，未增加、删除或修改原三张卡片。首轮测试在总列表选中了已有回程的卡片而未找到“添加回程”；已将测试入口限定到无回程的多趟详情再核查，产品未改动。日志 `.runtime/demand-plus-physical-first.log`、`.runtime/demand-plus-physical.log`。
+- 已交付：使用 `adb install -r` 覆盖真机原包，保留原账号和设置，未更新桌面htr。APK SHA256：`DDE46C8DCD036DBE25931698BD057D1B3CD9B05F653163D4B1F6782C09479457`。真机截图只保存在被忽略的 `artifacts/demand-plus-phone/`，不发布包含系统浮窗的画面。

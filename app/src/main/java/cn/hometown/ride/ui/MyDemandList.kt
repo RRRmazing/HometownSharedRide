@@ -124,6 +124,7 @@ private data class DemandRemoval(val pair:DemandPair,val id:Int,val confirmed:Bo
         } else if(pairs.isNotEmpty()) item(key="series-card") {
             Surface(color=DemandGroupSurface,shape=MaterialTheme.shapes.medium,modifier=Modifier.fillMaxWidth().padding(RideSpace.page).testTag("demand-series-card")) {
                 Column(Modifier.padding(RideSpace.small),verticalArrangement=Arrangement.spacedBy(RideSpace.small)) {
+                    DemandRouteHeader(pairs.first().outbound,state.copy(busy=state.busy || removal!=null),open,Modifier.padding(start=RideSpace.gap,end=RideSpace.gap,top=RideSpace.gap))
                     pairs.forEach {pair ->key(pair.outbound.id) {renderPair(pair,embedded=true)}}
                 }
             }
@@ -172,13 +173,7 @@ private fun Modifier.deletionTone(marked:Boolean):Modifier = if(!marked)this els
         border=if(wholeMarked)BorderStroke(RideSpace.deletionBorder,DeletionOutline)else null,
         modifier=Modifier.fillMaxWidth().padding(horizontal=if(embedded)0.dp else RideSpace.page,vertical=if(embedded)0.dp else RideSpace.small).testTag("demand-group-${root.id}").deletionTone(wholeMarked)) {
         Column(Modifier.padding(RideSpace.gap),verticalArrangement=Arrangement.spacedBy(RideSpace.gap)) {
-            Row(verticalAlignment=Alignment.Top) {
-                Column(Modifier.weight(1f).testTag("demand-route-${root.id}").clickable(enabled=!state.busy) {open("edit-demand-route/${root.id}")},verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                    DemandEndpoint("起点",placeTitle(root.pickup).ifBlank {root.origin},Success)
-                    DemandEndpoint("终点",placeTitle(root.dropoff).ifBlank {root.destination},Brand)
-                }
-                if(onSeries!=null)TextButton(onClick=onSeries,enabled=!state.busy,contentPadding=PaddingValues(horizontal=4.dp)) {Text("【查看多趟】",style=MaterialTheme.typography.labelLarge)}
-            }
+            if(!embedded)DemandRouteHeader(root,state,open,onSeries=onSeries)
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val stacked=maxWidth<310.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale>1.2f
                 val pairedLegWidth=(maxWidth-RideSpace.small)/2
@@ -247,6 +242,16 @@ private fun Modifier.deletionTone(marked:Boolean):Modifier = if(!marked)this els
     }
 }
 
+
+@Composable private fun DemandRouteHeader(root:Demand,state:RideState,open:(String)->Unit,modifier:Modifier=Modifier,onSeries:(()->Unit)?=null) {
+    Row(modifier,verticalAlignment=Alignment.Top) {
+        Column(Modifier.weight(1f).testTag("demand-route-${root.id}").clickable(enabled=!state.busy) {open("edit-demand-route/${root.id}")},verticalArrangement=Arrangement.spacedBy(4.dp)) {
+            DemandEndpoint("起点",placeTitle(root.pickup).ifBlank {root.origin},Success)
+            DemandEndpoint("终点",placeTitle(root.dropoff).ifBlank {root.destination},Brand)
+        }
+        if(onSeries!=null)TextButton(onClick=onSeries,enabled=!state.busy,contentPadding=PaddingValues(horizontal=4.dp)) {Text("【查看多趟】",style=MaterialTheme.typography.labelLarge)}
+    }
+}
 
 @Composable private fun DemandEndpoint(label:String,place:String,color:androidx.compose.ui.graphics.Color) {
     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(RideSpace.small)) {

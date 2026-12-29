@@ -11,13 +11,52 @@ import org.junit.Test
 
 /** Uses the existing phone session. Restores the original fields after two reversible edits. */
 class PhysicalDemandRouteSplitTest:MapUiHarness() {
-    private fun described(label:String) {
-        var n=roots().flatMap(::nodes).first {it.contentDescription?.toString()==label && it.isVisibleToUser}
+    private fun described(label:String,last:Boolean=false) {
+        val matches=roots().flatMap(::nodes).filter {it.contentDescription?.toString()==label && it.isVisibleToUser}
+        var n=if(last)matches.last()else matches.first()
         while(!n.isClickable && n.parent!=null)n=n.parent
         check(n.performAction(AccessibilityNodeInfo.ACTION_CLICK));Thread.sleep(450)
     }
     private fun absent(vararg labels:String) {
         check(roots().flatMap(::nodes).none {it.isVisibleToUser && (it.text?.toString() in labels || it.contentDescription?.toString() in labels)})
+    }
+    @Test fun plusFormsAndInlineNotesKeepTheThreePhoneCards() {
+        check(shell("getprop ro.kernel.qemu")!="1")
+        val repo=RideRepository(instrumentation.targetContext)
+        runBlocking {repo.initialize()}
+        fun snapshot()=runBlocking {repo.get("demands",mapOf("mine" to "true")).toString()}
+        val before=snapshot()
+        fun inspect(title:String,name:String,parent:String="我的出行") {
+            find(title);find("选择出行时间")
+            absent("上车地点","下车地点","交换起终点","出行面板拖动提示","行程备注")
+            val fields=roots().flatMap(::nodes).filter {it.isVisibleToUser && it.isEditable}
+            check(fields.size==1)
+            check(fields.single().performAction(AccessibilityNodeInfo.ACTION_SET_TEXT,android.os.Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,"备注直接填写，不保存测试草稿")
+            }))
+            find("备注直接填写，不保存测试草稿")
+            screenshot(name)
+            back();find(parent)
+        }
+        startApp();nav("行程");click("我的需求",scroll=false)
+        described("添加出行");click("再来一趟",scroll=false)
+        inspect("再来一趟","physical-plus-repeat-info-only")
+        click("【查看多趟】",scroll=true);find("多趟行程")
+        check(roots().flatMap(::nodes).count {it.isVisibleToUser && it.text?.toString()=="起点"}==1)
+        check(roots().flatMap(::nodes).count {it.isVisibleToUser && it.text?.toString()=="终点"}==1)
+        screenshot("physical-series-single-route-header")
+        described("添加出行",last=true);click("添加回程",scroll=false)
+        inspect("添加回程","physical-plus-return-info-only","多趟行程")
+        click("大学城南地铁站D口",scroll=false);find("保存这组地点")
+        back();find("多趟行程");back();find("我的出行")
+        // Check the existing single-leg editor also uses the inline field.
+        val rows=JSONArray(before);val root=(0 until rows.length()).map {rows.getJSONObject(it)}.first {o->o.getString("status")=="open"}
+        click(root.getString("date"),scroll=false);find("保存这趟需求")
+        absent("行程备注","上车地点","下车地点")
+        check(roots().flatMap(::nodes).any {it.isVisibleToUser && it.isEditable})
+        screenshot("physical-edit-info-inline-note");back();find("我的出行")
+        check(snapshot()==before) {"Opening + forms changed existing phone demands"}
+        status("Physical + repeat/return pages and existing leg editor share inline notes and no location fields; no requests published; original three cards unchanged")
     }
     @Test fun existingPhoneCardsKeepTheirDataAfterSplitEditing() {
         check(shell("getprop ro.kernel.qemu")!="1")

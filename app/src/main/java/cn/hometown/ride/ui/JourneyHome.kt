@@ -58,6 +58,7 @@ import java.util.UUID
     var selected by rememberSaveable {mutableIntStateOf(0)}
     val index=selected.coerceIn(0,envelope.items.lastIndex)
     val current=envelope.items[index]
+    val informationOnly=!routeOnly && (edit!=null || seed?.sourceOccurrenceId!=null)
     fun change(next:JourneyDraft) = save(envelope.copy(key=UUID.randomUUID().toString(),items=envelope.items.toMutableList().also {it[index]=next}))
     val latest by rememberUpdatedState(current)
     var placeTarget by rememberSaveable {mutableStateOf("")}
@@ -142,10 +143,10 @@ import java.util.UUID
         save(JourneyEnvelope());mapFocus=null;revision++
         scope.launch {composerScroll.scrollTo(0);sheet.bottomSheetState.expand()}
     }
-    if(edit!=null && !routeOnly) {
+    if(informationOnly) {
         Column(Modifier.fillMaxSize()) {
-            PageBar("修改这趟需求",{back?.invoke()})
-            Column(Modifier.fillMaxWidth().verticalScroll(composerScroll).padding(RideSpace.page),verticalArrangement=Arrangement.spacedBy(RideSpace.gap)) {
+            PageBar(if(edit!=null)"修改这趟需求"else if(current.returnOfId!=null)"添加回程"else"再来一趟",{back?.invoke()})
+            Column(Modifier.fillMaxWidth().verticalScroll(composerScroll).imePadding().padding(RideSpace.page),verticalArrangement=Arrangement.spacedBy(RideSpace.gap)) {
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     FilterChip(selected=current.rideMode!="charter",onClick={change(current.copy(rideMode="carpool"))},label={Text("拼车")})
                     FilterChip(selected=current.rideMode=="charter",onClick={change(current.copy(rideMode="charter"))},label={Text("包整车")})
@@ -158,8 +159,10 @@ import java.util.UUID
                     Text("${current.people}人")
                     IconButton(onClick={change(current.copy(people=current.people+1))},enabled=current.people<7) {Icon(Icons.Outlined.Add,"增加人数")}
                 }
-                SoftHomeAction("行程备注",current.note,Icons.Outlined.EditNote,Modifier.fillMaxWidth(),ButterSoft) {noteOpen=true}
-                ActionButton(onClick=::submit,enabled=current.valid() && !state.busy,modifier=Modifier.fillMaxWidth()) {Text("保存这趟需求")}
+                PassengerNote(current.note) {change(current.copy(note=it))}
+                ActionButton(onClick={if(edit!=null)submit()else next()},enabled=current.valid() && !state.busy,modifier=Modifier.fillMaxWidth()) {
+                    Text(if(edit!=null)"保存这趟需求"else"发布需求找车")
+                }
             }
         }
     } else BoxWithConstraints(Modifier.fillMaxSize()) {
