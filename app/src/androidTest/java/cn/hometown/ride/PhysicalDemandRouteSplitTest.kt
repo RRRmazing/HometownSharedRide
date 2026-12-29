@@ -1,0 +1,68 @@
+package cn.hometown.ride
+
+import android.view.accessibility.AccessibilityNodeInfo
+import cn.hometown.ride.data.RideRepository
+import cn.hometown.ride.data.Demand
+import cn.hometown.ride.ui.groupDemandSeries
+import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Test
+
+/** Uses the existing phone session. Restores the original fields after two reversible edits. */
+class PhysicalDemandRouteSplitTest:MapUiHarness() {
+    private fun described(label:String) {
+        var n=roots().flatMap(::nodes).first {it.contentDescription?.toString()==label && it.isVisibleToUser}
+        while(!n.isClickable && n.parent!=null)n=n.parent
+        check(n.performAction(AccessibilityNodeInfo.ACTION_CLICK));Thread.sleep(450)
+    }
+    private fun absent(vararg labels:String) {
+        check(roots().flatMap(::nodes).none {it.isVisibleToUser && (it.text?.toString() in labels || it.contentDescription?.toString() in labels)})
+    }
+    @Test fun existingPhoneCardsKeepTheirDataAfterSplitEditing() {
+        check(shell("getprop ro.kernel.qemu")!="1")
+        val repo=RideRepository(instrumentation.targetContext)
+        runBlocking {repo.initialize()}
+        check(repo.token.isNotBlank())
+        fun rows()=runBlocking {JSONArray(repo.get("demands",mapOf("mine" to "true")).toString()).let {a->(0 until a.length()).map {a.getJSONObject(it)}}}
+        val before=rows();val active=before.filter {it.getString("status") in listOf("open","matched")}
+        check(active.size==5 && groupDemandSeries(active.map {repo.gson.fromJson(it.toString(),Demand::class.java)}).size==3)
+        val ret=active.first {!it.isNull("return_of_id")}
+        val root=active.first {it.getInt("id")==ret.getInt("return_of_id")}
+        val id=root.getInt("id")
+        val infoKeys=listOf("date","time_window","origin","destination","people","pickup","dropoff","visibility","selected_drivers","note","ride_mode","date_flexible")
+        fun restoreInfo()=runBlocking {
+            repo.put("demands/$id",infoKeys.associateWith {root.get(it)}+mapOf("edit_places" to false))
+        }
+        var infoChanged=false
+        var routeChanged=false
+        try {
+            startApp();nav("行程");click("我的需求",scroll=false)
+            click(root.getString("date"),scroll=false);find("保存这趟需求")
+            absent("上车地点","下车地点","交换起终点","保存这组地点")
+            screenshot("physical-demand-info-only")
+            described("增加人数");infoChanged=true;click("保存这趟需求",scroll=false);find("我的出行")
+            check(rows().first {it.getInt("id")==id}.getInt("people")==2)
+            click(root.getString("date"),scroll=false);find("保存这趟需求")
+            described("减少人数");click("保存这趟需求",scroll=false);find("我的出行");infoChanged=false
+            click("东源县国有资产监督管理局附近",scroll=false);find("保存这组地点")
+            absent("增加人数","行程备注","拼车","包整车")
+            screenshot("physical-demand-map-route-only")
+            described("交换起终点");routeChanged=true;click("保存这组地点",scroll=true);find("我的出行")
+            val changed=rows();val out=changed.first {it.getInt("id")==id};val back=changed.first {it.getInt("id")==ret.getInt("id")}
+            check(out.getString("pickup")==root.getString("dropoff") && out.getString("dropoff")==root.getString("pickup"))
+            check(back.getString("pickup")==out.getString("dropoff") && back.getString("dropoff")==out.getString("pickup"))
+            click("大学城中环东路382号",scroll=false);find("保存这组地点")
+            described("交换起终点");click("保存这组地点",scroll=true);find("我的出行");routeChanged=false
+            val after=rows()
+            val preserved=infoKeys+listOf("group_id","source_occurrence_id","return_of_id","status")
+            check(before.size==after.size)
+            before.forEach {old->val now=after.first {it.getInt("id")==old.getInt("id")};preserved.forEach {key->check(now.opt(key).toString()==old.opt(key).toString()) {"Phone field changed: $key"}}}
+            screenshot("physical-demand-three-cards-restored")
+            status("Physical phone cloud round trip passed; existing session and three cards preserved; info increment restored; route swap synchronized return and was restored")
+        } finally {
+            if(routeChanged)runBlocking {repo.put("demands/$id/route",mapOf("pickup" to root.getString("pickup"),"dropoff" to root.getString("dropoff")))}
+            if(infoChanged)restoreInfo()
+        }
+    }
+}

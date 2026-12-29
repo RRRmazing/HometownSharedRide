@@ -145,7 +145,13 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun publishJourneys(body: Any, finished: (List<Demand>) -> Unit) {
         var result: List<Demand> = emptyList()
-        task("需求已发布", onSuccess = { finished(result) }) { result = repository.decode(repository.post("demands", body)) }
+        // Publishing is committed by this response. Navigation must not depend on
+        // unrelated list requests succeeding after the server has accepted the demand.
+        task("需求已发布", refresh = false, onSuccess = { finished(result) }) {
+            result = repository.decode(repository.post("demands", body))
+            val ids=result.map {it.id}.toSet()
+            mutable.update {it.copy(myDemands=it.myDemands.filterNot {d ->d.id in ids}+result)}
+        }
     }
     fun profile(id: Int) = task(refresh = false) { mutable.update { it.copy(profile = repository.decode(repository.get("users/$id"))) } }
     fun closeProfile() = mutable.update { it.copy(profile = null) }

@@ -21,6 +21,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
@@ -61,7 +63,8 @@ import cn.hometown.ride.BuildConfig
     val homeMap=remember {HomeMapHolder()}
     DisposableEffect(homeMap) {onDispose {homeMap.destroy()}}
     val entry by nav.currentBackStackEntryAsState()
-    val active = (entry?.destination?.route ?: if (user.isAdmin) "me" else "home").let {if(it=="my-demands")"plans" else it}
+    val active = entry?.destination?.route ?: if (user.isAdmin) "me" else "home"
+    var composerTaskOpen by remember {mutableStateOf(false)}
     var origin by rememberSaveable { mutableStateOf("") }
     var destination by rememberSaveable { mutableStateOf("") }
     var date by rememberSaveable { mutableStateOf(rideToday().plusDays(1).toString()) }
@@ -70,13 +73,22 @@ import cn.hometown.ride.BuildConfig
     val labels = if (user.isAdmin) listOf("管理", "消息") else listOf(if (user.isDriver) "找乘客" else "找车", "行程", "消息", "我的")
     val icons = if (user.isAdmin) listOf(Icons.Outlined.ManageAccounts, Icons.Outlined.NotificationsNone)
                 else listOf(Icons.Outlined.Route, Icons.Outlined.CalendarMonth, Icons.Outlined.NotificationsNone, Icons.Outlined.PersonOutline)
+    val visited = remember { mutableStateListOf<String>() }
+    LaunchedEffect(active) { if(active in roots && active !in visited)visited.add(active) }
     val back: () -> Unit = { nav.popBackStack(); Unit }
-    val open: (String) -> Unit = { route -> nav.navigate(route) { if(route=="my-demands")popUpTo("home"); launchSingleTop = true } }
-    Scaffold(containerColor = Canvas, snackbarHost = { SnackbarHost(messages, Modifier.padding(bottom = if (active in roots) 0.dp else 80.dp)) }, bottomBar = {
-        if (active in roots) NavigationBar(containerColor = CardSurface) {
+    val open: (String) -> Unit = { route -> nav.navigate(route) { if(route=="my-demands") {popUpTo(nav.graph.startDestinationId);restoreState=false}; launchSingleTop = true } }
+    val showRootNavigation=active in roots && !(active=="home" && composerTaskOpen)
+    Scaffold(containerColor = Canvas, snackbarHost = { SnackbarHost(messages) }, bottomBar = {
+        if (showRootNavigation) NavigationBar(containerColor = CardSurface) {
             roots.forEachIndexed { i, route -> NavigationBarItem(
                 modifier = Modifier.testTag("nav-$route").semantics { contentDescription = "导航：${labels[i]}" }, selected = active == route,
-                onClick = { nav.navigate(route) { popUpTo(nav.graph.startDestinationId) { saveState = true }; restoreState = true; launchSingleTop = true } },
+                onClick = { nav.navigate(route) {
+                    popUpTo(nav.graph.startDestinationId) { saveState = true }
+                    // Publishing leaves my-demands above home. Restoring that saved stack
+                    // for home would immediately reopen my-demands instead of the composer.
+                    restoreState = route != nav.graph.startDestinationRoute
+                    launchSingleTop = true
+                } },
                 icon = { if (route == "notices" && state.notices.any { !it.read }) BadgedBox(badge = { Badge() }) { Icon(icons[i], null) } else Icon(icons[i], null) },
                 colors = NavigationBarItemDefaults.colors(indicatorColor = androidx.compose.ui.graphics.Color.Transparent),
                 label = { Text(labels[i], maxLines = 2) }) }
@@ -85,15 +97,13 @@ import cn.hometown.ride.BuildConfig
         Column(Modifier.fillMaxSize().padding(padding)) {
             if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if(state.connectionStatus.isNotBlank())Text(state.connectionStatus,Modifier.fillMaxWidth().padding(12.dp),color=Brand)
-            NavHost(nav, if (user.isAdmin) "me" else "home", Modifier.weight(1f),
+            Box(Modifier.weight(1f)) {
+            NavHost(nav, if (user.isAdmin) "me" else "home", Modifier.fillMaxSize(),
                 enterTransition={if(initialState.destination.route in roots && targetState.destination.route in roots)EnterTransition.None else fadeIn(tween(180))},
                 exitTransition={if(initialState.destination.route in roots && targetState.destination.route in roots)ExitTransition.None else fadeOut(tween(180))},
                 popEnterTransition={if(initialState.destination.route in roots && targetState.destination.route in roots)EnterTransition.None else fadeIn(tween(180))},
                 popExitTransition={if(initialState.destination.route in roots && targetState.destination.route in roots)ExitTransition.None else fadeOut(tween(180))}) {
-                composable("home") {
-                    if (user.isDriver) DiscoveryResults(state, vm, true, origin, { origin = it }, destination, { destination = it }, date, { date = it }, open)
-                    else JourneyComposer(state, vm, open,mapHolder=homeMap)
-                }
+                composable("home") {}
                 composable("results") { Column { PageBar("候选行程", back); DiscoveryResults(state, vm, false, origin, { origin = it }, destination, { destination = it }, date, { date = it }, open, people) } }
                 composable("drivers") { DriversScreen(state, vm, back, open) }
                 composable("driver/{id}") { e -> DriverScheduleScreen(e.arguments?.getString("id")?.toIntOrNull() ?: 0, state, vm, back) }
@@ -105,10 +115,12 @@ import cn.hometown.ride.BuildConfig
                 composable("reuse-demand/{id}/{reverse}") { e -> state.myDemands.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { old -> val reverse=e.arguments?.getString("reverse")=="true"; JourneyComposer(state,vm,open,back,seed=JourneyDraft(pickup=if(reverse)old.dropoff else old.pickup,dropoff=if(reverse)old.pickup else old.dropoff,people=old.people,rideMode=old.ride_mode,sourceOccurrenceId=old.id,returnOfId=if(reverse)old.id else null),source=if(reverse)"由 ${old.date} 出行填写回程" else "沿用 ${old.date} 的地点") } ?: MissingPage(back) }
                 composable("edit-trip/{id}") { e -> state.myTrips.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { PublishScreen(state, vm, back, editTrip = it) } ?: MissingPage(back) }
                 composable("edit-demand/{id}") { e -> state.myDemands.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { d -> JourneyComposer(state,vm,open,back,seed=JourneyDraft(pickup=d.pickup,dropoff=d.dropoff,date=d.date,time=d.time_window,people=d.people,note=d.note,flexible=d.date_flexible,end=d.date_end,rideMode=d.ride_mode),edit=d) } ?: MissingPage(back) }
-                composable("plans") { JourneyIndex(state, vm, open) }
-                composable("my-demands") { JourneyIndex(state,vm,open,initialTab=1) }
-                composable("notices") { NoticesScreen(state, vm) }
-                composable("me") { AccountHome(state, vm, open) }
+                composable("edit-demand-route/{id}") { e -> state.myDemands.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { d -> JourneyComposer(state,vm,open,back,seed=JourneyDraft(pickup=d.pickup,dropoff=d.dropoff,date=d.date,time=d.time_window,people=d.people,note=d.note,flexible=d.date_flexible,end=d.date_end,rideMode=d.ride_mode),edit=d,routeOnly=true) } ?: MissingPage(back) }
+                composable("plans") {}
+                composable("my-demands") {JourneyIndex(state,vm,open,initialTab=1,back=back)}
+                composable("demand-series/{key}") {e -> DemandSeriesPage(e.arguments?.getString("key").orEmpty(),state,vm,back,open)}
+                composable("notices") {}
+                composable("me") {}
                 composable("account") { Column { PageBar("账号", back); MeScreen(state, vm, 2, true) } }
                 composable("community") { Column { PageBar("社区留言", back); MeScreen(state, vm, 0, true) } }
                 composable("admission") {
@@ -136,6 +148,26 @@ import cn.hometown.ride.BuildConfig
                 composable("calendar") { PlanCalendar(state, vm, back, open) }
                 composable("history/{id}") { e -> HistoryPage(e.arguments?.getString("id")?.toIntOrNull() ?: 0, state, vm, back) }
                 composable("demand/{id}") { e -> state.myDemands.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { DemandDetails(it, state, vm, back, open) } ?: MissingPage(back) }
+            }
+            // Keep visited tabs composed. Unplaced tabs draw nothing and receive no input;
+            // scroll, sheet and map state survive without a blank/recreated screen on return.
+            roots.filter {it in visited || it==active}.forEach {route ->
+                key(route) {
+                    val visible=active==route
+                    Box(Modifier.fillMaxSize().then(if(visible)Modifier else Modifier.clearAndSetSemantics {}).layout {measurable,constraints ->
+                        val placeable=measurable.measure(constraints)
+                        layout(placeable.width,placeable.height) {if(visible)placeable.placeRelative(0,0)}
+                    }) {
+                        when(route) {
+                            "home" -> if(user.isDriver)DiscoveryResults(state,vm,true,origin,{origin=it},destination,{destination=it},date,{date=it},open)
+                                else JourneyComposer(state,vm,open,mapHolder=homeMap,pageActive=visible,onTaskVisibilityChanged={composerTaskOpen=it})
+                            "plans" -> JourneyIndex(state,vm,open,initialTab=-1)
+                            "notices" -> NoticesScreen(state,vm)
+                            "me" -> AccountHome(state,vm,open)
+                        }
+                    }
+                }
+            }
             }
         }
     }

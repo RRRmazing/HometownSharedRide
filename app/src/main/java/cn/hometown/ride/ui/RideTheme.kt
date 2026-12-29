@@ -24,6 +24,12 @@ val Canvas = Color(0xFFF7F8FA)
 val CardSurface = Color(0xFFFFFFFF)
 val Border = Color(0xFFECEEF1)
 val FixedAreaSurface = Color(0xFFE1EAF5)
+val DemandGroupSurface = Color(0xFFE6EFF7)
+val OutboundSurface = Color(0xFFF3F7FD)
+val DemandOutline = Color(0xFFBCCEDD)
+val DeletionSurface = Color(0xFFDEDEDE)
+val DeletionOutline = Color.Black
+val ReturnSurface = Color(0xFFE8F5EF)
 val Success = Color(0xFF28754F)
 val Attention = Color(0xFF4F72AA)
 val Danger = Color(0xFFBA1A1A)
@@ -32,6 +38,7 @@ object RideShape {
     val sheet = 28.dp
     val field = 20.dp
     val bubble = 18.dp
+    val toolbar = 12.dp
 }
 
 object RideSpace {
@@ -40,10 +47,19 @@ object RideSpace {
     val gap = 12.dp
     val small = 8.dp
     val control = 48.dp
+    val toolbarVisual = 36.dp
     val composerHandle = 20.dp
     val composerLift = 24.dp
     val composerInset = 8.dp
     val composerPublishGap = 8.dp
+    const val composerExpandedFraction = .66f
+    val routeStroke = 5.dp
+    val deletionBorder = 3.dp
+}
+
+object RideMotion {
+    const val deleteHighlight = 220
+    const val deleteCollapse = 360
 }
 
 private val RideTypography = Typography(

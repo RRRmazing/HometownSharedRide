@@ -76,4 +76,5 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.8.0-alpha04")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.8.0-alpha04")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
+    add("deviceCheckImplementation", "androidx.compose.ui:ui-test-manifest")
 }

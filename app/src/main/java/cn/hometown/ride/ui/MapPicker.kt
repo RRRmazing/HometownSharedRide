@@ -16,6 +16,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -120,7 +124,7 @@ class HomeMapHolder {
 
 @Composable internal fun NativeMap(modifier: Modifier, focus: LatLng?, focusRevision: Int, preview: Boolean = false,
     destination: LatLng? = null, onUserPoint: ((LatLng, Boolean) -> Unit)? = null,
-    onTouch: (() -> Unit)? = null, retained:HomeMapHolder?=null, onPoint: (LatLng, Boolean) -> Unit) {
+    onTouch: (() -> Unit)? = null, retained:HomeMapHolder?=null, originLabel:String="上车点",destinationLabel:String="下车点",mapActive:Boolean=true,onPoint: (LatLng, Boolean) -> Unit) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val map = remember(retained) {
@@ -138,12 +142,17 @@ class HomeMapHolder {
     val callback by rememberUpdatedState(onPoint)
     val userCallback by rememberUpdatedState(onUserPoint)
     val touchCallback by rememberUpdatedState(onTouch)
+    val currentlyActive by rememberUpdatedState(mapActive)
     var gesture by remember { mutableStateOf(false) }
     var lastUserTouch by remember { mutableLongStateOf(0L) }
     var previewMarker by remember {mutableStateOf<com.amap.api.maps.model.Marker?>(null)}
     var destinationMarker by remember {mutableStateOf<com.amap.api.maps.model.Marker?>(null)}
+    var connection by remember {mutableStateOf<com.amap.api.maps.model.Polyline?>(null)}
+    var viewport by remember {mutableStateOf(IntSize.Zero)}
+    var loaded by remember {mutableStateOf(false)}
+    val stroke=with(LocalDensity.current) {RideSpace.routeStroke.toPx()}
     DisposableEffect(map, lifecycle) {
-        map.map.setOnMapLoadedListener { callback(map.map.cameraPosition.target, false) }
+        map.map.setOnMapLoadedListener { loaded=true;callback(map.map.cameraPosition.target, false) }
         map.map.setOnMapTouchListener { event ->
             lastUserTouch=android.os.SystemClock.elapsedRealtime()
             if(event.actionMasked == android.view.MotionEvent.ACTION_DOWN) { gesture=true; touchCallback?.invoke() }
@@ -167,43 +176,72 @@ class HomeMapHolder {
         }
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_RESUME -> map.onResume()
+                Lifecycle.Event.ON_RESUME -> if(currentlyActive)map.onResume()
                 Lifecycle.Event.ON_PAUSE -> map.onPause()
                 else -> Unit
             }
         }
         lifecycle.addObserver(observer)
-        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) map.onResume()
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && currentlyActive) map.onResume()
         onDispose {
             lifecycle.removeObserver(observer)
             map.map.setOnMapClickListener(null)
             map.map.setOnCameraChangeListener(null)
             map.map.setOnMapLoadedListener(null)
             map.map.setOnMapTouchListener(null)
-            previewMarker?.remove();destinationMarker?.remove()
+            previewMarker?.remove();destinationMarker?.remove();connection?.remove()
             map.onPause()
             if(retained==null)map.onDestroy()
         }
     }
-    LaunchedEffect(focus, focusRevision, destination) {
+    LaunchedEffect(mapActive) {
+        if(mapActive && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))map.onResume() else map.onPause()
+    }
+    LaunchedEffect(focus, focusRevision, destination,preview,originLabel,destinationLabel) {
         gesture=false
         lastUserTouch=0L
+        previewMarker?.remove();destinationMarker?.remove();connection?.remove()
         if(preview) {
-            previewMarker?.remove()
-            previewMarker=focus?.let {map.map.addMarker(MarkerOptions().position(it).title("上车点"))}
-            destinationMarker?.remove()
-            destinationMarker=destination?.let {map.map.addMarker(MarkerOptions().position(it).title("下车点").icon(com.amap.api.maps.model.BitmapDescriptorFactory.defaultMarker(com.amap.api.maps.model.BitmapDescriptorFactory.HUE_GREEN)))}
+            previewMarker=focus?.let {map.map.addMarker(MarkerOptions().position(it).anchor(.5f,1f).title(originLabel).icon(endpointIcon(context,"起",originLabel,Success.toArgb())))}
+            destinationMarker=destination?.let {map.map.addMarker(MarkerOptions().position(it).anchor(.5f,1f).title(destinationLabel).icon(endpointIcon(context,"终",destinationLabel,Brand.toArgb())))}
+            if(focus!=null && destination!=null)connection=map.map.addPolyline(com.amap.api.maps.model.PolylineOptions().add(focus,destination).color(Brand.toArgb()).width(stroke).setDottedLine(true))
         }
+    }
+    LaunchedEffect(focus,focusRevision,destination,if(preview)viewport else IntSize.Zero,loaded) {
+        if(preview && (viewport.width<=0 || viewport.height<=0))return@LaunchedEffect
+        // Wait for sheet/map layout to settle; fitting before layout used to leave a national view.
+        kotlinx.coroutines.delay(120)
+        gesture=false;lastUserTouch=0L
         focus?.let {
-            if(destination!=null)map.post {runCatching {map.map.moveCamera(CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().include(it).include(destination).build(),80))}}
+            if(destination!=null && it!=destination) {
+                val padding=(minOf(viewport.width,viewport.height)/5).coerceAtLeast(1)
+                map.map.moveCamera(CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().include(it).include(destination).build(),viewport.width,viewport.height,padding))
+            }
             else map.map.moveCamera(CameraUpdateFactory.newLatLngZoom(it, 17f))
             callback(it, false)
         }
+        if(focus==null)map.map.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(34.3,108.9),4f))
     }
     AndroidView(factory = {
         (map.parent as? android.view.ViewGroup)?.removeView(map)
         map
-    }, modifier = modifier)
+    }, modifier = modifier.onSizeChanged {viewport=it})
+}
+
+private fun endpointIcon(context:android.content.Context,prefix:String,label:String,color:Int):com.amap.api.maps.model.BitmapDescriptor {
+    val scale=context.resources.displayMetrics.density
+    val paint=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {textSize=13*scale;typeface=android.graphics.Typeface.DEFAULT_BOLD}
+    val text="$prefix · ${label.take(8)}"
+    val width=(paint.measureText(text)+24*scale).toInt()
+    val height=(42*scale).toInt()
+    val bitmap=android.graphics.Bitmap.createBitmap(width,height,android.graphics.Bitmap.Config.ARGB_8888)
+    val canvas=android.graphics.Canvas(bitmap)
+    paint.color=color
+    canvas.drawRoundRect(0f,0f,width.toFloat(),32*scale,8*scale,8*scale,paint)
+    canvas.drawCircle(width/2f,36*scale,5*scale,paint)
+    paint.color=android.graphics.Color.WHITE
+    canvas.drawText(text,12*scale,21*scale,paint)
+    return com.amap.api.maps.model.BitmapDescriptorFactory.fromBitmap(bitmap)
 }
 
 /** The bottom tip is aligned exactly to the map viewport center. */

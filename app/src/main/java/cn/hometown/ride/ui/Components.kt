@@ -4,6 +4,7 @@ import android.app.DatePickerDialog
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -31,6 +32,17 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import cn.hometown.ride.data.*
 import java.time.LocalDate
+
+@Composable fun ToolbarAction(text:String,enabled:Boolean=true,onClick:()->Unit,icon:(@Composable ()->Unit)?=null) {
+    Box(Modifier.heightIn(min=RideSpace.control).testTag("toolbar-action-$text").clickable(enabled=enabled,role=androidx.compose.ui.semantics.Role.Button,onClick=onClick),contentAlignment=Alignment.Center) {
+        Surface(modifier=Modifier.testTag("toolbar-frame-$text"),shape=RoundedCornerShape(RideShape.toolbar),color=CardSurface,border=BorderStroke(1.dp,Border),contentColor=if(enabled)Brand else TextSecondary.copy(alpha=.5f)) {
+            Row(Modifier.heightIn(min=RideSpace.toolbarVisual).padding(horizontal=10.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically) {
+                if(icon!=null) {icon();Spacer(Modifier.width(4.dp))}
+                Text(text,maxLines=1,style=MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
+}
 
 @Composable fun SectionTitle(title: String, subtitle: String = "") {
     Column(Modifier.padding(vertical = RideSpace.small)) {

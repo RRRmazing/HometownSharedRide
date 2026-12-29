@@ -4,7 +4,8 @@ param(
     [int]$ApiPort=18018,
     [int]$DatabasePort=55432,
     [string]$PostgresBin='',
-    [switch]$SkipBuild
+    [switch]$SkipBuild,
+    [string]$TestClass='cn.hometown.ride.RideFlowJourneyTest'
 )
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
@@ -51,7 +52,7 @@ try {
     & $adb -P $AdbPort -s $Serial install -r app\build\outputs\apk\androidTest\debug\app-debug-androidTest.apk
     if($LASTEXITCODE -ne 0) {throw 'Instrumentation install failed.'}
     & $adb -P $AdbPort -s $Serial shell pm clear cn.hometown.ride.debug
-    $result=& $adb -P $AdbPort -s $Serial shell am instrument -w -e class cn.hometown.ride.RideFlowJourneyTest -e backendUrl "http://127.0.0.1:$ApiPort/" cn.hometown.ride.debug.test/androidx.test.runner.AndroidJUnitRunner | Tee-Object -FilePath (Join-Path $output 'instrumentation.txt')
+    $result=& $adb -P $AdbPort -s $Serial shell am instrument -w -e class $TestClass -e backendUrl "http://127.0.0.1:$ApiPort/" cn.hometown.ride.debug.test/androidx.test.runner.AndroidJUnitRunner | Tee-Object -FilePath (Join-Path $output 'instrumentation.txt')
     & $adb -P $AdbPort -s $Serial pull /sdcard/Android/data/cn.hometown.ride.debug/files/. $output
     if(($result -join "`n") -notmatch 'OK \(1 test\)') {throw "Ride flow integration failed; see $output"}
     Write-Output "PASS: $output"

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -21,15 +22,28 @@ import cn.hometown.ride.data.*
 import java.time.LocalDate
 import java.time.YearMonth
 
-@Composable fun JourneyIndex(state: RideState, vm: RideViewModel, open: (String) -> Unit, initialTab:Int=0) {
+@Composable fun JourneyIndex(state: RideState, vm: RideViewModel, open: (String) -> Unit, initialTab:Int=0, back:(()->Unit)?=null) {
     val driver = state.user?.isDriver == true
-    var tab by rememberSaveable { mutableIntStateOf(initialTab) }
+    var tab by rememberSaveable { mutableIntStateOf(initialTab.coerceAtLeast(0)) }
+    LaunchedEffect(initialTab) { if(initialTab >= 0) tab=initialTab }
     Column(Modifier.fillMaxSize()) {
-        PageBar(if (driver) "我的行程" else "我的出行", containerColor = Canvas, action = {
-            IconButton(onClick = vm::refresh, enabled = !state.busy) { Icon(Icons.Outlined.Refresh, "刷新安排") }
+        val actions:@Composable RowScope.()->Unit = {
+            Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                ToolbarAction("出行日历",onClick={open("calendar")})
+                ToolbarAction("刷新",enabled=!state.busy,onClick=vm::refresh,icon={Icon(Icons.Outlined.Refresh,null,Modifier.size(18.dp))})
+            }
             if (driver) IconButton(onClick = { open("publish") }) { Icon(Icons.Outlined.Add, "发布新行程") }
-        })
-        Choices(if (driver) listOf("行程", "接替", "意向") else listOf("订单", "我的需求", "我的意向", "车主意向"), tab) { tab = it }
+        }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            if(back!=null || maxWidth<380.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale>1.2f) Column {
+                PageBar(if(driver)"我的行程"else"我的出行",back=back)
+                Row(Modifier.fillMaxWidth().padding(horizontal=RideSpace.page),horizontalArrangement=Arrangement.End,verticalAlignment=Alignment.CenterVertically,content=actions)
+            } else PageBar(if(driver)"我的行程"else"我的出行",back=back,action=actions)
+        }
+        val tabs=if(driver)listOf("行程","接替","意向")else listOf("订单","我的需求","我的意向","车主意向")
+        if(androidx.compose.ui.platform.LocalDensity.current.fontScale>1.2f) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=RideSpace.page),horizontalArrangement=Arrangement.spacedBy(RideSpace.small)) {
+            tabs.forEachIndexed {index,label ->FilterChip(selected=tab==index,onClick={tab=index},label={Text(label,maxLines=1)},modifier=Modifier.heightIn(min=RideSpace.control))}
+        } else Choices(tabs,tab) {tab=it}
         if(!driver && tab==1) MyDemandList(state,vm,open,Modifier.weight(1f)) else LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
             if (!driver && tab == 0) {
                 val ordered = state.agreements.sortedWith(compareBy<Agreement> { it.status !in listOf("pending", "confirmed") }.thenBy { it.date }.thenBy { it.id })
@@ -215,7 +229,6 @@ import java.time.YearMonth
         PageBar("这一次出行", back, action = { if (d.status == "open") TextButton(onClick = { open("edit-demand/${d.id}") }) { Text("编辑") } })
         LightHeading("${d.date}${if(d.date_flexible)" 至 ${d.date_end} · 日期待定" else ""} · ${statusText(d.status)}", d.time_window)
         DetailBody(Modifier.weight(1f)) {
-            RouteLine(d.pickup.ifBlank { d.origin }, d.dropoff.ifBlank { d.destination })
             Text("${d.people} 人 · ${rideModeLabel(d.ride_mode)}")
             if (d.note.isNotBlank()) { Text("备注：${d.note}") }
             state.agreements.filter { it.occurrence_id == d.id }.forEach { a ->
