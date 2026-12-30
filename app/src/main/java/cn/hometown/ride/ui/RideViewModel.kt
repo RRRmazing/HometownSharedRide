@@ -21,7 +21,7 @@ data class RideState(
     val pastDemands: List<Demand> = emptyList(),
     val agreements: List<Agreement> = emptyList(), val transfers: List<Transfer> = emptyList(),
     val notices: List<Notice> = emptyList(), val posts: List<Post> = emptyList(),
-    val drivers: List<User> = emptyList(), val candidates: List<User> = emptyList(), val adminUsers: List<User> = emptyList(),
+    val drivers: List<User> = emptyList(), val adminUsers: List<User> = emptyList(),
     val profile: User? = null, val places: List<Place> = emptyList(),
     val chatLocations:List<SharedChatLocation> = emptyList(),val sharingChatId:Int?=null,
     val conversations:List<Conversation> = emptyList(), val chatId:Int?=null, val chatMessages:List<ChatMessage> = emptyList(),
@@ -105,7 +105,6 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
             chatMessages=if(mutable.value.user?.id==user.id)mutable.value.chatMessages else emptyList(),
             drivers = repository.decode(repository.get("drivers")),
             profile = profileId?.let { repository.decode<User>(repository.get("users/$it")) },
-            candidates = if (user.canDrive) repository.decode(repository.get("drivers/candidates")) else emptyList(),
             vouchRequests = if (user.canDrive) try {repository.decode(repository.get("vouches/pending"))} catch(e:HttpException) {if(e.code()==404)emptyList() else throw e} else emptyList(),
             acquaintances = if (user.canDrive) try {repository.decode(repository.get("vouches/acquaintances"))} catch(e:HttpException) {if(e.code()==404)emptyList() else throw e} else emptyList(),
             adminUsers = if (user.isAdmin) repository.decode(repository.get("admin/users")) else emptyList())
@@ -179,7 +178,12 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
         if(conversationsLoading)return
         conversationsLoading=true
         viewModelScope.launch {try {
-        val rows=repository.decode<List<Conversation>>(repository.get("conversations"));mutable.update {if(it.user?.id==owner && repository.token==session)it.copy(conversations=rows) else it}
+        val rows=repository.decode<List<Conversation>>(repository.get("conversations"))
+        val driver=mutable.value.user?.canDrive==true
+        val requests=if(driver)repository.decode<List<VouchRequest>>(repository.get("vouches/pending"))else emptyList()
+        val transfers=if(driver)repository.decode<List<Transfer>>(repository.get("transfers"))else emptyList()
+        val agreements=repository.decode<List<Agreement>>(repository.get("agreements"))
+        mutable.update {if(it.user?.id==owner && repository.token==session)it.copy(conversations=rows,vouchRequests=requests,transfers=transfers,agreements=agreements) else it}
     } catch(e:CancellationException){throw e} catch(_:Exception) {} finally {conversationsLoading=false}}}
     fun enterChat(id:Int,foreground:Boolean=true) {chatLoadJob?.cancel();chatForeground=foreground;mutable.update {it.copy(chatId=id,chatMessages=if(it.chatId==id)it.chatMessages else emptyList())};loadChat(id)}
     fun setChatForeground(id:Int,value:Boolean) {if(mutable.value.chatId==id){chatForeground=value;if(value)loadChat(id) else {chatLoadJob?.cancel();stopChatSharing(id)}}}

@@ -1,3 +1,4 @@
+from conftest import familiar
 from app.history_text import history_text
 from app.models import Audit
 from conftest import trip,demand,apply
@@ -33,6 +34,7 @@ def test_transfer_history_names_both_drivers(setup):
     s=setup;c,h=s['client'],s['headers'];aid=apply(s,trip(s),demand(s)[0]['id'])
     assert c.post(f'/agreements/{aid}/confirm',headers=h[3],json={'expected_price_cents':12000}).status_code==200
     t2=trip(s,4)
+    familiar(s)
     tr=c.post(f'/agreements/{aid}/transfer',headers=h[3],json={'target_trip_id':t2}).json()['id']
     assert c.post(f'/transfers/{tr}/accept',headers=h[4]).status_code==200
     row=[x['action'] for x in c.get(f'/agreements/{aid}/history',headers=h[1]).json()]

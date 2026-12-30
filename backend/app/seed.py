@@ -5,6 +5,7 @@ from .db import Base, engine, SessionLocal
 from .models import User, Trip, DemandGroup, Occurrence, Post, Agreement, today
 from .security import password_hash
 from .default_demands import add_default_demands
+from .demo_places import demo_region, demo_point
 
 
 def seed():
@@ -24,9 +25,10 @@ def seed():
         db.add_all([Trip(driver_id=users[1].id, date=tomorrow, time_window="14:00—16:00", origin="河源 · 家乡镇", destination="广州 · 大学城", capacity=4, note="走高速，可带一个行李箱；具体接人时间提前联系。"), Trip(driver_id=users[2].id, date=tomorrow, time_window="15:00 准时出发", origin="河源 · 家乡镇", destination="广州 · 天河", capacity=3, note="沿途顺路接送，行李较多请提前说明。")])
         db.flush()
         demo_trip = db.scalar(select(Trip).where(Trip.driver_id == users[2].id))
-        demo_trip.origin, demo_trip.destination = "镇中心广场东门", "天河客运站B口"
+        for t in db.scalars(select(Trip)):
+            t.origin, t.destination = demo_region(t.origin), demo_region(t.destination)
         demo_trip.reserved = 1
-        db.add(Agreement(trip_id=demo_trip.id, passenger_id=users[0].id, people=1, source="driver_offer", status="confirmed", date=tomorrow, time_window="15:00", origin="镇中心广场东门", destination="天河客运站B口", pickup="镇中心广场东门", dropoff="天河客运站B口", pickup_time="15:00", total_price_cents=15000, contact_shared=True))
+        db.add(Agreement(trip_id=demo_trip.id, passenger_id=users[0].id, people=1, source="driver_offer", status="confirmed", date=tomorrow, time_window="15:00", origin=demo_trip.origin, destination=demo_trip.destination, pickup=demo_point(demo_trip.origin), dropoff=demo_point(demo_trip.destination), total_price_cents=15000, contact_shared=True))
         add_default_demands(db, users[0].id)
         db.add(Post(user_id=users[3].id, text="这几天回家的人多，大家提前把时间约好。行李多的话先和车主说一声，出发前再互相联系一下。"))
         db.commit()

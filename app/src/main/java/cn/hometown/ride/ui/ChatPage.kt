@@ -65,6 +65,11 @@ import kotlinx.coroutines.withContext
                         if(conversation.can_confirm_date)TextButton(onClick={navigate("confirm-date/${conversation.occurrence_id}")}) {Text("确定时间")}
                         conversation.interest_id?.takeIf {conversation.total_price_cents!=null}?.let {iid->TextButton(onClick={navigate("interest/$iid")}) {Text("查看搭载意向")}}
                     }
+                    if(state.user?.isDriver==true) {
+                        val request=state.agreements.filter {it.occurrence_id==conversation.occurrence_id && it.driver_id==state.user.id && it.status=="pending"}.maxByOrNull {it.id}
+                        if(request!=null)TextButton(onClick={navigate("ride/${request.id}")}) {Text(if(request.source=="driver_offer")"查看我的报价"else"查看乘客请求并报价")}
+                        else state.demands.firstOrNull {it.id==conversation.occurrence_id && it.status=="open"}?.let {d->TextButton(onClick={navigate("quote/${d.id}")}) {Text("回复搭载意向与报价")}}
+                    }
                 }
             }
             LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=list,contentPadding=PaddingValues(RideSpace.page),verticalArrangement=Arrangement.spacedBy(RideSpace.gap)) {

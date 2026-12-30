@@ -163,23 +163,27 @@ private fun shortLabel(label: String) = when (label) {
     AlertDialog(onDismissRequest = onDismiss, title = { Text(title) }, text = { Text(text) }, confirmButton = { TextButton(onClick = { onConfirm(); onDismiss() }) { Text("确认") } }, dismissButton = { TextButton(onClick = onDismiss) { Text("返回") } })
 }
 
-@Composable fun DriverProfile(user: User, trips: List<Trip>, onDismiss: () -> Unit) {
+@Composable fun DriverProfile(user: User, trips: List<Trip>, onDismiss: () -> Unit, acquaintanceAction: (@Composable () -> Unit)? = null) {
     val context = LocalContext.current
-    TaskPage(onDismissRequest = onDismiss, title = { Text(user.name) }, text = {
+    TaskPage(onDismissRequest = onDismiss, title = { Text(user.name) }, showFooter = false, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             StatusTag(user.driver_status)
+            Text("车辆情况", fontWeight = FontWeight.Bold)
             Text(user.vehicle.ifBlank { "尚无车辆信息" })
             if (user.contact_phone.isNotBlank()) SecondaryButton(onClick = { dial(context, user.contact_phone) }) { Text("电话联系 · ${user.contact_phone}") }
+            HorizontalDivider(color = Border)
             Text("未来行程", fontWeight = FontWeight.Bold)
             val schedule = trips.filter { it.driver_id == user.id }
             if (schedule.isEmpty()) Text("暂无公开行程", color = TextSecondary)
             schedule.take(8).forEach { Text("${it.date} · ${it.time_window}\n${it.origin} → ${it.destination} · 余 ${it.remaining} 座", style = MaterialTheme.typography.bodySmall) }
+            HorizontalDivider(color = Border)
             Text("认识的车主（${user.vouches.size} 位）", fontWeight = FontWeight.Bold)
             if (user.vouches.isEmpty()) Text("暂无公开认识记录", color = TextSecondary)
-            user.vouches.forEach { Text("${it.name}：${it.note}") }
+            user.vouches.forEach { Text("【${it.name}】：${it.note}") }
+            acquaintanceAction?.invoke()
             Text("熟人认证在已通过准入的车主之间互相确认，车辆准入由管理员审核。", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
         }
-    }, confirmButton = { TextButton(onClick = onDismiss) { Text("关闭") } })
+    })
 }
 
 fun dial(context: android.content.Context, phone: String) {

@@ -10,7 +10,7 @@ import androidx.compose.ui.unit.dp
 import cn.hometown.ride.data.*
 
 @Composable fun PassengerInviteDialog(t:Trip,d:Demand,state:RideState,vm:RideViewModel,close:()->Unit) {
-    var consent by remember {mutableStateOf(false)}
+    var consent by remember {mutableStateOf(true)}
     AlertDialog(onDismissRequest=close,title={Text("邀请 ${t.driver_name}")},text={Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
         Text("${d.date} · ${d.time_window} · ${d.people}人")
         Text("${d.origin} → ${d.destination}")
@@ -23,7 +23,7 @@ import cn.hometown.ride.data.*
 @Composable fun FutureInquiryDialog(driverId:Int,state:RideState,vm:RideViewModel,close:()->Unit) {
     val demands=state.myDemands.filter {it.status=="open"}
     var selected by remember {mutableStateOf<Int?>(null)}
-    var consent by remember {mutableStateOf(false)}
+    var consent by remember {mutableStateOf(true)}
     TaskPage(onDismissRequest=close,title={Text("询问未来安排")},text={Column(verticalArrangement=Arrangement.spacedBy(10.dp),modifier=Modifier.verticalScroll(rememberScrollState())) {
         if(demands.isEmpty())Text("先在找车首页发布一趟需求，再向车主询问。")
         demands.forEach {d->Row {

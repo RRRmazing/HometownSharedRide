@@ -3,6 +3,7 @@ package cn.hometown.ride.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -51,23 +52,20 @@ import cn.hometown.ride.data.*
     var saveChoice by remember { mutableStateOf(false) }
     val selectedDates = selectedDatesText.split(',').filter { it.isNotBlank() }.distinct().sorted()
     val linkedTrip = editTrip != null && (editTrip.return_of_id != null || state.myTrips.any { it.return_of_id == editTrip.id })
-    val linkedRouteChanged = linkedTrip && editTrip != null && (date != editTrip.date || time.trim() != editTrip.time_window || origin.trim() != editTrip.origin || destination.trim() != editTrip.destination)
+    val linkedRouteChanged = editTrip != null && linkedTrip && (date != editTrip.date || time.trim() != editTrip.time_window || origin.trim() != editTrip.origin || destination.trim() != editTrip.destination)
     val back:()->Unit={if(step>0)step-- else close()}
     BackHandler(onBack=back)
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(RideSpace.page),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.fillMaxSize().imePadding()) {
         PageBar(when { editTrip!=null->"编辑行程";editDemand!=null->"编辑需求";reuse!=null->if(returning)"返程需求" else "再来一单";driver->"发布行程";else->"发布需求" },back)
-        Text(if (step==1) "往返安排" else "路线与时间",style=MaterialTheme.typography.headlineMedium)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal=RideSpace.page).padding(bottom=RideSpace.page),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+        if(!driver)Text(if (step==1) "往返安排" else "路线与时间",style=MaterialTheme.typography.headlineMedium)
         if (user.isAdmin || (driver && !user.canDrive)) EmptyState("通过车主准入后可发布行程")
         else {
             if(step==0) {
                 if(driver) {
-                    Text("路线区域（圈）", style = MaterialTheme.typography.titleMedium)
-                    WrapRow {
-                        TextButton(onClick={regionTarget="origin"}) {Text("选择出发区域")}
-                        TextButton(onClick={regionTarget="destination"}) {Text("选择到达区域")}
-                    }
-                    Field("出发地（大致地点）",origin,{origin=it})
-                    Field("目的地（大致地点）",destination,{destination=it})
+                    Text("路线区域", style = MaterialTheme.typography.titleMedium)
+                    RegionInput("出发区域",origin) {regionTarget="origin"}
+                    RegionInput("到达区域",destination) {regionTarget="destination"}
                     if(editTrip!=null) {
                         DateField(date,{date=it})
                         if (editTrip.return_of_id != null || state.myTrips.any { it.return_of_id == editTrip.id }) Text("这趟行程已关联去程或回程：覆盖保存只能改座位数和备注；日期、时段或区域需先处理关联行程，或选择“另外发布”。", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
@@ -126,6 +124,7 @@ import cn.hometown.ride.data.*
             }
         }
     }
+    }
     preview?.let { items -> TaskPage(onDismissRequest={preview=null},title={Text("核对 ${items.size} 次出行")},text={
         Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(14.dp)) {
             items.forEach {Text("${it["date"]} · ${it["time_window"]}\n${placeTitle(it["pickup"].toString())} → ${placeTitle(it["dropoff"].toString())}")}
@@ -139,6 +138,15 @@ import cn.hometown.ride.data.*
             TextButton(onClick={saveChoice=false;vm.post("trips",mapOf("date" to date,"time_window" to time.trim(),"origin" to origin.trim(),"destination" to destination.trim(),"capacity" to people.toInt(),"note" to note.trim()),"已另行发布",close)},enabled=!state.busy){Text("另外发布")}
             ActionButton(onClick={saveChoice=false;vm.put("trips/${editTrip.id}",mapOf("date" to date,"time_window" to time.trim(),"origin" to origin.trim(),"destination" to destination.trim(),"capacity" to people.toInt(),"note" to note.trim()),"行程已修改",close)},enabled=!state.busy && !linkedRouteChanged){Text("覆盖保存")}
         }},dismissButton={TextButton(onClick={saveChoice=false}){Text("返回")}})
+}
+
+@Composable private fun RegionInput(label:String,value:String,choose:()->Unit) {
+    Surface(color=CardSurface,shape=MaterialTheme.shapes.small,border=BorderStroke(1.dp,Border),modifier=Modifier.fillMaxWidth().clickable(onClick=choose)) {
+        Row(Modifier.heightIn(min=RideSpace.searchHeight).padding(RideSpace.card),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(RideSpace.small)) {
+            Column(Modifier.weight(1f)) {Text(label,color=TextSecondary,style=MaterialTheme.typography.labelMedium);Text(value.ifBlank {"请选择"},color=if(value.isBlank())TextSecondary else TextPrimary)}
+            Icon(Icons.Outlined.ChevronRight,"选择$label",tint=TextSecondary)
+        }
+    }
 }
 
 @Composable private fun MultiDateCalendar(selected: List<String>, onToggle: (String) -> Unit) {

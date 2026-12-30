@@ -50,13 +50,26 @@ import java.util.UUID
     Column(Modifier.fillMaxSize()) {
         PageBar("对话",action={IconButton(onClick=vm::refreshConversations) {Icon(Icons.Outlined.Refresh,"刷新对话")}})
         LazyColumn(contentPadding=PaddingValues(RideSpace.page),verticalArrangement=Arrangement.spacedBy(RideSpace.gap)) {
-            if(state.conversations.isEmpty())item {EmptyState("暂无车主或乘客对话，可从搭载意向进入交流")}
-            items(state.conversations,key={it.id}) {c -> ConversationRow(c,state.busy,{open("chat/${c.id}")}) {vm.deleteConversation(c.id)} }
+            val incoming=state.transfers.filter {it.target_driver_id==state.user?.id && it.status=="pending"}
+            if(state.conversations.isEmpty() && state.vouchRequests.isEmpty() && incoming.isEmpty())item {EmptyState("暂无对话或待处理申请")}
+            items(state.vouchRequests,key={"familiar-${it.id}"}) {r->
+                ConversationRow(Conversation(id=-r.id,other_name="【${r.source_name}】",last_text=r.note,unread=1),state.busy,{open("familiar-request/${r.id}")},caption="申请熟人认证") {vm.post("vouches/${r.id}/ignore",success="已忽略熟人认证申请")}
+            }
+            items(incoming,key={"transfer-${it.id}"}) {tr->Surface(color=BrandSoft,shape=MaterialTheme.shapes.medium,modifier=Modifier.fillMaxWidth().clickable {open("handover/${tr.id}")}) {
+                Column(Modifier.padding(RideSpace.card),verticalArrangement=Arrangement.spacedBy(RideSpace.small)) {
+                    Text("乘客移交申请",style=MaterialTheme.typography.titleMedium)
+                    tr.source_driver_name?.takeIf {it.isNotBlank()}?.let {Text("【$it】发来乘客移交")}
+                    tr.passenger_name?.takeIf {it.isNotBlank()}?.let {Text("乘客：$it")}
+                    Text("${tr.date} · ${tr.people} 人 · ${tr.origin} → ${tr.destination}")
+                    Text(tr.note.ifBlank {"请核对后决定是否接收，原订单继续有效"},color=TextSecondary)
+                }
+            }}
+            items(state.conversations,key={"conversation-${it.id}"}) {c -> ConversationRow(c,state.busy,{open("chat/${c.id}")}) {vm.deleteConversation(c.id)} }
         }
     }
 }
 
-@Composable private fun ConversationRow(c:Conversation,busy:Boolean,open:()->Unit,delete:()->Unit) {
+@Composable private fun ConversationRow(c:Conversation,busy:Boolean,open:()->Unit,caption:String="${c.date} · ${c.origin} → ${c.destination}",delete:()->Unit) {
     var expanded by remember(c.id) {mutableStateOf(false)}
     var offset by remember(c.id) {mutableFloatStateOf(0f)}
     var settling by remember(c.id) {mutableStateOf<Job?>(null)}
@@ -66,18 +79,34 @@ import java.util.UUID
         expanded=target;settling?.cancel()
         settling=scope.launch {animate(offset,if(target)-width else 0f,animationSpec=tween(180)) {value,_->offset=value}}
     }
+    val remove:()->Unit={settle(false);delete()}
     Box(Modifier.fillMaxWidth().clipToBounds()) {
-        TextButton(onClick=delete,enabled=!busy && expanded,modifier=Modifier.align(Alignment.CenterEnd).width(80.dp).heightIn(min=64.dp)) {Text("删除",color=Danger)}
+        TextButton(onClick=remove,enabled=!busy && expanded,modifier=Modifier.align(Alignment.CenterEnd).width(80.dp).heightIn(min=64.dp)) {Text("删除",color=Danger)}
         Surface(shape=MaterialTheme.shapes.medium,color=CardSurface,modifier=Modifier.fillMaxWidth().graphicsLayer {translationX=offset}.testTag("conversation-${c.id}").semantics {
-            customActions=listOf(CustomAccessibilityAction("删除对话") {if(!busy)delete();!busy})
+            customActions=listOf(CustomAccessibilityAction("删除对话") {if(!busy)remove();!busy})
         }.pointerInput(c.id,busy,width) {
             if(!busy)detectHorizontalDragGestures(onDragStart={settling?.cancel()},onDragCancel={settle(expanded)},onDragEnd={settle(offset < -width*.35f)}) {change,amount->change.consume();offset=(offset+amount).coerceIn(-width,0f)}
         }) {
             Column(Modifier.clickable(enabled=!expanded,onClick=open).padding(RideSpace.card),verticalArrangement=Arrangement.spacedBy(RideSpace.small)) {
                 Row(verticalAlignment=Alignment.CenterVertically) {Text(c.other_name,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium);if(c.unread>0)Badge {Text(c.unread.toString())}}
-                Text("${c.date} · ${c.origin} → ${c.destination}",maxLines=2,color=TextSecondary)
+                Text(caption,maxLines=2,color=TextSecondary)
                 Text(c.last_text,maxLines=2)
             }
+        }
+    }
+}
+
+@Composable fun FamiliarRequestPage(request:VouchRequest,state:RideState,vm:RideViewModel,back:()->Unit) {
+    Column(Modifier.fillMaxSize()) {
+        PageBar("熟人认证申请",back)
+        Column(Modifier.weight(1f).padding(RideSpace.page),verticalArrangement=Arrangement.spacedBy(RideSpace.gap)) {
+            Text("【${request.source_name}】申请与你进行熟人认证",style=MaterialTheme.typography.titleLarge)
+            if(request.note.isNotBlank())Text(request.note)
+            Text("同意后，双方的公开主页会显示认识关系。",color=TextSecondary)
+        }
+        Row(Modifier.fillMaxWidth().padding(RideSpace.page), horizontalArrangement=Arrangement.spacedBy(RideSpace.gap)) {
+            OutlinedButton(onClick={vm.post("vouches/${request.id}/ignore",success="已忽略熟人认证申请",onSuccess=back)},enabled=!state.busy,modifier=Modifier.weight(1f)) {Text("忽略")}
+            ActionButton(onClick={vm.post("vouches/${request.id}/accept",success="已通过熟人认证",onSuccess=back)},enabled=!state.busy,modifier=Modifier.weight(1f)) {Text("同意")}
         }
     }
 }
@@ -88,7 +117,7 @@ import java.util.UUID
     Text(message.text)
     if(data.new_driver_name.isNotBlank())Text("新车主：${data.new_driver_name}",fontWeight=FontWeight.SemiBold)
     if(data.transfer_status=="pending")Text("等待新车主确认 · 原订单继续有效",color=TextSecondary)
-    if(data.transfer_status=="rejected")Text("新车主未接替 · 原订单继续有效",color=TextSecondary)
+    if(data.transfer_status=="rejected")Text("对方未接收移交 · 原订单继续有效",color=TextSecondary)
     if(data.transfer_status=="cancelled")Text("这次变更已取消",color=TextSecondary)
     if(data.event=="handover_accepted" && data.conversation_id!=null) {
         Text("请及时联系新车主",color=Brand)

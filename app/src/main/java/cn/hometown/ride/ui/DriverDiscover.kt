@@ -134,7 +134,7 @@ import kotlinx.coroutines.delay
 
 @Composable private fun PushDemandDialog(trip: Trip, demands: List<Demand>, state: RideState, vm: RideViewModel, close: () -> Unit) {
     var selectedId by remember { mutableStateOf(demands.firstOrNull()?.id) }
-    var share by remember {mutableStateOf(false)}
+    var share by remember {mutableStateOf(true)}
     TaskPage(onDismissRequest = close, title = { Text("推送我的需求") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("推送给 ${trip.driver_name} · ${trip.date} ${trip.time_window}")

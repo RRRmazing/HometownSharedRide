@@ -142,7 +142,7 @@ class Arrangement(BaseModel):
 
 class TransferCreate(BaseModel):
     target_trip_id: int
-    note: str = Field(default="", max_length=1000)
+    note: str = Field(default="", max_length=50)
 
 
 class TextBody(BaseModel):

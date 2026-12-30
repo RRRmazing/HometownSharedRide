@@ -20,7 +20,7 @@ fun quoteCents(value:String):Int? = runCatching {
 
 @Composable fun QuoteDialog(title:String,description:String,people:Int,state:RideState,initial:Int?=null,send:(Int)->Unit,close:()->Unit) {
     var price by remember {mutableStateOf(initial?.let {BigDecimal(it).movePointLeft(2).toPlainString()} ?: "")}
-    var consent by remember {mutableStateOf(false)}
+    var consent by remember {mutableStateOf(true)}
     TaskPage(onDismissRequest=close,title={Text(title)},text={Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
         Text(description);Text("本次合计 · $people 人",fontWeight=FontWeight.SemiBold)
         Field("本次总价（元）",price,{price=it})
@@ -33,7 +33,7 @@ fun quoteCents(value:String):Int? = runCatching {
 @Composable fun InquiryAction(kind:String,id:Int,state:RideState,vm:RideViewModel) {
     val context=LocalContext.current
     var show by remember {mutableStateOf(false)}
-    var consent by remember {mutableStateOf(false)}
+    var consent by remember {mutableStateOf(true)}
     var contact by remember {mutableStateOf<ContactInfo?>(null)}
     TextButton(onClick={show=true},enabled=!state.busy) {Text("询问 / 联系")}
     if(show)AlertDialog(onDismissRequest={show=false;contact=null;consent=false},title={Text(contact?.name ?: "询问对方")},text={Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -56,7 +56,6 @@ fun quoteCents(value:String):Int? = runCatching {
         if(i.status=="open")WrapRow {
             TextButton(onClick={vm.openConversation(i.id,open)},enabled=!state.busy) {Text("进入对话")}
             if(state.user?.isDriver==true) {
-                if(!i.date_flexible && !i.stale)TextButton(onClick={open("offer/${i.occurrence_id}")}) {Text("选择行程邀请")}
                 TextButton(onClick={open("quote/${i.occurrence_id}")}) {Text("修改报价")}
                 TextButton(onClick={vm.post("interests/${i.id}/withdraw",success="意愿已撤回")}) {Text("撤回")}
             } else {

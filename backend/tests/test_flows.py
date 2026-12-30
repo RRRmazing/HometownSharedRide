@@ -1,3 +1,4 @@
+from conftest import familiar
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from sqlalchemy import select
@@ -114,6 +115,7 @@ def test_transfer_updates_both_seat_ledgers(setup):
     t1, t2 = trip(s), trip(s, 4)
     a = apply(s, t1, demand(s)[0]["id"])
     c.post(f"/agreements/{a}/confirm", headers=h[3],json={"expected_price_cents":12000})
+    familiar(s)
     tr = c.post(f"/agreements/{a}/transfer", headers=h[3], json={"target_trip_id": t2, "note": "改由陈师傅从镇上接"})
     assert tr.status_code == 200, tr.text
     with s["factory"]() as db:
@@ -132,6 +134,7 @@ def test_transfer_insufficient_seats_preserves_original(setup):
     t1, t2 = trip(s), trip(s, 4, 1)
     a = apply(s, t1, demand(s)[0]["id"])
     c.post(f"/agreements/{a}/confirm", headers=h[3],json={"expected_price_cents":12000})
+    familiar(s)
     tr = c.post(f"/agreements/{a}/transfer", headers=h[3], json={"target_trip_id": t2}).json()["id"]
     c.post(f"/trips/{t2}/offline", headers=h[4], json={"name": "站外", "phone": "13900000000", "people": 1})
     assert c.post(f"/transfers/{tr}/accept", headers=h[4]).status_code == 409
@@ -167,9 +170,6 @@ def test_admin_admission_and_permissions(setup):
     assert c.get("/admin/users", headers=h[1]).status_code == 403
     assert c.post("/trips", headers=h[1], json={"date": s["date"], "time_window": "下午", "origin": "河源", "destination": "广州", "capacity": 3}).status_code == 403
     assert c.post("/drivers/apply", headers=h[1], json={"vehicle": "白色七座车", "evidence": "与管理员线下核查证件"}).status_code == 200
-    assert c.post("/admin/users/1/approve", headers=h[5]).status_code == 409
-    for i in (3, 4):
-        assert c.post("/drivers/1/vouch", headers=h[i], json={"text": "同村认识多年"}).status_code == 200
     assert c.post("/admin/users/1/approve", headers=h[5]).status_code == 200
     assert c.post("/admin/users/2/block", headers=h[5]).status_code == 200
     assert c.get("/trips", headers=h[2]).status_code == 403

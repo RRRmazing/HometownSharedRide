@@ -36,6 +36,7 @@ val Success = Color(0xFF28754F)
 val Attention = Color(0xFF4F72AA)
 val Danger = Color(0xFFBA1A1A)
 val DriverWarm = Color(0xFFA85A14)
+val PassengerSurfaces = listOf(BrandSoft, ReturnSurface, ButterSoft, LavenderSoft)
 
 object RideShape {
     val sheet = 28.dp
@@ -61,6 +62,10 @@ object RideSpace {
     const val composerExpandedFraction = .66f
     val routeStroke = 5.dp
     val deletionBorder = 3.dp
+    val searchHeight = 64.dp
+    val regionListHeight = 260.dp
+    val regionSearchHeight = 96.dp
+    val transferListHeight = 240.dp
 }
 
 object RideMotion {

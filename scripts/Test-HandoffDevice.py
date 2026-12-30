@@ -23,8 +23,13 @@ def main():
     parser.add_argument("--adb", required=True)
     parser.add_argument("--port", type=int, default=18013)
     parser.add_argument("--physical", action="store_true")
+    parser.add_argument("--class-name", default="cn.hometown.ride.HandoffDriverJourneyTest")
+    parser.add_argument("--output-name")
     args = parser.parse_args()
-    output = ROOT / "artifacts" / ("handoff-phone" if args.physical else "handoff-emulator")
+    output_name = args.output_name or ("handoff-phone" if args.physical else "handoff-emulator")
+    if not re.fullmatch(r"[a-zA-Z0-9_-]+",output_name):
+        raise ValueError("Invalid output name")
+    output = ROOT / "artifacts" / output_name
     output.mkdir(parents=True, exist_ok=True)
     adb = [args.adb, "-P", "5038", "-s", args.serial]
 
@@ -81,7 +86,7 @@ def main():
         run("reverse", f"tcp:{args.port}", f"tcp:{args.port}")
         reverse_created = True
         result = run("shell", "am", "instrument", "-w", "-e", "class",
-                     "cn.hometown.ride.HandoffDriverJourneyTest", "-e", "backendUrl",
+                     args.class_name, "-e", "backendUrl",
                      f"http://127.0.0.1:{args.port}/", "-e", "allowBackedUpDevice",
                      str(args.physical).lower(), f"{PACKAGE}.test/androidx.test.runner.AndroidJUnitRunner", timeout=420)
         text = result.decode(errors="replace")

@@ -115,7 +115,7 @@ private object VoicePlaybackSession {var owner:Any?=null;var stop:(()->Unit)?=nu
 
 @Composable fun DriverIntentComposer(d:Demand,state:RideState,vm:RideViewModel,back:()->Unit,open:(String)->Unit={}) {
     val existing=state.interests.find {it.occurrence_id==d.id && it.driver_id==state.user?.id}
-    val trips=state.myTrips.filter {it.date==d.date && it.status=="open" && it.remaining>=d.people}
+    val trips=if(d.date_flexible)emptyList()else state.myTrips.filter {it.date==d.date && it.status=="open" && it.remaining>=d.people}
     var tripId by remember(d.id) {mutableStateOf(existing?.trip_id ?: trips.singleOrNull()?.id)}
     LaunchedEffect(trips.map {it.id}) {
         if(trips.none {it.id==tripId})tripId=null
@@ -123,7 +123,7 @@ private object VoicePlaybackSession {var owner:Any?=null;var stop:(()->Unit)?=nu
     }
     var price by remember(d.id) {mutableStateOf(existing?.total_price_cents?.let {java.math.BigDecimal(it).movePointLeft(2).toPlainString()} ?: "")}
     var note by remember(d.id) {mutableStateOf(existing?.note.orEmpty())}
-    var consent by remember(d.id) {mutableStateOf(false)}
+    var consent by remember(d.id) {mutableStateOf(true)}
     var recording by remember {mutableStateOf(false)}
     var clips:List<IntentDraftVoice> by remember(d.id) {mutableStateOf<List<IntentDraftVoice>>(existing?.voices?.map {IntentDraftVoice(remoteId=it.id,durationMs=it.duration_ms)} ?: emptyList())}
     val requestKey=remember(d.id,price,note,clips,tripId) {java.util.UUID.randomUUID().toString()}
@@ -155,10 +155,10 @@ private object VoicePlaybackSession {var owner:Any?=null;var stop:(()->Unit)?=nu
     }
 }
 
-@Composable fun DriverIntentCard(i:Interest,open:()->Unit) {
+@Composable fun DriverIntentCard(i:Interest,passenger:Boolean=false,open:()->Unit) {
     Surface(shape=MaterialTheme.shapes.medium,color=CardSurface,modifier=Modifier.fillMaxWidth().padding(vertical=RideSpace.small).clickable(onClick=open)) {
         Column(Modifier.padding(RideSpace.card),verticalArrangement=Arrangement.spacedBy(RideSpace.small)) {
-            Row {Text(i.driver_name,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium);Text(priceText(i.total_price_cents),color=Brand,fontWeight=FontWeight.Bold)}
+            Row {Text(if(passenger)i.passenger_name else i.driver_name,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium);Text(priceText(i.total_price_cents),color=Brand,fontWeight=FontWeight.Bold)}
             Text("${i.date} · ${i.time_window} · ${i.people} 人")
             Text("${i.origin} → ${i.destination}")
             if(i.note.isNotBlank())Text(i.note,maxLines=2,color=TextSecondary)
@@ -169,14 +169,16 @@ private object VoicePlaybackSession {var owner:Any?=null;var stop:(()->Unit)?=nu
 }
 
 @Composable fun DriverIntentDetails(i:Interest,state:RideState,vm:RideViewModel,back:()->Unit,open:(String)->Unit) {
+    val own=state.user?.isDriver==true && i.driver_id==state.user.id
     Column(Modifier.fillMaxSize()) {
-        PageBar("车主搭载意向",back)
+        PageBar(if(own)"我的搭载意向"else"车主搭载意向",back)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(RideSpace.page),verticalArrangement=Arrangement.spacedBy(RideSpace.gap)) {
             Panel {Text("${i.date} · ${i.time_window} · ${i.people} 人");RouteLine(i.origin,i.destination)}
-            Text(i.driver_name,style=MaterialTheme.typography.titleMedium)
+            Text(if(own)i.passenger_name else i.driver_name,style=MaterialTheme.typography.titleMedium)
             Text(priceText(i.total_price_cents),style=MaterialTheme.typography.headlineLarge,color=Brand,fontWeight=FontWeight.Bold)
             if(i.stale)Text("需求已修改，需车主重新核对报价",color=Danger)
             ContactBlock(i.contact_phone,i.contact_wechat,{vm.openConversation(i.id,open)},!state.busy)
+            if(own && i.status=="open")TextButton(onClick={open("quote/${i.occurrence_id}")},enabled=!state.busy) {Text("调整意向与报价")}
             if(i.note.isNotBlank()) {Text("车主备注",style=MaterialTheme.typography.titleMedium);Text(i.note)}
             i.voices.forEachIndexed {index,v->VoicePlayerButton("语音 ${index+1} · ${(v.duration_ms+999)/1000}秒",vm.interestVoiceSource(i.id,v.id),Modifier.fillMaxWidth())}
             if(state.user?.isDriver==false && i.status=="open" && !i.date_flexible && !i.stale && i.total_price_cents!=null)ActionButton(onClick={vm.agreeIntent(i.id,i.total_price_cents,open)},enabled=!state.busy,modifier=Modifier.fillMaxWidth()) {Text("同意报价并约好")}

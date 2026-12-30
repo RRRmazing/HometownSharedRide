@@ -1,3 +1,4 @@
+from conftest import familiar
 from concurrent.futures import ThreadPoolExecutor
 from sqlalchemy import select
 from app.models import Trip, Agreement, Occurrence
@@ -24,6 +25,7 @@ def test_transfer_cannot_expose_selected_driver_only_demand(setup):
     o = demand(s, visibility="selected", selected=[3])[0]["id"]
     a = apply(s, t1, o)
     c.post(f"/agreements/{a}/confirm", headers=h[3],json={"expected_price_cents":12000})
+    familiar(s)
     tr = c.post(f"/agreements/{a}/transfer", headers=h[3], json={"target_trip_id": t2}).json()["id"]
     assert c.post(f"/transfers/{tr}/accept", headers=h[4]).status_code == 403
     with s["factory"]() as db:
@@ -49,6 +51,7 @@ def test_transfer_vs_cancellation_is_atomic(setup):
     t1, t2 = trip(s), trip(s, 4)
     a = apply(s, t1, demand(s)[0]["id"])
     c.post(f"/agreements/{a}/confirm", headers=h[3],json={"expected_price_cents":12000})
+    familiar(s)
     tr = c.post(f"/agreements/{a}/transfer", headers=h[3], json={"target_trip_id": t2}).json()["id"]
     with ThreadPoolExecutor(2) as pool:
         results = list(pool.map(lambda path: c.post(path[0], headers=h[path[1]]).status_code, [(f"/transfers/{tr}/accept", 4), (f"/agreements/{a}/cancel", 1)]))

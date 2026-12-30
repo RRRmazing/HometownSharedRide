@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.dp
 
 /** Full-page task content; navigation owns the page, with no modal window or card shell. */
 @Composable fun TaskPage(onDismissRequest: () -> Unit, title: @Composable () -> Unit, text: @Composable () -> Unit,
-                        confirmButton: @Composable () -> Unit = {}, dismissButton: @Composable () -> Unit = {}) {
+                        confirmButton: @Composable () -> Unit = {}, dismissButton: @Composable () -> Unit = {}, showFooter: Boolean = true) {
     BackHandler(onBack = onDismissRequest)
     Surface(Modifier.fillMaxSize(), color = Canvas) {
         Column(Modifier.fillMaxSize().imePadding()) {
@@ -37,11 +37,13 @@ import androidx.compose.ui.unit.dp
             }
             HorizontalDivider(color = Border)
             Box(Modifier.weight(1f).fillMaxWidth().padding(RideSpace.page)) { text() }
+            if(showFooter) {
             HorizontalDivider(color = Border)
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 dismissButton()
                 Spacer(Modifier.weight(1f))
                 confirmButton()
+            }
             }
         }
     }

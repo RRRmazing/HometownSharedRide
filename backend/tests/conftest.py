@@ -70,3 +70,12 @@ def apply(s, t, o, who=1):
     r = s["client"].post(f"/trips/{t}/applications", headers=s["headers"][who], json={"occurrence_id": o})
     assert r.status_code == 201, r.text
     return r.json()["id"]
+
+
+def familiar(s, first=3, second=4):
+    """Fixture: these two drivers have mutually accepted familiarity."""
+    from app.models import Vouch
+    from sqlalchemy import select
+    with s['factory'].begin() as db:
+        if not db.scalar(select(Vouch.id).where(Vouch.source_id==first,Vouch.target_id==second)):
+            db.add(Vouch(source_id=first,target_id=second,note="同村认识多年，已双方认证",status="accepted"))

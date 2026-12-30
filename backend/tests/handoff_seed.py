@@ -13,7 +13,8 @@ with SessionLocal.begin() as db:
         raise RuntimeError("Requires an empty test database")
     for phone, name, role in (("13800000001", "小谢", "passenger"),
                               ("13800000002", "刘建国", "driver"),
-                              ("13800000003", "盛开的花", "driver")):
+                              ("13800000003", "盛开的花", "driver"),
+                              ("13800000011", "周明远", "driver")):
         db.add(User(phone=phone, name=name, role=role,
                     driver_status="approved" if role == "driver" else "none",
                     vehicle="白色五座轿车 · 粤P · 尾号268" if role == "driver" else "",

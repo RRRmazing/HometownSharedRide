@@ -14,7 +14,5 @@ services:
         sync: false
       - key: AUTO_CREATE_TABLES
         value: "false"
-      - key: MIN_DRIVER_VOUCHES
-        value: "2"
       - key: AMAP_WEB_KEY
         sync: false

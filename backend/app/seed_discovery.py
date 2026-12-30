@@ -11,6 +11,7 @@ from .models import User, Trip, DemandGroup, Occurrence, Agreement, Post, Vouch,
 from .security import password_hash
 from .demo_wording import meeting_point, SEED_MARKER
 from .services import confirm
+from .demo_places import demo_region, demo_point
 
 TAG = '[丰富演示v1]'
 PASSWORD = 'hometown123'
@@ -70,12 +71,12 @@ def enrich(db):
         for j, offset in enumerate([1,2,3,5,7,10]):
             origin,dest,window,note=routes[(i+j//3)%len(routes)]
             status = 'paused' if (i==4 and j==1) else 'cancelled' if (i==6 and j==5) else 'open'
-            t=Trip(driver_id=driver.id, date=str(day+timedelta(days=offset)), time_window=window, origin=origin,destination=dest,capacity=[4,3,4,3,6,4,3,5][i], note=note, status=status)
+            t=Trip(driver_id=driver.id, date=str(day+timedelta(days=offset)), time_window=window, origin=demo_region(origin),destination=demo_region(dest),capacity=[4,3,4,3,6,4,3,5][i], note=note, status=status)
             db.add(t);db.flush();ts.append(t);all_trips.append(t)
         by_driver[driver.id]=ts
     def occurrence(owner, t, title, people=1, visibility='all'):
         group=DemandGroup(owner_id=owner.id, title=title);db.add(group);db.flush()
-        o=Occurrence(group_id=group.id, owner_id=owner.id, date=t.date,time_window=t.time_window,origin=t.origin,destination=t.destination,people=people,visibility=visibility,selected_drivers=[t.driver_id] if visibility=='selected' else [],pickup=meeting_point(t.origin),dropoff=meeting_point(t.destination))
+        o=Occurrence(group_id=group.id, owner_id=owner.id, date=t.date,time_window=t.time_window,origin=t.origin,destination=t.destination,people=people,visibility=visibility,selected_drivers=[t.driver_id] if visibility=='selected' else [],pickup=demo_point(t.origin),dropoff=demo_point(t.destination))
         db.add(o);db.flush();return o
     def agreement(t, owner, status, people=1, source='app'):
         o=occurrence(owner,t,'去'+t.destination.split(' · ')[0],people)
@@ -91,7 +92,7 @@ def enrich(db):
     for i,driver in enumerate(drivers):
         history_count=[8,5]+[v[3] for v in new_drivers]
         for n in range(history_count[i]):
-            r=routes[i];t=Trip(driver_id=driver.id,date=str(day-timedelta(days=n+2)),time_window=r[2],origin=r[0],destination=r[1],capacity=4,note='走高速，中途会在服务区休息一下。')
+            r=routes[i];t=Trip(driver_id=driver.id,date=str(day-timedelta(days=n+2)),time_window=r[2],origin=demo_region(r[0]),destination=demo_region(r[1]),capacity=4,note='走高速，中途会在服务区休息一下。')
             db.add(t);db.flush();agreement(t,guests[n%len(guests)],'completed')
     for i,driver in enumerate(drivers):
         t=by_driver[driver.id][0]
@@ -103,7 +104,7 @@ def enrich(db):
     agreement(by_driver[drivers[3].id][2],guests[0],'pending')
     for k,driver in enumerate(drivers[:2]):
         t=by_driver[driver.id][3]
-        a=Agreement(total_price_cents=(120+(t.id*7)%61)*100,trip_id=t.id,people=1,source='phone',status='confirmed',guest_name=['李叔','陈姨'][k],guest_phone=f'1390000090{k}',date=t.date,time_window=t.time_window,origin=t.origin,destination=t.destination,note='电话里已约好，到集合点前再联系。')
+        a=Agreement(total_price_cents=(120+(t.id*7)%61)*100,trip_id=t.id,people=1,source='phone',status='confirmed',guest_name=['李叔','陈姨'][k],guest_phone=f'1390000090{k}',date=t.date,time_window=t.time_window,origin=t.origin,destination=t.destination,pickup=demo_point(t.origin),dropoff=demo_point(t.destination),note='电话里已约好，到集合点前再联系。')
         db.add(a);t.reserved+=1
     # Keep the primary passenger at the three phone-retained demo cards.
     for i,owner in enumerate(guests): occurrence(owner,by_driver[drivers[(i+4)%8].id][4],'这周的出行',people=2 if i%2 else 1)

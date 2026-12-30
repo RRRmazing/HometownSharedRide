@@ -56,14 +56,13 @@ import cn.hometown.ride.data.User
                     }
                 }
                 Column(Modifier.padding(horizontal=24.dp),verticalArrangement=Arrangement.spacedBy(20.dp)) {
-                    Text(if(pending)"申请进度" else "三步成为车主",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+                    Text(if(pending)"申请进度" else "申请成为车主",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
                     AdmissionStep("01","填写车辆资料",if(pending)"已提交车辆与核查说明" else "车型、颜色及车辆核查方式",pending)
-                    AdmissionStep("02","提供认识依据","由已通过准入的车主提供认识依据",false)
-                    AdmissionStep("03","管理员核查","核查通过后，开通车主身份",false)
+                    AdmissionStep("02","管理员核查","管理员核查车辆资料后决定准入",false)
                     if(pending) {
                         HorizontalDivider(color=Border)
                         Text(user.vehicle,style=MaterialTheme.typography.bodyLarge)
-                        Text("认识依据与车辆资料由管理员核查",color=TextSecondary)
+                        Text("车辆资料由管理员核查，准入由管理员决定",color=TextSecondary)
                     }
                     if(user.driver_status=="rejected") Text("上次申请未通过，请核对资料后重新提交。",color=MaterialTheme.colorScheme.error)
                 }

@@ -1,0 +1,110 @@
+{
+  "verified_on": "2026-12-31",
+  "provider": "AMap inputtips: public transit POIs",
+  "places": {
+    "dongyuan": {
+      "id": "BV10825951",
+      "title": "东源汽车客运站(公交站)",
+      "address": "广东省河源市东源县",
+      "latitude": 23.803707,
+      "longitude": 114.743095,
+      "region": "广东省 · 河源市 · 东源县"
+    },
+    "panyu": {
+      "id": "BX10017858",
+      "title": "大学城南地铁站D口",
+      "address": "广东省广州市番禺区",
+      "latitude": 23.044178,
+      "longitude": 113.400913,
+      "region": "广东省 · 广州市 · 番禺区"
+    },
+    "tianhe": {
+      "id": "B0014047B8",
+      "title": "天河汽车客运站",
+      "address": "广东省广州市天河区 燕岭路633号(天河客运站地铁站B口步行110米)",
+      "latitude": 23.170997,
+      "longitude": 113.34213,
+      "region": "广东省 · 广州市 · 天河区"
+    },
+    "zijin": {
+      "id": "B02FA0OEGA",
+      "title": "河源粤运紫金汽车客运站",
+      "address": "广东省河源市紫金县 金山大道99号",
+      "latitude": 23.627643,
+      "longitude": 115.186848,
+      "region": "广东省 · 河源市 · 紫金县"
+    },
+    "longgang": {
+      "id": "BX09906605",
+      "title": "龙城广场地铁站D口",
+      "address": "广东省深圳市龙岗区",
+      "latitude": 22.717052,
+      "longitude": 114.253919,
+      "region": "广东省 · 深圳市 · 龙岗区"
+    },
+    "yuancheng": {
+      "id": "B0FFG3GYBE",
+      "title": "河源粤运汽车客运站",
+      "address": "广东省河源市源城区 大桥路6号",
+      "latitude": 23.737578,
+      "longitude": 114.691917,
+      "region": "广东省 · 河源市 · 源城区"
+    },
+    "huicheng": {
+      "id": "B0FFIYEBEG",
+      "title": "惠州市汽车客运站",
+      "address": "广东省惠州市惠城区 鹅岭南路71号",
+      "latitude": 23.064219,
+      "longitude": 114.395664,
+      "region": "广东省 · 惠州市 · 惠城区"
+    },
+    "longchuan": {
+      "id": "B02FA01Q55",
+      "title": "河源粤运龙川汽车客运站",
+      "address": "广东省河源市龙川县 东风路19号",
+      "latitude": 24.099411,
+      "longitude": 115.262879,
+      "region": "广东省 · 河源市 · 龙川县"
+    },
+    "baiyun": {
+      "id": "BX10017979",
+      "title": "嘉禾望岗地铁站B口",
+      "address": "广东省广州市白云区",
+      "latitude": 23.237603,
+      "longitude": 113.289399,
+      "region": "广东省 · 广州市 · 白云区"
+    },
+    "lianping": {
+      "id": "B0FFH9ASLN",
+      "title": "河源粤运连平汽车客运站(西南门)",
+      "address": "广东省河源市连平县 河源粤运连平汽车客运站",
+      "latitude": 24.366678,
+      "longitude": 114.491417,
+      "region": "广东省 · 河源市 · 连平县"
+    },
+    "zengcheng": {
+      "id": "BX10024396",
+      "title": "新塘地铁站D2口",
+      "address": "广东省广州市增城区",
+      "latitude": 23.130906,
+      "longitude": 113.604832,
+      "region": "广东省 · 广州市 · 增城区"
+    },
+    "heping": {
+      "id": "B02FA01R0Q",
+      "title": "和平汽车客运站",
+      "address": "广东省河源市和平县 东山路164号",
+      "latitude": 24.436424,
+      "longitude": 114.938191,
+      "region": "广东省 · 河源市 · 和平县"
+    },
+    "longhua": {
+      "id": "BX10018439",
+      "title": "清湖地铁站C1口",
+      "address": "广东省深圳市龙华区",
+      "latitude": 22.663539,
+      "longitude": 114.036074,
+      "region": "广东省 · 深圳市 · 龙华区"
+    }
+  }
+}

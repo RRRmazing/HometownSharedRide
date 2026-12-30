@@ -55,12 +55,12 @@ import cn.hometown.ride.data.*
                 state.adminUsers.forEach { member -> Panel {
                     Text("${member.name} · #${member.id}", fontWeight = FontWeight.Bold)
                     Text(member.phone)
-                    Tag("${statusText(member.driver_status)} · 认识依据 ${member.vouch_count}")
+                    StatusTag(member.driver_status)
                     if (member.vehicle.isNotBlank()) Text(member.vehicle)
                     if (member.vehicle_evidence.isNotBlank()) Text("车辆核查说明：${member.vehicle_evidence}")
                     if (member.id != user.id) {
                         if (member.driver_status == "pending") WrapRow {
-                            ActionButton(onClick = { confirmation = "确认你已核查车辆资料与认识依据，通过 ${member.name} 的车主准入？" to { vm.post("admin/users/${member.id}/approve", success = "已通过车主准入") } }, enabled = !state.busy) { Text("通过准入") }
+                            ActionButton(onClick = { confirmation = "确认你已核查车辆资料，通过 ${member.name} 的车主准入？" to { vm.post("admin/users/${member.id}/approve", success = "已通过车主准入") } }, enabled = !state.busy) { Text("通过准入") }
                             TextButton(onClick = { vm.post("admin/users/${member.id}/reject", success = "已退回申请") }, enabled = !state.busy) { Text("退回申请") }
                         }
                         TextButton(onClick = { val action = if (member.blocked) "unblock" else "block"; confirmation = "${if (member.blocked) "恢复" else "停用"} ${member.name} 的账号？" to { vm.post("admin/users/${member.id}/$action", success = "账号状态已更新") } }, enabled = !state.busy) { Text(if (member.blocked) "恢复账号" else "停用账号") }
@@ -79,34 +79,10 @@ import cn.hometown.ride.data.*
                     } else {
                         Text(user.vehicle.ifBlank { "暂无车辆资料" })
                         Text(user.vehicle_evidence.ifBlank { "暂无车辆核查说明" })
-                        Text(if (user.canDrive) "你已可以发布行程、承接需求和为认识的车主提供依据。" else "当前准入不可用，请联系管理员；账号仍为车主身份。")
+                        Text(if (user.canDrive) "你已可以发布出行计划和承接需求。" else "当前准入不可用，请联系管理员；账号仍为车主身份。")
                     }
                 }
-                if (user.canDrive) {
-                    Text("熟人认证", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    val relations = state.acquaintances.associateBy { it.user_id }
-                    val known = state.drivers.filter { it.id != user.id }
-                    if (known.isEmpty()) EmptyState("暂无其他已通过准入的车主。")
-                    known.forEach { other -> Panel {
-                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Column(Modifier.weight(1f)) { Text(other.name, fontWeight = FontWeight.Bold); Text(other.vehicle, color = TextSecondary, style = MaterialTheme.typography.bodySmall) }
-                            when (relations[other.id]?.status) {
-                                "accepted" -> Tag("已认识", Success)
-                                "sent" -> Tag("已申请，等待同意", Attention)
-                                "incoming" -> Tag("待你处理", Attention)
-                                else -> TextButton(onClick = { onVouch(other) }, enabled = !state.busy) { Text("申请认识") }
-                            }
-                        }
-                        relations[other.id]?.note?.takeIf { it.isNotBlank() }?.let { Text(it, color = TextSecondary, style = MaterialTheme.typography.bodySmall) }
-                    } }
-                    Text("待加入的车主", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    if (state.candidates.isEmpty()) EmptyState("暂无待审核车主。")
-                    state.candidates.forEach { candidate -> Panel {
-                        Text(candidate.name, fontWeight = FontWeight.Bold)
-                        Text(candidate.vehicle)
-                        TextButton(onClick = { onVouch(candidate) }) { Text("我认识这位车主") }
-                    } }
-                }
+
             }
             else -> {
                 MenuRow("在订单中提供联系方式") { openContact() }
@@ -125,13 +101,26 @@ import cn.hometown.ride.data.*
 
 @Composable fun VouchPage(target: User, state: RideState, vm: RideViewModel, close: () -> Unit) {
     var note by rememberSaveable { mutableStateOf("") }
-    val acquaintance = target.canDrive
-    TaskPage(onDismissRequest = close, title = { Text(if (acquaintance) "申请熟人认证" else "认识依据") }, text = {
+    TaskPage(onDismissRequest = close, title = { Text("申请熟人认证") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(target.name, style = MaterialTheme.typography.headlineSmall)
             Text(target.vehicle, color = TextSecondary)
-            Field(if (acquaintance) "认识说明" else "认识依据", note, { note = it }, lines = 4)
-            Text(if (acquaintance) "发送后对方会在系统消息中同意或拒绝，同意后双方主页会显示认识关系。" else "说明如何认识对方，例如同村或曾一起出行。", color = TextSecondary)
+            Field("认识说明", note, { note = it }, lines = 4)
+            Text("申请会出现在对方的对话列表，同意后双方主页会显示认识关系。", color = TextSecondary)
         }
-    }, confirmButton = { ActionButton(onClick = { vm.post("drivers/${target.id}/vouch", mapOf("text" to note), if (acquaintance) "熟人认证申请已发送，等待对方同意" else "认识依据已记录", close) }, enabled = !state.busy && note.isNotBlank()) { Text(if (acquaintance) "发送申请" else "提交认识依据") } }, dismissButton = { TextButton(onClick = close) { Text("返回") } })
+    }, confirmButton = { ActionButton(onClick = { vm.post("drivers/${target.id}/vouch", mapOf("text" to note), "熟人认证申请已发送，等待对方同意", close) }, enabled = !state.busy && note.isNotBlank()) { Text("发送申请") } }, dismissButton = { TextButton(onClick = close) { Text("返回") } })
+}
+
+
+@Composable fun FamiliarDriversPage(state: RideState, back: () -> Unit, openProfile: (Int) -> Unit) {
+    val known = state.acquaintances.filter { it.status == "accepted" }.distinctBy { it.user_id }
+    Column(Modifier.fillMaxSize()) {
+        PageBar("熟人车主列表", back)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(RideSpace.page), verticalArrangement = Arrangement.spacedBy(RideSpace.gap)) {
+            if (known.isEmpty()) EmptyState("暂无已认证的熟悉车主")
+            known.forEach { other ->
+                MenuRow("【${other.name}】", other.vehicle) { openProfile(other.user_id) }
+            }
+        }
+    }
 }

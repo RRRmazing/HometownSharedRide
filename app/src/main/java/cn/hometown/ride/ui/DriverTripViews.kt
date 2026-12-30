@@ -11,6 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -34,6 +35,7 @@ private fun corridorKey(t: Trip): String = listOf(t.origin, t.destination).sorte
                 FilterChip(selected = view == "time", onClick = { view = "time" }, label = { Text("时间视角") })
                 FilterChip(selected = view == "place", onClick = { view = "place" }, label = { Text("地点视角") })
                 Spacer(Modifier.weight(1f))
+                IconButton(onClick={open("publish")},enabled=!state.busy) {Icon(Icons.Outlined.Add,"发布新行程")}
                 IconButton(onClick = vm::refresh, enabled = !state.busy) { Icon(Icons.Outlined.Refresh, "刷新行程") }
             }
         }

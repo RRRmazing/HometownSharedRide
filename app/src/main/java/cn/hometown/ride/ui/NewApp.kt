@@ -91,7 +91,7 @@ import cn.hometown.ride.BuildConfig
                     launchSingleTop = true
                 } },
                 icon = {
-                    val dot = (route=="dialogs" && state.conversations.any {it.unread>0}) || (route=="me" && (state.vouchRequests.isNotEmpty() || state.notices.any {!it.read}))
+                    val dot = (route=="dialogs" && (state.conversations.any {it.unread>0} || state.vouchRequests.isNotEmpty() || state.transfers.any {it.status=="pending" && it.target_driver_id==user.id})) || (route=="me" && state.notices.any {!it.read})
                     if (dot) BadgedBox(badge = { Badge() }) { Icon(icons[i], null) } else Icon(icons[i], null)
                 },
                 colors = NavigationBarItemDefaults.colors(indicatorColor = androidx.compose.ui.graphics.Color.Transparent),
@@ -141,26 +141,27 @@ import cn.hometown.ride.BuildConfig
                         vm.post("drivers/apply",mapOf("vehicle" to vehicle,"evidence" to evidence),"申请已提交，请联系管理员核查")
                     } else Column { PageBar("车辆与准入", back); MeScreen(state, vm, 1, true, onVouch = { open("vouch/${it.id}") }) }
                 }
-                composable("vouch/{id}") { e -> val id = e.arguments?.getString("id")?.toIntOrNull(); (state.candidates.find { it.id == id } ?: state.drivers.find { it.id == id })?.let { VouchPage(it, state, vm, back) } ?: MissingPage(back) }
+                composable("familiar-drivers") { FamiliarDriversPage(state, back) { open("profile/$it") } }
+                composable("vouch/{id}") { e -> val id = e.arguments?.getString("id")?.toIntOrNull(); state.drivers.find { it.id == id }?.let { VouchPage(it, state, vm, back) } ?: MissingPage(back) }
                 composable("messages") { SystemMessagesPage(state, vm, back) }
                 composable("members") { Column { PageBar("成员管理", back); LazyColumn { items(state.adminUsers, key = { it.id }) { member -> MenuRow(member.name, "${member.phone} · ${statusText(member.driver_status)}") { open("member/${member.id}") } } } } }
                 composable("member/{id}") { e ->
                     val member = state.adminUsers.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }
                     Column { PageBar(member?.name ?: "成员资料", back); if (member != null) MeScreen(state.copy(adminUsers = listOf(member)), vm, 1, true) }
                 }
-                composable("profile/{id}") { e -> ProfilePage(e.arguments?.getString("id")?.toIntOrNull() ?: 0, state, vm, back) }
+                composable("profile/{id}") { e -> ProfilePage(e.arguments?.getString("id")?.toIntOrNull() ?: 0, state, vm, back, open) }
                 composable("trip/{id}") { e -> state.trips.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { TripDetails(it, state, vm, back, open) } ?: MissingPage(back) }
                 composable("apply/{id}") { e -> state.trips.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { TripDialog(it, state, vm, initialPeople = people, initialPickup = origin, initialDropoff = destination, close = back) } ?: MissingPage(back) }
                 composable("chat/{id}") {e-> ChatPage(e.arguments?.getString("id")?.toIntOrNull() ?: 0,state,vm,back,open)}
                 composable("interest/{id}") { e -> state.interests.find {it.id==e.arguments?.getString("id")?.toIntOrNull()}?.let {DriverIntentDetails(it,state,vm,back,open)} ?: MissingPage(back) }
                 composable("quote/{id}") { e -> state.demands.find {it.id==e.arguments?.getString("id")?.toIntOrNull()}?.let {DriverIntentComposer(it,state,vm,back,open)} ?: MissingPage(back) }
-                composable("offer/{id}") { e -> state.demands.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { DemandOfferDialog(it, state, vm, back) } ?: MissingPage(back) }
                 composable("ride/{id}") { e -> state.agreements.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { AgreementDetails(it, state, vm, back, open) } ?: MissingPage(back) }
                 composable("roster/{id}") { e -> state.myTrips.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { DriverRoster(it, state, vm, back, open) } ?: MissingPage(back) }
+                composable("trip-order/{id}") { e -> state.myTrips.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { DriverRoster(it, state, vm, back, open,orderMode=true) } ?: MissingPage(back) }
                 composable("offline/{id}") { e -> state.myTrips.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { OfflineDialog(it, state, vm, back) } ?: MissingPage(back) }
-                composable("arrange/{id}") { e -> state.agreements.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { ArrangementDialog(it, state, vm, back) } ?: MissingPage(back) }
                 composable("transfer/{id}") { e -> state.agreements.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { TransferDialog(it, state, vm, back) } ?: MissingPage(back) }
                 composable("handover/{id}") { e -> state.transfers.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { HandoverPage(it, state, vm, back) } ?: MissingPage(back) }
+                composable("familiar-request/{id}") { e -> state.vouchRequests.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { FamiliarRequestPage(it,state,vm,back) } ?: MissingPage(back) }
                 composable("calendar") { PlanCalendar(state, vm, back, open) }
                 composable("history/{id}") { e -> HistoryPage(e.arguments?.getString("id")?.toIntOrNull() ?: 0, state, vm, back) }
                 composable("demand/{id}") { e -> state.myDemands.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { DemandDetails(it, state, vm, back, open) } ?: MissingPage(back) }
@@ -192,27 +193,29 @@ import cn.hometown.ride.BuildConfig
 @Composable private fun MissingPage(back: () -> Unit) { Column { PageBar("记录已更新", back); EmptyState("记录暂不可见，请返回后刷新") } }
 
 @Composable private fun DiscoveryResults(state: RideState, vm: RideViewModel, driver: Boolean, origin: String, setOrigin: (String) -> Unit, destination: String, setDestination: (String) -> Unit, date: String, setDate: (String) -> Unit, open: (String) -> Unit, minPeople: Int = 1) {
-    var showCars by rememberSaveable { mutableStateOf(!driver) }
+    val showCars = !driver
     var filters by rememberSaveable { mutableStateOf(false) }
     var filterDate by rememberSaveable { mutableStateOf(!driver) }
+    var propertyName by rememberSaveable {mutableStateOf(DemandFilterProperty.ORIGIN.name)}
+    var filterValue by rememberSaveable {mutableStateOf("")}
+    val property=DemandFilterProperty.valueOf(propertyName)
     // Precise passenger pickup points cannot be substring-matched to public coarse routes.
     val trips = state.trips.filter { it.remaining >= minPeople && (!filterDate || it.date == date) && (!driver || (it.origin.contains(origin) && it.destination.contains(destination))) }
-    val demands = state.demands.filter { (!filterDate || it.date == date || (it.date_flexible && date >= it.date && date <= it.date_end)) && (!driver || (it.origin.contains(origin) && it.destination.contains(destination))) }
+    val demands = if(driver)filterDriverDemands(state.demands,property,filterValue)else state.demands
     Column(Modifier.fillMaxSize()) {
-        if (driver) PageBar("找乘客", action = { IconButton(onClick = { open("publish") }) { Icon(Icons.Outlined.Add, "发布车主行程") } })
-        if (driver) Choices(listOf("找乘客", "车主行程"), if (showCars) 1 else 0) { showCars = it == 1 }
+        if(driver)Box(Modifier.padding(horizontal=RideSpace.page,vertical=RideSpace.small)) {DriverDemandFilters(property,filterValue,{propertyName=it.name;filterValue=""},{filterValue=it})}
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(if (showCars) "候选行程 · ${trips.size}" else "可见需求 · ${demands.size}", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
             IconButton(onClick = vm::refresh, enabled = !state.busy) { Icon(Icons.Outlined.Refresh, "刷新列表") }
-            TextButton(onClick = { filters = !filters }) { Text("筛选") }
+            if(driver)TextButton(onClick={propertyName=DemandFilterProperty.ORIGIN.name;filterValue=""}) {Text("清除筛选")}
+            else TextButton(onClick = { filters = !filters }) { Text("筛选") }
         }
         if (!driver) Text("${if (filterDate) date else "全部日期"} · $minPeople 人同行", Modifier.padding(horizontal = 20.dp, vertical = 8.dp), color = TextSecondary)
         if (!driver) Text("按日期和余座展示，具体路线请与车主核对", Modifier.padding(horizontal = 20.dp, vertical = 8.dp), color = TextSecondary)
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)) {
-            if (filters) item {
-                if (driver) { Field("出发路线关键词（选填）", origin, setOrigin); Field("到达路线关键词（选填）", destination, setDestination) }
+            if (filters && !driver) item {
                 DateField(date, { setDate(it); filterDate = true })
-                TextButton(onClick = { if (driver) { setOrigin(""); setDestination("") }; filterDate = false }) { Text("清除筛选") }
+                TextButton(onClick = { filterDate = false }) { Text("清除筛选") }
             }
             if (showCars) {
                 if (trips.isEmpty()) item { EmptyState("暂无合适行程") }
@@ -234,18 +237,16 @@ import cn.hometown.ride.BuildConfig
                 if (demands.isEmpty()) item { EmptyState("暂无可见需求") }
                 items(demands, key = { it.id }) { d ->
                     Column(Modifier.fillMaxWidth().padding(vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row { Text(d.date, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium); Text("${d.people} 人 · ${rideModeLabel(d.ride_mode)}") }
-                        Text("${d.origin} → ${d.destination}", style = MaterialTheme.typography.bodyLarge)
+                        Row { Text(if(d.date_flexible)"${d.date} 至 ${d.date_end}" else d.date, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium); Text("${d.people} 人 · ${rideModeLabel(d.ride_mode)}") }
+                        RouteLine(d.origin,d.destination)
                         Text("${d.passenger_name} · ${d.time_window}", color = TextSecondary)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            ActionButton(onClick = { open("offer/${d.id}") }, enabled = !state.busy && state.user?.canDrive == true) { Text("选择行程承接") }
-                            TextButton(onClick = { open("quote/${d.id}") }, modifier=Modifier.semantics {contentDescription="为${d.origin}到${d.destination}报价"}, enabled = !state.busy && state.user?.canDrive == true) { Text("报价并表示意愿") }
+                            ActionButton(onClick = { open("quote/${d.id}") }, modifier=Modifier.semantics {contentDescription="为${d.origin}到${d.destination}报价"}, enabled = !state.busy && state.user?.canDrive == true) { Text("报价并发送意向") }
                         }
                     }; HorizontalDivider(color = Border)
                 }
             }
         }
-        if(driver)TextButton(onClick = { open("publish") }, modifier = Modifier.fillMaxWidth()) { Text("发布车主行程") }
     }
 }
 
@@ -259,7 +260,7 @@ import cn.hometown.ride.BuildConfig
             Text("行程 #${trip.id}", color = TextSecondary, style = MaterialTheme.typography.labelMedium)
             RouteLine(trip.origin, trip.destination)
             Tag("余 ${trip.remaining} 座", Success)
-            MenuRow(trip.driver_name, "查看车主与认识依据") { open("profile/${trip.driver_id}") }
+            MenuRow(trip.driver_name, "查看车主资料与熟人认证") { open("profile/${trip.driver_id}") }
             if (trip.note.isNotBlank()) Text(trip.note)
             Text("公开路线概况", style = MaterialTheme.typography.titleMedium)
             if (state.routeTripId != trip.id && !state.busy) Text("路线暂未载入，可点右上角刷新", color = TextSecondary)
@@ -302,6 +303,7 @@ import cn.hometown.ride.BuildConfig
                 if(user.isPassenger)AccountMenu("社区留言",Icons.Outlined.Forum) {open("community")}
                 if(user.isAdmin)AccountMenu("成员管理",Icons.Outlined.ManageAccounts,"${state.adminUsers.count {it.driver_status=="pending"}} 位待审核") {open("members")}
                 else if(user.isDriver) AccountMenu("车辆与准入",Icons.Outlined.DirectionsCar) {open("admission")}
+                if(user.isDriver) AccountMenu("熟人车主列表",Icons.Outlined.People) {open("familiar-drivers")}
                 val messageCount = state.vouchRequests.size + state.notices.count { !it.read }
                 AccountMenu("系统消息",Icons.Outlined.Notifications,if(messageCount>0)"$messageCount 条待查看" else "") {open("messages")}
                 AccountMenu("账号",Icons.Outlined.Settings,user.phone) {open("account")}
@@ -327,11 +329,20 @@ import cn.hometown.ride.BuildConfig
     }
 }
 
-@Composable private fun ProfilePage(id: Int, state: RideState, vm: RideViewModel, back: () -> Unit) {
+@Composable private fun ProfilePage(id: Int, state: RideState, vm: RideViewModel, back: () -> Unit, open: (String) -> Unit) {
     var requested by remember(id) { mutableStateOf(false) }
     LaunchedEffect(id, state.busy) { if (!state.busy && !requested) { requested = true; vm.profile(id) } }
     val profile = state.profile?.takeIf { it.id == id }
-    if (profile != null) DriverProfile(profile, state.trips, back)
+    if (profile != null) DriverProfile(profile, state.trips, back) {
+        if(state.user?.canDrive==true && id!=state.user.id && profile.canDrive) {
+            when(state.acquaintances.firstOrNull {it.user_id==id}?.status) {
+                "accepted" -> Tag("已通过熟人认证",Success)
+                "sent" -> Tag("熟人认证申请已发送")
+                "incoming" -> TextButton(onClick={state.vouchRequests.firstOrNull {it.source_id==id}?.let {open("familiar-request/${it.id}")}}) {Text("处理熟人认证申请")}
+                else -> TextButton(onClick={open("vouch/$id")}) {Text("申请熟人认证")}
+            }
+        }
+    }
     else Column(Modifier.fillMaxSize()) {
         PageBar("公开主页", back)
         if (state.busy) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }

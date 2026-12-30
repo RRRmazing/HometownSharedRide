@@ -13,8 +13,6 @@ from conftest import trip, demand, apply
 def candidate(s):
     c, h = s['client'], s['headers']
     assert c.post('/drivers/apply', headers=h[1], json={'vehicle': '白色商务车', 'evidence': '线下核查人与车辆资料'}).status_code == 200
-    for driver in (3, 4):
-        assert c.post('/drivers/1/vouch', headers=h[driver], json={'text': '同村认识多年'}).status_code == 200
 
 
 def test_conversion_is_exclusive_and_old_session_gets_new_role(setup):

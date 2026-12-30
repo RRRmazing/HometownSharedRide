@@ -38,11 +38,11 @@ def test_acquaintance_reject_can_be_requested_again(setup):
     assert any(x["user_id"] == 4 and x["status"] == "sent" for x in c.get("/vouches/acquaintances", headers=h[3]).json())
 
 
-def test_pending_applicant_vouch_still_counts_for_admission(setup):
+def test_familiarity_is_only_between_approved_drivers_and_admin_decides_admission(setup):
     s = setup; c, h = s["client"], s["headers"]
     r = c.post("/drivers/apply", headers=h[1], json={"vehicle": "粤P 12345 白色轿车", "evidence": "行驶证与本人身份证"})
     assert r.status_code == 200, r.text
     assert c.post("/drivers/3/vouch", headers=h[2], json={"text": "不是车主不能给依据"}).status_code == 403
-    assert c.post("/drivers/1/vouch", headers=h[3], json={"text": "同村，认识多年"}).json()["status"] == "accepted"
-    assert c.post("/drivers/1/vouch", headers=h[4], json={"text": "一起跑过车"}).json()["status"] == "accepted"
+    assert c.post("/drivers/1/vouch", headers=h[3], json={"text": "同村，认识多年"}).status_code == 400
     assert c.post("/admin/users/1/approve", headers=h[5]).status_code == 200
+    assert c.post("/drivers/1/vouch", headers=h[3], json={"text": "同村，认识多年"}).json()["status"] == "pending"

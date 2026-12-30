@@ -4,107 +4,92 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import cn.hometown.ride.data.*
 
-/** Driver order workbench: incoming passenger requests, quoted offers waiting, and confirmed orders. */
+@Composable fun PassengerStrip(a: Agreement, index: Int, open: () -> Unit) {
+    Surface(color=PassengerSurfaces[index % PassengerSurfaces.size],shape=MaterialTheme.shapes.small,
+        modifier=Modifier.fillMaxWidth().clickable(onClick=open)) {
+        Row(Modifier.heightIn(min=RideSpace.control).padding(RideSpace.card),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(RideSpace.small)) {
+            Text(a.passenger_name,Modifier.weight(1f),fontWeight=FontWeight.SemiBold)
+            Text("${a.people} 人",color=TextSecondary)
+            Icon(Icons.Outlined.ChevronRight,null,tint=TextSecondary)
+        }
+    }
+}
+
+@Composable fun PassengerListCard(t: Trip, state: RideState, open: (String) -> Unit) {
+    val passengers=state.agreements.filter {it.trip_id==t.id && it.status=="confirmed"}.sortedBy {it.id}
+    Surface(color=CardSurface,shape=MaterialTheme.shapes.medium,modifier=Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(RideSpace.card),verticalArrangement=Arrangement.spacedBy(RideSpace.small)) {
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Text("乘客列表",Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
+                Text("余 ${t.remaining} 座",color=Brand)
+            }
+            passengers.forEachIndexed {index,a->PassengerStrip(a,index) {open("ride/${a.id}")}}
+            if(passengers.isEmpty())Text("还没有约好的乘客",color=TextSecondary)
+            if(t.status=="open" && t.remaining>0)TextButton(onClick={open("offline/${t.id}")},enabled=!state.busy,modifier=Modifier.fillMaxWidth()) {Text("+ APP外的乘客")}
+        }
+    }
+}
+
+/** Only agreed passengers belong in active orders; requests live in dialogues. */
 @Composable fun DriverOrdersTab(state: RideState, vm: RideViewModel, open: (String) -> Unit, modifier: Modifier = Modifier) {
-    var quoting by remember { mutableStateOf<Agreement?>(null) }
-    val myTrips = remember(state.myTrips) { state.myTrips.map { it.id }.toSet() }
-    val transfers = state.transfers.filter { it.status == "pending" && it.target_driver_id == state.user?.id }.sortedBy { it.date }
-    val requests = state.agreements.filter { it.trip_id in myTrips && it.status == "pending" && it.source != "driver_offer" && !it.driver_ignored }.sortedBy { it.date }
-    val offers = state.agreements.filter { it.trip_id in myTrips && it.status == "pending" && it.source == "driver_offer" && !it.driver_ignored }.sortedBy { it.date }
-    val orders = state.agreements.filter { it.trip_id in myTrips && it.status in listOf("confirmed", "completed") }
-        .sortedWith(compareBy<Agreement> { it.status == "completed" }.thenBy { it.date }.thenBy { it.id })
-    LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(bottom = 24.dp)) {
-        if (transfers.isNotEmpty()) {
-            item { OrderSection("待接收的接替", transfers.size) }
-            items(transfers, key = { "tr-${it.id}" }) { tr ->
-                Surface(shape = MaterialTheme.shapes.medium, color = CardSurface, modifier = Modifier.fillMaxWidth().padding(horizontal = RideSpace.page, vertical = RideSpace.small).clickable { open("handover/${tr.id}") }) {
-                    Column(Modifier.padding(RideSpace.card), verticalArrangement = Arrangement.spacedBy(RideSpace.small)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("${tr.date} · ${tr.people} 人", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                            Tag("等待你确认接替", Attention)
-                        }
-                        Text("${tr.origin} → ${tr.destination}")
-                        if (tr.note.isNotBlank()) Text(tr.note, color = TextSecondary)
-                        Text("对方确认前原订单继续有效，点按查看并处理", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-                    }
+    val tripIds=state.agreements.filter {it.status=="confirmed"}.map {it.trip_id}.toSet()
+    val trips=state.myTrips.filter {it.id in tripIds}.sortedBy {it.date+it.time_window}
+    LazyColumn(modifier.fillMaxWidth(),contentPadding=PaddingValues(RideSpace.page),verticalArrangement=Arrangement.spacedBy(RideSpace.gap)) {
+        if(trips.isEmpty())item {EmptyState("暂无有效订单，约好后会在这里显示乘客列表")}
+        items(trips,key={it.id}) {t->Surface(color=CardSurface,shape=MaterialTheme.shapes.medium,modifier=Modifier.fillMaxWidth().clickable {open("trip-order/${t.id}")}) {
+            Column(Modifier.padding(RideSpace.card),verticalArrangement=Arrangement.spacedBy(RideSpace.gap)) {
+                Text("${t.date} · ${t.time_window}",style=MaterialTheme.typography.titleMedium)
+                RouteLine(t.origin,t.destination)
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    Text("已约 ${t.reserved} 人 · 余 ${t.remaining} 座",Modifier.weight(1f),color=TextSecondary)
+                    Text("查看乘客列表",color=Brand)
+                    Icon(Icons.Outlined.ChevronRight,null,tint=Brand)
                 }
             }
-        }
-        item { OrderSection("乘客请求", requests.size) }
-        if (requests.isEmpty()) item { EmptyState("暂无待处理的乘客请求") }
-        items(requests, key = { "req-${it.id}" }) { a ->
-            PassengerRequestCard(a, state.busy, { open("ride/${a.id}") }, {
-                vm.post("agreements/${a.id}/ignore", success = "已忽略，不通知乘客")
-            }) { quoting = a }
-        }
-        if (offers.isNotEmpty()) {
-            item { OrderSection("等待乘客同意", offers.size) }
-            items(offers, key = { "offer-${it.id}" }) { a ->
-                DriverOrderCard(a, state.busy, { open("ride/${a.id}") }, if (a.passenger_id != null && a.occurrence_id != null) ({ vm.openAgreementConversation(a.id, open) }) else null)
-            }
-        }
-        item { OrderSection("有效订单", orders.size) }
-        if (orders.isEmpty()) item { EmptyState("暂无有效订单，可从乘客请求或搭载意向达成") }
-        items(orders, key = { "order-${it.id}" }) { a ->
-            DriverOrderCard(a, state.busy, { open("ride/${a.id}") }, if (a.passenger_id != null && a.occurrence_id != null) ({ vm.openAgreementConversation(a.id, open) }) else null)
-        }
-    }
-    quoting?.let { a ->
-        QuoteDialog("发送搭载意向", "${a.date} · ${a.origin} → ${a.destination} · ${a.people} 人", a.people, state, a.total_price_cents, { price ->
-            vm.put("agreements/${a.id}/quote", mapOf("total_price_cents" to price, "share_contact" to true), "意向与报价已发送，等待乘客确认") { quoting = null }
-        }) { quoting = null }
+        }}
     }
 }
 
-@Composable private fun OrderSection(title: String, count: Int) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = RideSpace.page, vertical = RideSpace.small), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RideSpace.small)) {
-        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        if (count > 0) Tag(count.toString())
+@Composable fun DriverSentIntentsTab(state: RideState, vm: RideViewModel, open: (String) -> Unit, modifier: Modifier = Modifier) {
+    val offers=state.agreements.filter {it.status=="pending" && it.source=="driver_offer"}.sortedBy {it.date}
+    val represented=state.agreements.filter {it.status in listOf("pending","confirmed","completed")}.mapNotNull {it.occurrence_id}.toSet()
+    val quotes=state.interests.filter {it.source=="driver_interest" && it.status=="open" && it.occurrence_id !in represented}.distinctBy {it.occurrence_id}
+    LazyColumn(modifier.fillMaxWidth(),contentPadding=PaddingValues(RideSpace.page),verticalArrangement=Arrangement.spacedBy(RideSpace.gap)) {
+        if(offers.isEmpty() && quotes.isEmpty())item {EmptyState("暂无发出的搭载意向")}
+        items(offers,key={"offer-${it.id}"}) {a->Surface(color=CardSurface,shape=MaterialTheme.shapes.medium,modifier=Modifier.fillMaxWidth().clickable {open("ride/${a.id}")}) {
+            Column(Modifier.padding(RideSpace.card),verticalArrangement=Arrangement.spacedBy(RideSpace.small)) {
+                Row {Text(a.passenger_name,Modifier.weight(1f),fontWeight=FontWeight.SemiBold);Text(priceText(a.total_price_cents),color=Brand)}
+                Text("${a.date} · ${a.time_window} · ${a.people} 人")
+                Text("${a.origin} → ${a.destination}",color=TextSecondary)
+                Tag("待对方同意 · 不占座")
+            }
+        }}
+        items(quotes,key={"quote-${it.id}"}) {i->DriverIntentCard(i,passenger=true) {open("interest/${i.id}")}}
     }
 }
 
-@Composable private fun PassengerRequestCard(a: Agreement, busy: Boolean, open: () -> Unit, ignore: () -> Unit, quote: () -> Unit) {
-    Surface(shape = MaterialTheme.shapes.medium, color = CardSurface, modifier = Modifier.fillMaxWidth().padding(horizontal = RideSpace.page, vertical = RideSpace.small).clickable(onClick = open)) {
-        Column(Modifier.padding(RideSpace.card), verticalArrangement = Arrangement.spacedBy(RideSpace.small)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RideSpace.small)) {
-                Text(a.passenger_name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Tag(if (a.source == "passenger_push") "乘客推送" else "乘客申请", Brand)
+@Composable fun PassengerIntentsTab(state: RideState, vm: RideViewModel, open: (String) -> Unit, modifier: Modifier = Modifier) {
+    // A replied invitation belongs in My intents. Never show it again as a
+    // second, differently formatted passenger invitation.
+    val invitations=state.interests.filter {it.source=="passenger_inquiry" && it.status=="open"}.distinctBy {it.occurrence_id}
+    LazyColumn(modifier.fillMaxWidth(),contentPadding=PaddingValues(RideSpace.page),verticalArrangement=Arrangement.spacedBy(RideSpace.gap)) {
+        if(invitations.isEmpty())item {EmptyState("暂无乘客发来的出行意向")}
+        items(invitations,key={it.id}) {i->Surface(color=CardSurface,shape=MaterialTheme.shapes.medium,modifier=Modifier.fillMaxWidth().clickable {vm.openConversation(i.id,open)}) {
+            Column(Modifier.padding(RideSpace.card),verticalArrangement=Arrangement.spacedBy(RideSpace.small)) {
+                Text(i.passenger_name,style=MaterialTheme.typography.titleMedium)
+                Text("${i.date}${if(i.date_flexible)" 至 ${i.date_end}"else ""} · ${i.time_window} · ${i.people} 人")
+                Text("${i.origin} → ${i.destination}",color=TextSecondary)
+                TextButton(onClick={vm.openConversation(i.id,open)},enabled=!state.busy) {Text("进入对话")}
             }
-            Text("${a.date} · ${a.time_window} · ${a.people} 人", color = TextSecondary)
-            Text("${a.origin} → ${a.destination}", style = MaterialTheme.typography.bodyLarge)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RideSpace.small)) {
-                TextButton(onClick = ignore, enabled = !busy) { Text("忽略", color = TextSecondary) }
-                ActionButton(onClick = quote, enabled = !busy, modifier = Modifier.weight(1f)) { Text("发送意向（含报价）") }
-            }
-        }
-    }
-}
-
-@Composable private fun DriverOrderCard(a: Agreement, busy: Boolean, open: () -> Unit, chat: (() -> Unit)?) {
-    Surface(shape = MaterialTheme.shapes.medium, color = CardSurface, modifier = Modifier.fillMaxWidth().padding(horizontal = RideSpace.page, vertical = RideSpace.small).clickable(onClick = open)) {
-        Column(Modifier.padding(RideSpace.card), verticalArrangement = Arrangement.spacedBy(RideSpace.small)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RideSpace.small)) {
-                Text(a.passenger_name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                when {
-                    a.status == "completed" -> Tag("已完成", TextSecondary)
-                    a.status == "pending" -> Tag("等待乘客同意", Attention)
-                    else -> Tag("已约好", Success)
-                }
-            }
-            Text("${a.date} · ${a.time_window} · ${a.people} 人", color = TextSecondary)
-            Text("${a.origin} → ${a.destination}", style = MaterialTheme.typography.bodyLarge)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(priceText(a.total_price_cents), color = Brand, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                if (chat != null) TextButton(onClick = chat, enabled = !busy) { Text("进入对话") }
-            }
-        }
+        }}
     }
 }

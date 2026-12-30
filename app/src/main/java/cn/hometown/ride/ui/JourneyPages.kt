@@ -30,31 +30,30 @@ import java.time.YearMonth
         val actions:@Composable RowScope.()->Unit = {
             Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                 ToolbarAction("出行日历",onClick={open("calendar")})
-                ToolbarAction("刷新",enabled=!state.busy,onClick=vm::refresh,icon={Icon(Icons.Outlined.Refresh,null,Modifier.size(18.dp))})
+                if(!driver)ToolbarAction("刷新",enabled=!state.busy,onClick=vm::refresh,icon={Icon(Icons.Outlined.Refresh,null,Modifier.size(18.dp))})
             }
-            if (driver) IconButton(onClick = { open("publish") }) { Icon(Icons.Outlined.Add, "发布新行程") }
+
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             if(back!=null || maxWidth<380.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale>1.2f) Column {
-                PageBar(if(driver)"我的行程"else"我的出行",back=back)
+                PageBar("我的出行",back=back)
                 Row(Modifier.fillMaxWidth().padding(horizontal=RideSpace.page),horizontalArrangement=Arrangement.End,verticalAlignment=Alignment.CenterVertically,content=actions)
-            } else PageBar(if(driver)"我的行程"else"我的出行",back=back,action=actions)
+            } else PageBar("我的出行",back=back,action=actions)
         }
-        val tabs=if(driver)listOf("订单","行程","接替","意向")else listOf("有效订单","我的需求","车主意向")
+        val tabs=if(driver)listOf("有效订单","出行计划","我的意向","乘客意向")else listOf("有效订单","我的需求","车主意向")
         if(androidx.compose.ui.platform.LocalDensity.current.fontScale>1.2f) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=RideSpace.page),horizontalArrangement=Arrangement.spacedBy(RideSpace.small)) {
             tabs.forEachIndexed {index,label ->FilterChip(selected=tab==index,onClick={tab=index},label={Text(label,maxLines=1)},modifier=Modifier.heightIn(min=RideSpace.control))}
         } else Choices(tabs,tab) {tab=it}
         if(!driver && tab==1) MyDemandList(state,vm,open,Modifier.weight(1f))
         else if(driver && tab==0) DriverOrdersTab(state,vm,open,Modifier.weight(1f))
         else if(driver && tab==1) DriverTripsTab(state,vm,open,Modifier.weight(1f))
+        else if(driver && tab==2) DriverSentIntentsTab(state,vm,open,Modifier.weight(1f))
+        else if(driver && tab==3) PassengerIntentsTab(state,vm,open,Modifier.weight(1f))
         else LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
             if (!driver && tab == 0) {
                 val ordered = state.agreements.filter { it.status in listOf("pending","confirmed","completed") && (it.status != "pending" || it.total_price_cents != null) && it.id !in (state.user?.hidden_orders ?: emptyList()) }.sortedWith(compareBy<Agreement> { it.status !in listOf("pending", "confirmed") }.thenBy { it.date }.thenBy { it.id })
                 if (ordered.isEmpty()) item { EmptyState("还没有约定，去找一趟顺路车吧") }
                 items(ordered, key = { it.id }) { a -> OrderCard(a,state.busy,{ vm.deleteOrderEntry(a.id) }) { open("ride/${a.id}") } }
-            } else if (driver && tab == 2) {
-                if (state.transfers.isEmpty()) item { EmptyState("暂无接替请求") }
-                items(state.transfers, key = { it.id }) { tr -> MenuRow("${tr.date} · ${tr.people} 人 · ${statusText(tr.status)}", "${tr.origin} → ${tr.destination}") { open("handover/${tr.id}") } }
             } else {
                 val interests = state.interests.filter { driver || (it.source=="driver_interest" && it.total_price_cents!=null && it.status=="open") }
                 if (interests.isEmpty()) item { EmptyState("暂无车主发出的意向") }
@@ -87,10 +86,13 @@ import java.time.YearMonth
     var quote by remember {mutableStateOf(false)}
     var confirm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     Column(Modifier.fillMaxSize()) {
-        PageBar("有效订单", back)
+        PageBar(if(owner)"乘客行程"else"有效订单", back)
         LightHeading("${a.date} · ${if(a.status in listOf("confirmed","completed")) "正在生效" else statusText(a.status)}", "${if (a.status == "confirmed") a.pickup_time.ifBlank { a.time_window } else a.time_window} · ${a.people} 人")
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            RouteLine(a.pickup.ifBlank {a.origin}, a.dropoff.ifBlank {a.destination})
+            if(a.status in listOf("confirmed","completed") || !owner) {
+                PreciseOrderPlace("上车点",a.pickup,a.origin)
+                PreciseOrderPlace("下车点",a.dropoff,a.destination)
+            } else RouteLine(a.origin,a.destination)
             Text("${if (owner) "乘客 ${a.passenger_name}" else "车主 ${a.driver_name}"}", style = MaterialTheme.typography.titleMedium)
             Text("${priceText(a.total_price_cents)} · 本次总价",color=Brand,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
             if (a.status == "pending") Text(when (a.source) {
@@ -104,12 +106,10 @@ import java.time.YearMonth
             ContactBlock(if(a.status in listOf("confirmed","completed"))a.contact_phone else "",if(a.status in listOf("confirmed","completed"))a.contact_wechat else "",if(a.passenger_id!=null && a.occurrence_id!=null) ({vm.openAgreementConversation(a.id,open)}) else null,!state.busy)
             if (!owner) MenuRow("车主主页") { open("profile/${a.driver_id}") }
             if (owner && a.status == "confirmed") {
-                MenuRow("补充接人安排", "时间、地点与途中说明") { open("arrange/${a.id}") }
-                MenuRow("交由车主接替", "对方确认前，原约定继续有效") { open("transfer/${a.id}") }
-                if (a.date <= rideToday().toString()) MenuRow("完成乘车") { confirm = "确认这次乘车已经完成？" to { vm.post("agreements/${a.id}/complete", success = "乘车已完成") } }
+                ActionButton(onClick={open("transfer/${a.id}")},enabled=!state.busy,modifier=Modifier.fillMaxWidth()) {Text("转移乘客给熟悉的车主")}
             }
             MenuRow("约定历史") { open("history/${a.id}") }
-            if (a.status in listOf("pending", "confirmed")) TextButton(onClick = { confirm = (if(owner)"直接取消后，乘客的需求会重新向其他车主展示。若需换车主，可先选择交由车主接替。" else "你已经和车主商量好取消了吗？请先与车主沟通后再确认。取消只影响这一次订单。") to { vm.post("agreements/${a.id}/cancel", success = "本次约定已取消") } }, enabled = !state.busy) { Text("取消这次约定", color = Danger) }
+            if (a.status in listOf("pending", "confirmed")) TextButton(onClick = { confirm = (if(owner)"直接取消后，乘客的需求会重新向其他车主展示。若需换车主，可先移交给熟悉的车主。" else "你已经和车主商量好取消了吗？请先与车主沟通后再确认。取消只影响这一次订单。") to { vm.post("agreements/${a.id}/cancel", success = "本次约定已取消") } }, enabled = !state.busy) { Text("取消这次约定", color = Danger) }
         }
         if(owner && a.status=="pending")ActionButton(onClick={quote=true},modifier=Modifier.fillMaxWidth().padding(16.dp),enabled=!state.busy) {Text(if(a.source=="driver_offer")"调整待确认报价" else "报价并表示愿意搭载")}
         if (canConfirm) Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -121,22 +121,31 @@ import java.time.YearMonth
     if(quote)QuoteDialog("本次搭载报价","${a.date} · ${a.origin} → ${a.destination}",a.people,state,a.total_price_cents,{price->vm.put("agreements/${a.id}/quote",mapOf("total_price_cents" to price,"share_contact" to true),"报价已发送，等待乘客确认") {quote=false}}) {quote=false}
 }
 
-@Composable fun DriverRoster(t: Trip, state: RideState, vm: RideViewModel, back: () -> Unit, open: (String) -> Unit) {
+@Composable private fun PreciseOrderPlace(label:String,value:String,region:String) {
+    Column(verticalArrangement=Arrangement.spacedBy(RideSpace.small)) {
+        Text(label,color=TextSecondary,style=MaterialTheme.typography.labelLarge)
+        if(value.isBlank()) {Text("尚未填写具体地点",color=TextSecondary);Text(region,color=TextSecondary)}
+        else {
+            Text(savedPlaceTitle(value),style=MaterialTheme.typography.titleMedium)
+            savedPlaceAddress(value).takeIf {it.isNotBlank()}?.let {Text(it,color=TextSecondary)}
+        }
+    }
+}
+
+@Composable fun DriverRoster(t: Trip, state: RideState, vm: RideViewModel, back: () -> Unit, open: (String) -> Unit, orderMode:Boolean=false) {
     var confirm by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
-        PageBar("乘客名单", back, action = { if (t.status != "cancelled") TextButton(onClick = { open("edit-trip/${t.id}") }) { Text("编辑行程") } })
+        PageBar(if(orderMode)"行程订单"else"出行计划", back, action = { if (!orderMode && t.status != "cancelled") TextButton(onClick = { open("edit-trip/${t.id}") }) { Text("编辑行程") } })
         LightHeading("${t.date} · ${t.time_window}", "已约 ${t.reserved} 人 · 余 ${t.remaining} 座")
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 20.dp)) {
-            item { Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { Text("行程 #${t.id}", color = TextSecondary, style = MaterialTheme.typography.labelMedium); RouteLine(t.origin, t.destination); TripStatusTag(t.status); if (t.note.isNotBlank()) Text(t.note) } }
-            val passengers = state.agreements.filter { it.trip_id == t.id && !(it.status == "pending" && it.driver_ignored) }.sortedBy { when (it.status) { "pending" -> 0; "confirmed" -> 1; else -> 2 } }
-            if (passengers.isEmpty()) item { EmptyState("暂无乘客，可承接需求或补记电话约车") }
-            items(passengers, key = { it.id }) { a -> AgreementRow(a, true) { open("ride/${a.id}") } }
-            if (t.status != "cancelled") item {
+            item { Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { RouteLine(t.origin, t.destination); TripStatusTag(t.status); if (t.note.isNotBlank()) Text(t.note) } }
+            item {Box(Modifier.padding(horizontal=RideSpace.page)) {PassengerListCard(t,state,open)}}
+            if (!orderMode && t.status != "cancelled") item {
                 MenuRow(if (t.status == "open") "暂停新申请" else "恢复新申请") { vm.post("trips/${t.id}/status/${if (t.status == "open") "paused" else "open"}", success = "接单状态已更新") }
                 TextButton(onClick = { confirm = true }, enabled = !state.busy, modifier = Modifier.padding(8.dp)) { Text("取消整趟行程", color = Danger) }
             }
         }
-        if (t.status != "cancelled") ActionButton(onClick = { open("offline/${t.id}") }, enabled = !state.busy, modifier = Modifier.fillMaxWidth().padding(16.dp)) { Text("补记电话约车") }
+
     }
     val linkedTrip = state.myTrips.any { it.return_of_id == t.id && it.status != "cancelled" } || (t.return_of_id != null && state.myTrips.any { it.id == t.return_of_id && it.status != "cancelled" })
     if (confirm) ConfirmDialog("取消整趟行程", if (linkedTrip) "这趟行程已与去程或回程关联：取消后另一趟会保留并解除关联，仍可单独使用。本趟的待确认申请和已约乘客会被取消，释放座位并通知乘客。" else "该行程的待确认申请和已约乘客都会被取消，释放座位并通知乘客。", { confirm = false }) { vm.post("trips/${t.id}/status/cancelled", success = "整趟行程已取消") }
@@ -145,23 +154,24 @@ import java.time.YearMonth
 @Composable fun HandoverPage(tr: Transfer, state: RideState, vm: RideViewModel, back: () -> Unit) {
     var confirm by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
-        PageBar("车主接替", back)
-        LightHeading(tr.date, "${tr.people} 人 · ${statusText(tr.status)}")
+        PageBar("乘客移交", back)
+        LightHeading(tr.date, "${tr.people} 人 · ${if(tr.status=="accepted")"已接收移交"else statusText(tr.status)}")
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            Text("原约定 #${tr.agreement_id} → 目标行程 #${tr.target_trip_id}", color = TextSecondary)
+            tr.passenger_name?.takeIf {it.isNotBlank()}?.let {Text("乘客：$it",style=MaterialTheme.typography.titleMedium)}
+            tr.source_driver_name?.takeIf {it.isNotBlank()}?.let {Text("原车主：【$it】",color=TextSecondary)}
             RouteLine(tr.origin, tr.destination)
             if (tr.note.isNotBlank()) Text(tr.note)
-            Text(if (tr.status == "pending") "原安排继续有效，接替确认后统一调整座位并通知乘客。" else "接替结果已记录，可在约定中查看当前安排。", color = TextSecondary)
+            Text(if (tr.status == "pending") "原安排继续有效，接收移交后统一调整座位并通知乘客。" else "移交结果已记录，可在订单中查看当前安排。", color = TextSecondary)
             state.myTrips.find { it.id == tr.target_trip_id }?.let { t ->
                 Text("接入我的行程", style = MaterialTheme.typography.titleMedium); Text("${t.time_window} · ${t.origin} → ${t.destination}"); Text("当前余 ${t.remaining} 座", color = Brand)
             }
         }
         if (tr.status == "pending" && tr.target_driver_id == state.user?.id) Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ActionButton(onClick = { confirm = true }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) { Text("确认接替") }
-            TextButton(onClick = { vm.post("transfers/${tr.id}/reject", success = "已告知无法接替，原安排继续有效") }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) { Text("无法接替") }
+            ActionButton(onClick = { confirm = true }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) { Text("确认接收移交") }
+            TextButton(onClick = { vm.post("transfers/${tr.id}/reject", success = "已告知无法接收，原安排继续有效") }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) { Text("无法接收") }
         }
     }
-    if (confirm) ConfirmDialog("确认接替", "${tr.people} 位乘客将转入你的行程，双方座位同步更新并通知乘客。", { confirm = false }) { vm.post("transfers/${tr.id}/accept", success = "已接替，名单与座位已同步") }
+    if (confirm) ConfirmDialog("确认接收乘客", "${tr.people} 位乘客将转入你的行程，双方座位同步更新并通知乘客。", { confirm = false }) { vm.post("transfers/${tr.id}/accept", success = "已接收移交，名单与座位已同步") }
 }
 
 @Composable fun PlanCalendar(state: RideState, vm: RideViewModel, back: () -> Unit, open: (String) -> Unit) {

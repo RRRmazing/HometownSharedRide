@@ -1,3 +1,4 @@
+from conftest import familiar
 import base64
 import time
 from sqlalchemy import select
@@ -43,6 +44,7 @@ def test_order_messages_match_visibility_transfer_and_restore(setup):
     assert next(row for row in c.get('/demands?mine=true',headers=h[1]).json() if row['id']==oid)['status']=='matched'
     cid=c.post(f'/agreements/{aid}/conversation',headers=h[1]).json()['id']
     assert c.get(f'/conversations/{cid}/messages',headers=h[1]).json()[-1]['payload']['event']=='confirmed'
+    familiar(s)
     tr=c.post(f'/agreements/{aid}/transfer',headers=h[3],json={'target_trip_id':t2}).json()['id']
     card=c.get(f'/conversations/{cid}/messages',headers=h[1]).json()[-1]
     assert card['payload']['transfer_status']=='pending' and not card['payload'].get('contact_phone')
