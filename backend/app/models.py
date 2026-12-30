@@ -22,6 +22,11 @@ class User(Base):
     driver_status: Mapped[str] = mapped_column(String(20), default="none")
     vehicle: Mapped[str] = mapped_column(String(100), default="")
     vehicle_evidence: Mapped[str] = mapped_column(Text, default="")
+    order_phone: Mapped[str] = mapped_column(String(30), default="")
+    wechat: Mapped[str] = mapped_column(String(80), default="")
+    show_phone: Mapped[bool] = mapped_column(default=True)
+    show_wechat: Mapped[bool] = mapped_column(default=False)
+    hidden_orders: Mapped[list] = mapped_column(JSON, default=list)
     blocked: Mapped[bool] = mapped_column(default=False)
 
 

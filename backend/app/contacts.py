@@ -66,4 +66,37 @@ def open_contact(kind: str, record_id: int, body: ContactConsent, u: User = Depe
         grant = ContactGrant(kind=kind, record_id=record_id, opened_by=u.id, created_at=now())
         db.add(grant)
     db.commit()
-    return {'name': other.name, 'phone': other.phone, 'mutual': True}
+    return {'name': other.name, 'phone': (other.order_phone or other.phone) if other.show_phone else '', 'wechat': other.wechat if other.show_wechat else '', 'mutual': True}
+
+
+from pydantic import BaseModel, Field
+class ContactSettings(BaseModel):
+    phone: str | None = Field(default=None, max_length=30)
+    wechat: str = Field(default="", max_length=80)
+    show_phone: bool = True
+    show_wechat: bool = False
+
+@router.put('/me/contact-settings')
+def settings(body: ContactSettings, u: User = Depends(current_user), db: Session = Depends(session)):
+    if body.show_wechat and not body.wechat.strip():
+        raise HTTPException(400, '请填写微信号')
+    if body.phone is not None:
+        import re
+        if (body.phone.strip() or body.show_phone) and not re.fullmatch(r"\+?[0-9][0-9 ()-]{4,29}", body.phone.strip()):
+            raise HTTPException(400, '请填写有效的联系电话')
+        u.order_phone = body.phone.strip()
+    u.wechat, u.show_phone, u.show_wechat = body.wechat.strip(), body.show_phone, body.show_wechat
+    db.commit()
+    return {'ok': True}
+
+@router.delete('/agreements/{record_id}/list-entry')
+def hide_order(record_id: int, u: User = Depends(current_user), db: Session = Depends(session)):
+    item = get(db, Agreement, record_id)
+    trip = get(db, Trip, item.trip_id)
+    if u.id not in (item.passenger_id, trip.driver_id):
+        raise HTTPException(404, '订单不存在')
+    db.execute(select(User).where(User.id == u.id).with_for_update())
+    db.refresh(u)
+    u.hidden_orders = list(set(u.hidden_orders or []) | {record_id})
+    db.commit()
+    return {'ok': True}

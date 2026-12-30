@@ -5,6 +5,8 @@ from .models import User, Trip, Occurrence, Vouch
 def user_view(user, own=False):
     data = {k: getattr(user, k) for k in ("id", "name", "role", "driver_status", "vehicle")}
     if own:
+        data.update(order_phone=user.order_phone or user.phone, wechat=user.wechat, show_phone=user.show_phone, show_wechat=user.show_wechat, hidden_orders=user.hidden_orders)
+        data.update(order_phone=user.order_phone or user.phone, wechat=user.wechat, show_phone=user.show_phone, show_wechat=user.show_wechat, hidden_orders=user.hidden_orders)
         data["phone"] = user.phone
         data["vehicle_evidence"] = user.vehicle_evidence
         data["blocked"] = user.blocked
@@ -39,5 +41,7 @@ def agreement_view(db, a, user):
     if a.status in ("confirmed", "completed") or user.id == a.passenger_id:
         data.update(pickup=a.pickup, dropoff=a.dropoff, pickup_time=a.pickup_time)
     if a.status in ("confirmed", "completed"):
-        data["contact_phone"] = (passenger.phone if passenger else a.guest_phone) if user.id == trip.driver_id else db.get(User, trip.driver_id).phone
+        other = passenger if user.id == trip.driver_id else db.get(User, trip.driver_id)
+        data["contact_phone"] = ((other.order_phone or other.phone) if other.show_phone else "") if other else a.guest_phone
+        data["contact_wechat"] = other.wechat if other and other.show_wechat else ""
     return data
