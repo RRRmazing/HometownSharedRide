@@ -65,7 +65,7 @@ def natural_text(table: str, column: str, value: str, row: dict | None = None) -
         suffix = re.search(r'\s+\(-?\d+(?:\.\d+)?,\s*-?\d+(?:\.\d+)?\)\s*$', value)
         return meeting_point(area) + (suffix.group() if suffix else '')
     if column == 'time_window':
-        return clean.replace('下午（演示往返）', '14:00左右')
+        return clean.replace('下午（演示往返）', '14:00 准时出发')
     if table == 'agreements':
         if column == 'guest_name':
             return '李叔' if '阿叔' in clean else '陈姨'

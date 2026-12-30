@@ -6,7 +6,7 @@ def test_fixture_copy_is_natural_and_repeatable():
         ('users', 'name', '阿莲·演示', '阿莲'),
         ('users', 'vehicle', '蓝色新能源轿车 · 演示尾号 202', '蓝色新能源轿车 · 车牌尾号 202'),
         ('trips', 'note', '[丰富演示v1] 村口集合，可带一个行李箱（虚构数据）', '村口集合，可带一个行李箱'),
-        ('occurrences', 'time_window', '下午（演示往返）', '14:00左右'),
+        ('occurrences', 'time_window', '下午（演示往返）', '14:00 准时出发'),
         ('agreements', 'guest_name', '电话约好的阿叔·演示', '李叔'),
     ]
     for table, column, before, expected in examples:
