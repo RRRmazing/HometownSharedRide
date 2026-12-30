@@ -16,7 +16,11 @@ def test_history_api_hides_internal_markers_without_rewriting_audits(setup):
         db.commit()
     result=c.get(f'/agreements/{aid}/history',headers=h[1])
     assert result.status_code==200
-    assert [x['action'] for x in result.json()]==['车主接单','车主转移订单给新车主']
+    actions=[x['action'] for x in result.json()]
+    assert actions[0].startswith('【') and actions[0].endswith('】接单')
+    assert actions[1].startswith('【') and actions[1].endswith('】转移订单给新车主')
+    own=c.get(f'/agreements/{aid}/history',headers=h[3]).json()
+    assert [x['action'] for x in own]==['【我】接单','【我】转移订单给新车主']
     assert c.get(f'/agreements/{aid}/history',headers=h[2]).status_code==403
     with s['factory']() as db:
         from sqlalchemy import select

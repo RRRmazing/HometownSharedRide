@@ -1045,6 +1045,13 @@ def history(agreement_id: int, u: User = Depends(current_user), db: Session = De
     if u.id not in (t.driver_id, a.passenger_id) and u.role != "admin":
         raise HTTPException(403, "无权查看约定历史")
     from .history_text import history_text
-    return [{"action": label, "created_at": x.created_at}
-            for x in db.scalars(select(Audit).where(Audit.agreement_id == a.id).order_by(Audit.id))
-            if (label := history_text(x.action)) is not None]
+    rows=[]
+    for event in db.scalars(select(Audit).where(Audit.agreement_id==a.id).order_by(Audit.id)):
+        label=history_text(event.action)
+        if label is None:continue
+        actor=db.get(User,event.actor_id)
+        name='我' if event.actor_id==u.id else actor.name if actor else '原用户'
+        for prefix in ('车主','乘客'):
+            if label.startswith(prefix):label=label[len(prefix):];break
+        rows.append({"action":f"【{name}】{label}","created_at":event.created_at})
+    return rows

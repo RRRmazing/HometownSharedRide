@@ -5,7 +5,7 @@ from pydantic import BaseModel,Field,model_validator
 from sqlalchemy import select,func
 from sqlalchemy.orm import Session
 from .db import session
-from .models import User,Interest,Occurrence,Conversation,ChatMessage,InterestVoice
+from .models import User,Interest,Occurrence,Conversation,ChatMessage,InterestVoice,Agreement,Trip
 from .security import current_user,lock_account,passenger
 from .services import get
 router=APIRouter()
@@ -39,6 +39,25 @@ def open_conversation(interest_id:int,u:User=Depends(current_user),db:Session=De
     other=get(db,User,item.driver_id if u.id==o.owner_id else o.owner_id)
     if other.blocked:raise HTTPException(409,'对方账号暂不可交流')
     c=ensure_conversation(db,item,o)
+    db.commit()
+    return conversation_view(db,c,u)
+
+@router.post('/agreements/{agreement_id}/conversation')
+def agreement_conversation(agreement_id:int,u:User=Depends(current_user),db:Session=Depends(session)):
+    a=get(db,Agreement,agreement_id);t=get(db,Trip,a.trip_id)
+    if u.id not in (t.driver_id,a.passenger_id):raise HTTPException(404,'订单不存在')
+    if a.passenger_id is None or a.occurrence_id is None:raise HTTPException(409,'这条补记订单未关联线上乘客需求')
+    owner=get(db,User,a.passenger_id);lock_account(db,owner)
+    o=db.scalar(select(Occurrence).where(Occurrence.id==a.occurrence_id).with_for_update())
+    other=get(db,User,t.driver_id if u.id==a.passenger_id else a.passenger_id)
+    if other.blocked:raise HTTPException(409,'对方账号暂不可交流')
+    c=db.scalar(select(Conversation).where(Conversation.driver_id==t.driver_id,Conversation.occurrence_id==o.id))
+    if c is None:
+        item=db.scalar(select(Interest).where(Interest.driver_id==t.driver_id,Interest.occurrence_id==o.id))
+        if item is not None:c=ensure_conversation(db,item,o)
+        else:
+            c=Conversation(driver_id=t.driver_id,passenger_id=a.passenger_id,occurrence_id=o.id)
+            db.add(c);db.flush()
     db.commit()
     return conversation_view(db,c,u)
 

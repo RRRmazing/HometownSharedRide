@@ -74,3 +74,15 @@ def test_quote_retry_does_not_duplicate_voice_or_initial_chat(setup):
     assert len(interest['voices'])==2
     cid=rows[0].json()['conversation_id']
     assert len(c.get(f'/conversations/{cid}/messages',headers=h[1]).json())==3
+
+
+def test_order_contact_opens_same_private_conversation(setup):
+    from conftest import trip,apply
+    s=setup;c,h=s['client'],s['headers'];oid,iid=quoted(s,voices=0)
+    aid=apply(s,trip(s),oid)
+    result=c.post(f'/agreements/{aid}/conversation',headers=h[1])
+    assert result.status_code==200,result.text
+    cid=result.json()['id']
+    assert c.post(f'/agreements/{aid}/conversation',headers=h[3]).json()['id']==cid
+    assert c.post(f'/interests/{iid}/conversation',headers=h[1]).json()['id']==cid
+    assert c.post(f'/agreements/{aid}/conversation',headers=h[2]).status_code==404
