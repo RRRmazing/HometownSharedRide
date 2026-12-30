@@ -76,7 +76,8 @@ class PhysicalOrderContactTest:PhysicalConversationNetwork() {
             shell("input keyevent 4");Thread.sleep(400)
             startApp()
             click("约定历史",scroll=true)
-            find("演示订单已创建",scroll=true)
+            find("车主接单",scroll=true)
+            find("车主转移订单给新车主",scroll=true)
             check(roots().flatMap(::nodes).none {it.text?.toString()?.contains("seed_order_contact")==true}) {"Internal marker leaked into history"}
             check(roots().flatMap(::nodes).none {it.text?.toString()?.contains(":v1")==true}) {"Internal marker leaked into history"}
             screenshot("agreement-history-phone")

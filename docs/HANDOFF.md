@@ -89,3 +89,11 @@
 - 本地临时脚本（`.runtime`，未入库）：`claude_restore_order.py`、`claude_demo_history.py`、`claude_deploy_verify.py`、`order_connect_proxy.py`
 - 后端测试库命令：`cd backend && TEST_DATABASE_URL='postgresql+psycopg://hometown@127.0.0.1:55432/test_claude_order_20261230' ../.venv/Scripts/python -m pytest tests -q`
 - 安卓标准检查：`gradlew.bat :app:assembleDebug :app:lintDebug :app:testDebugUnitTest`
+
+## 五、Codex重新接手补验（2026-12-30）
+
+最新实际结果见ACCEPTANCE“接回交接后的专项补验”：新版订单窄屏大字体补验4项通过；最终历史/订单真机专项36.461秒通过；无USB代理的公网完整对话专项第二次26.403秒通过（首轮失败保留）。原设置哈希与本文件记录一致。测试代码增加directNetwork参数，并将过时历史断言同步为当前文案。
+
+用户改用中文合成语音作为真机语音测试/未来演示素材，未授权实际手机采音；另明确允许创建1个Sound私有普通话声音。已生成音频，但WAV/DAT保存失败且恢复一次仍失败，按Sound规则停止。不可重新生成替代原结果；若后续获得可用音频文件，可继续专用测试账号的真机上传/接收/播放，测后清理测试消息。生成记录在.runtime/handoff-speech-receipt.json，勿提交或公开其中任务/声音标识。
+
+没有新增产品功能，没有改模型/迁移/云端业务，没有下线接人安排/完成乘车，没有配置后台推送。

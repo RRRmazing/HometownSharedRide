@@ -9,6 +9,7 @@ open class PhysicalConversationNetwork:MapUiHarness() {
  private val originalProxy=java.net.ProxySelector.getDefault()
  @org.junit.Before fun useTemporaryUsbNetwork() {
   check(shell("getprop ro.kernel.qemu")!="1")
+  if(arguments.getString("directNetwork")=="true")return
   java.net.ProxySelector.setDefault(object:java.net.ProxySelector() {
    override fun select(uri:java.net.URI):List<java.net.Proxy> = if(uri.host=="hometown-shared-ride-api.onrender.com")listOf(java.net.Proxy(java.net.Proxy.Type.HTTP,java.net.InetSocketAddress("127.0.0.1",18092))) else originalProxy.select(uri)
    override fun connectFailed(uri:java.net.URI,address:java.net.SocketAddress,error:java.io.IOException) {}

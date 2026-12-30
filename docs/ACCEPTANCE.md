@@ -330,3 +330,13 @@
 - 经用户明确要求，本地提交 `dd0b101..14c7760` 已推送至 `origin/main`，Render 自动部署完成（无新迁移，Neon 仍为 `e404_conversations`）。部署前只读业务快照（排除 tokens）：`.runtime/cloud-before-dialog-20261230-160702.json`，未清空数据。
 - 公网验证（`.runtime/claude_deploy_verify.py`，结果 `.runtime/claude-deploy-verify.json`）：`/health` 200；演示乘客登录后删除有效订单 id 41 的记录返回 **400“仍在有效期内的订单不能移除记录”**，证明新服务端校验已上线；`hidden_orders` 前后均为 `[35,40]`，订单 41 保持可见；`/agreements/41/history` 返回种子标记、车主接单、车主转移订单给新车主（客户端隐藏种子标记）；座位账差异 0；仅清理本次验证新建的登录令牌。
 - 云端后端现在发出的确认/取消/接替记录文案已是新版说法；客户端兼容映射继续覆盖旧记录。
+
+## 2026-12-30 接回交接后的专项补验
+
+- 本轮未修改产品源码或数据库模型，只补充/修正仪器测试，没有重复运行已通过的84项后端回归，也没有清空或改写云端业务数据。
+- 新版订单卡片：OrderContactMotionTest两项及新增OrderCardLargeTextTest两项均通过，合计4项、42.153秒（artifacts/handoff-order-instrumentation.log）。覆盖320dp/1.5倍字体、有效/过期两态、四轮左滑收回、有效订单移除禁用。已查看窄屏截图，日期、时段、人数、车主及价格均可读。
+- 最终代码真机复核：修正旧测试仍查找“演示订单已创建”的断言，改为车主接单、车主转移订单给新车主。PhysicalOrderContactTest通过，36.461秒（artifacts/handoff-phone-final-order.log），历史内部标记不显示、有效订单移除禁用、联系方式编辑恢复和拨号跳转通过。本项使用临时USB CONNECT通道，测后移除并关闭。
+- 公网直连：PhysicalConversationNetwork新增directNetwork测试参数，不修改主应用网络设置。首轮进入对话未完成（65.536秒）；服务健康核对后第二次直接公网完整专项通过，26.403秒（artifacts/handoff-phone-public-second.log）。账号/订单/意向读取、进入对话、未发送草稿及四导航均通过，本次没有USB网络代理。此结果不代表所有网络或每次首次冷启动均已验证。
+- 原手机设置文件SHA256仍为96c8a4176d4035a2f497eda55a4181862e282d990ea84b69e8c10d4d36dfa190，与交接记录一致。原主包及账号保留；本轮仅覆盖安装测试包。
+- 语音边界：用户选择中文合成示例代替手机采音，并明确允许创建1个私有普通话合成声音。Sound语音生成成功，但原始WAV和DAT均保存失败；按工具文件规则停止恢复，未更换生成器，未将未落地/未试听结果当成可用演示素材。恢复信息留在忽略目录.runtime/handoff-speech-receipt.json，不含下载签名URL。真机音频上传/接收/播放尚未完成；未打开真机麦克风。
+- 原“补充接人安排”“完成乘车”入口是否下线仍待用户产品决定，本轮未擅自删除或扩展。后台厂商推送仍未配置。
