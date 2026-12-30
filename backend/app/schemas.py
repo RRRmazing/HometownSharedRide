@@ -89,9 +89,18 @@ class Offer(BaseModel):
     share_contact: bool = False
 
 
+class VoiceInput(BaseModel):
+    id: int | None = Field(default=None, gt=0)
+    data_base64: str = Field(default="", max_length=1400000)
+    duration_ms: int = Field(ge=500, le=60000)
+
+
 class InterestQuote(BaseModel):
+    request_key: str | None = Field(default=None,max_length=80,min_length=1)
     total_price_cents: int = Field(gt=0, le=10000000, strict=True)
     share_contact: Literal[True]
+    note: str = Field(default="", max_length=80)
+    voices: list[VoiceInput] | None = Field(default=None, max_length=5)
 
 
 class ContactConsent(BaseModel):

@@ -28,6 +28,10 @@ from .maps import router as maps_router
 app.include_router(maps_router)
 from .contacts import router as contacts_router
 app.include_router(contacts_router)
+from .interest_media import router as interest_media_router
+app.include_router(interest_media_router)
+from .conversations import router as conversations_router
+app.include_router(conversations_router)
 from .demand_routes import router as demand_routes_router
 app.include_router(demand_routes_router)
 
@@ -363,16 +367,32 @@ def interest(occurrence_id: int, body: InterestQuote, u: User = Depends(current_
         raise HTTPException(409, "仅可对其他人的开放需求表达意向")
     future(o.date_end or o.date)
     item = db.scalar(select(Interest).where(Interest.driver_id == u.id, Interest.occurrence_id == o.id))
+    is_new=item is None
     if not item:
         item = Interest(driver_id=u.id, occurrence_id=o.id)
         db.add(item)
         notify(db, o.owner_id, f"{u.name} 对 {o.date} 的出行有承接意向，尚未约好，可继续找车。", "request")
+    from .conversations import ensure_conversation
+    if body.request_key and item.last_request_key==body.request_key:
+        c=ensure_conversation(db,item,o);db.commit()
+        return {"ok":True,"id":item.id,"conversation_id":c.id}
+    if not is_new and (item.source=='passenger_inquiry' or item.total_price_cents!=body.total_price_cents):
+        notify(db,o.owner_id,f"{u.name} 对 {o.date} 的出行有承接意向，已回复搭载报价，请查看意向和对话。","request")
+    from .interest_media import replace_voices
+    note_changed=item.note != body.note.strip()
+    item.note = body.note.strip()
+    db.flush()
+    new_voices=replace_voices(db, item, body.voices)
     item.total_price_cents = body.total_price_cents
     item.demand_revision = o.revision
     item.contact_shared = body.share_contact
     item.source = 'driver_interest'
+    from .conversations import append_intent_messages
+    append_intent_messages(db,item,note_changed,new_voices)
+    c=ensure_conversation(db,item,o)
+    if body.request_key:item.last_request_key=body.request_key
     db.commit()
-    return {"ok": True}
+    return {"ok": True, "id": item.id, "conversation_id":c.id}
 
 
 @app.get("/interests")
@@ -384,7 +404,8 @@ def interests(u: User = Depends(current_user), db: Session = Depends(session)):
             from .models import ContactGrant
             opened = bool(db.scalar(select(ContactGrant.id).where(ContactGrant.kind == 'interest', ContactGrant.record_id == item.id)))
             recipient = item.driver_id if item.source == 'passenger_inquiry' else o.owner_id
-            result.append({"id": item.id, "driver_id": item.driver_id, "driver_name": get(db, User, item.driver_id).name, "passenger_name": get(db, User, o.owner_id).name, "occurrence_id": o.id, "date": o.date, "date_end": o.date_end, "date_flexible": o.date_flexible, "origin": o.origin, "destination": o.destination, "people": o.people, "status": o.status, "total_price_cents": item.total_price_cents, "stale": item.demand_revision != o.revision, "source": item.source, "can_inquire": opened or (u.id == recipient and item.contact_shared)})
+            from .interest_media import interest_details
+            result.append({**interest_details(db,item,o,u), "id": item.id, "driver_id": item.driver_id, "driver_name": get(db, User, item.driver_id).name, "passenger_name": get(db, User, o.owner_id).name, "occurrence_id": o.id, "date": o.date, "date_end": o.date_end, "date_flexible": o.date_flexible, "origin": o.origin, "destination": o.destination, "people": o.people, "status": o.status, "total_price_cents": item.total_price_cents, "stale": item.demand_revision != o.revision, "source": item.source, "can_inquire": opened or (u.id == recipient and item.contact_shared)})
     return result
 
 
@@ -394,6 +415,8 @@ def withdraw_interest(interest_id: int, u: User = Depends(current_user), db: Ses
     if item.driver_id != u.id:
         raise HTTPException(403, "只能撤回自己的意向")
     db.execute(select(Occurrence).where(Occurrence.id == item.occurrence_id).with_for_update())
+    from .models import InterestVoice
+    db.execute(delete(InterestVoice).where(InterestVoice.interest_id==item.id))
     db.delete(item)
     db.commit()
     return {"ok": True}
@@ -415,8 +438,10 @@ def inquire_future(driver_id: int, body: PushRequest, u: User = Depends(current_
     future(o.date_end or o.date)
     item = db.scalar(select(Interest).where(Interest.driver_id == driver_id, Interest.occurrence_id == o.id))
     if not item:
-        db.add(Interest(driver_id=driver_id, occurrence_id=o.id, source='passenger_inquiry', contact_shared=True, demand_revision=o.revision))
+        db.add(Interest(driver_id=driver_id, occurrence_id=o.id, source='passenger_inquiry', invited_by_passenger=True, contact_shared=True, demand_revision=o.revision))
         notify(db,driver_id,f'{u.name} 想询问未来接送安排，请查看意向。','request')
+    else:
+        item.invited_by_passenger = True
     db.commit()
     return {'ok': True}
 

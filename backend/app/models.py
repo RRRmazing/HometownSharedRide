@@ -1,5 +1,5 @@
 from datetime import datetime, timezone, timedelta
-from sqlalchemy import String, Integer, ForeignKey, CheckConstraint, UniqueConstraint, Text, JSON, Index, text
+from sqlalchemy import String, Integer, ForeignKey, CheckConstraint, UniqueConstraint, Text, JSON, LargeBinary, Index, text
 from sqlalchemy.orm import Mapped, mapped_column
 from .db import Base
 
@@ -169,6 +169,9 @@ class Interest(Base):
     demand_revision: Mapped[int] = mapped_column(Integer, default=1)
     contact_shared: Mapped[bool] = mapped_column(default=False)
     source: Mapped[str] = mapped_column(String(30), default="driver_interest")
+    note: Mapped[str] = mapped_column(String(80), default="")
+    invited_by_passenger: Mapped[bool] = mapped_column(default=False)
+    last_request_key: Mapped[str] = mapped_column(String(80),default="")
     __table_args__ = (UniqueConstraint("driver_id", "occurrence_id"),)
 
 
@@ -198,3 +201,36 @@ class Post(Base):
     text: Mapped[str] = mapped_column(String(1000))
     hidden: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[str] = mapped_column(String(40), default=now)
+
+
+class InterestVoice(Base):
+    __tablename__ = "interest_voice_notes"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    interest_id: Mapped[int] = mapped_column(ForeignKey("interests.id", ondelete="CASCADE"), index=True)
+    data: Mapped[bytes] = mapped_column(LargeBinary,deferred=True)
+    duration_ms: Mapped[int] = mapped_column(Integer)
+
+
+class Conversation(Base):
+    __tablename__ = "conversations"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    driver_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    passenger_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    occurrence_id: Mapped[int] = mapped_column(ForeignKey("occurrences.id"))
+    interest_id: Mapped[int | None] = mapped_column(ForeignKey("interests.id",ondelete="SET NULL"),nullable=True)
+    driver_read_id: Mapped[int] = mapped_column(default=0)
+    passenger_read_id: Mapped[int] = mapped_column(default=0)
+    __table_args__ = (UniqueConstraint("driver_id","occurrence_id"),)
+
+
+class ChatMessage(Base):
+    __tablename__ = "chat_messages"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    conversation_id: Mapped[int] = mapped_column(ForeignKey("conversations.id",ondelete="CASCADE"),index=True)
+    sender_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    text: Mapped[str] = mapped_column(String(1000),default="")
+    voice_data: Mapped[bytes | None] = mapped_column(LargeBinary,nullable=True,deferred=True)
+    duration_ms: Mapped[int] = mapped_column(default=0)
+    created_at: Mapped[str] = mapped_column(String(40),default=now)
+    request_key: Mapped[str] = mapped_column(String(80))
+    __table_args__ = (UniqueConstraint("conversation_id","sender_id","request_key"),)

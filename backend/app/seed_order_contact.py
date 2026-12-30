@@ -18,8 +18,9 @@ def seed_order(db):
     day=str(today()+timedelta(days=1))
     t=Trip(driver_id=driver.id,date=day,time_window='15:00—16:00',origin='镇中心广场东门',destination='天河客运站B口',capacity=3,reserved=1,note='出发前电话联系')
     db.add(t);db.flush()
-    db.add(Agreement(trip_id=t.id,passenger_id=passenger.id,people=1,status='confirmed',source='driver_offer',date=day,time_window=t.time_window,origin=t.origin,destination=t.destination,pickup=t.origin,dropoff=t.destination,total_price_cents=15000,contact_shared=True,note='一个普通行李箱，出发前电话联系。'))
-    db.add(Audit(actor_id=passenger.id,action=MARKER))
+    order=Agreement(trip_id=t.id,passenger_id=passenger.id,people=1,status='confirmed',source='driver_offer',date=day,time_window=t.time_window,origin=t.origin,destination=t.destination,pickup=t.origin,dropoff=t.destination,total_price_cents=15000,contact_shared=True,note='一个普通行李箱，出发前电话联系。')
+    db.add(order);db.flush()
+    db.add(Audit(actor_id=passenger.id,agreement_id=order.id,action=MARKER))
 def main():
     parser=argparse.ArgumentParser();parser.add_argument('--apply',action='store_true');args=parser.parse_args()
     url=make_url(str(engine.url))

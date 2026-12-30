@@ -32,12 +32,12 @@ def enrich(db):
     drivers = [required('13800000002', 'driver'), required('13800000003', 'driver')]
     admin = required('13800000009', 'admin')
     new_drivers = [
-        ('13800000011', '周师傅', '银色五座轿车 · 车牌尾号 101', 6),
-        ('13800000012', '阿莲', '蓝色新能源轿车 · 车牌尾号 202', 4),
-        ('13800000013', '老黄', '灰色七座车 · 车牌尾号 303', 2),
-        ('13800000014', '小何', '白色SUV · 车牌尾号 404', 0),
-        ('13800000015', '阿霞', '绿色轿车 · 车牌尾号 505', 1),
-        ('13800000016', '老钟', '黑色商务车 · 车牌尾号 606', 0),
+        ('13800000011', '周明远', '银色五座轿车 · 车牌尾号 101', 6),
+        ('13800000012', '一路向南', '蓝色新能源轿车 · 车牌尾号 202', 4),
+        ('13800000013', '黄志远', '灰色七座车 · 车牌尾号 303', 2),
+        ('13800000014', '山间清风', '白色SUV · 车牌尾号 404', 0),
+        ('13800000015', '林晓霞', '绿色轿车 · 车牌尾号 505', 1),
+        ('13800000016', '故乡的风', '黑色商务车 · 车牌尾号 606', 0),
     ]
     def new_account(phone, name, role, vehicle=''):
         if db.scalar(select(User.id).where(User.phone == phone)):
@@ -79,7 +79,7 @@ def enrich(db):
         db.add(o);db.flush();return o
     def agreement(t, owner, status, people=1, source='app'):
         o=occurrence(owner,t,'去'+t.destination.split(' · ')[0],people)
-        a=Agreement(total_price_cents=15000,trip_id=t.id,occurrence_id=o.id,passenger_id=owner.id,people=people,source=source,status='pending',date=t.date,time_window=t.time_window,origin=t.origin,destination=t.destination,pickup=o.pickup,dropoff=o.dropoff,note='到集合点后电话联系，行李放后备箱就行。')
+        a=Agreement(total_price_cents=(120+(t.id*7)%61)*100,trip_id=t.id,occurrence_id=o.id,passenger_id=owner.id,people=people,source=source,status='pending',date=t.date,time_window=t.time_window,origin=t.origin,destination=t.destination,pickup=o.pickup,dropoff=o.dropoff,note='到集合点后电话联系，行李放后备箱就行。')
         db.add(a);db.flush()
         if status=='confirmed': confirm(db,a.id,db.get(User,t.driver_id))
         elif status=='completed':
@@ -103,13 +103,13 @@ def enrich(db):
     agreement(by_driver[drivers[3].id][2],guests[0],'pending')
     for k,driver in enumerate(drivers[:2]):
         t=by_driver[driver.id][3]
-        a=Agreement(total_price_cents=15000,trip_id=t.id,people=1,source='phone',status='confirmed',guest_name=['李叔','陈姨'][k],guest_phone=f'1390000090{k}',date=t.date,time_window=t.time_window,origin=t.origin,destination=t.destination,note='电话里已约好，到集合点前再联系。')
+        a=Agreement(total_price_cents=(120+(t.id*7)%61)*100,trip_id=t.id,people=1,source='phone',status='confirmed',guest_name=['李叔','陈姨'][k],guest_phone=f'1390000090{k}',date=t.date,time_window=t.time_window,origin=t.origin,destination=t.destination,note='电话里已约好，到集合点前再联系。')
         db.add(a);t.reserved+=1
     # Keep the primary passenger at the three phone-retained demo cards.
     for i,owner in enumerate(guests): occurrence(owner,by_driver[drivers[(i+4)%8].id][4],'这周的出行',people=2 if i%2 else 1)
     db.flush()
     o=db.scalar(select(Occurrence).where(Occurrence.owner_id==passenger.id,Occurrence.status=='open',Occurrence.removed==False).order_by(Occurrence.id))
-    if o is not None: db.add(Interest(driver_id=drivers[1].id,occurrence_id=o.id))
+    if o is not None: db.add(Interest(driver_id=drivers[1].id,occurrence_id=o.id,total_price_cents=13800,contact_shared=True,note="时间可以商量，带一个普通行李箱没问题。"))
     for driver in [drivers[2],drivers[5]]:
         if not db.scalar(select(DriverFavorite.id).where(DriverFavorite.passenger_id==passenger.id,DriverFavorite.driver_id==driver.id)):
             db.add(DriverFavorite(passenger_id=passenger.id,driver_id=driver.id))
