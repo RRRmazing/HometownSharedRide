@@ -1044,4 +1044,7 @@ def history(agreement_id: int, u: User = Depends(current_user), db: Session = De
     t = get(db, Trip, a.trip_id)
     if u.id not in (t.driver_id, a.passenger_id) and u.role != "admin":
         raise HTTPException(403, "无权查看约定历史")
-    return [{"action": x.action, "created_at": x.created_at} for x in db.scalars(select(Audit).where(Audit.agreement_id == a.id).order_by(Audit.id))]
+    from .history_text import history_text
+    return [{"action": label, "created_at": x.created_at}
+            for x in db.scalars(select(Audit).where(Audit.agreement_id == a.id).order_by(Audit.id))
+            if (label := history_text(x.action)) is not None]
