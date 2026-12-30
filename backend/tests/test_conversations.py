@@ -86,3 +86,8 @@ def test_order_contact_opens_same_private_conversation(setup):
     assert c.post(f'/agreements/{aid}/conversation',headers=h[3]).json()['id']==cid
     assert c.post(f'/interests/{iid}/conversation',headers=h[1]).json()['id']==cid
     assert c.post(f'/agreements/{aid}/conversation',headers=h[2]).status_code==404
+    from app.models import Agreement
+    with s['factory']() as db:
+        db.get(Agreement,aid).occurrence_id=None
+        db.commit()
+    assert c.post(f'/agreements/{aid}/conversation',headers=h[1]).json()['id']==cid

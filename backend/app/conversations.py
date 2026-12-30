@@ -46,11 +46,15 @@ def open_conversation(interest_id:int,u:User=Depends(current_user),db:Session=De
 def agreement_conversation(agreement_id:int,u:User=Depends(current_user),db:Session=Depends(session)):
     a=get(db,Agreement,agreement_id);t=get(db,Trip,a.trip_id)
     if u.id not in (t.driver_id,a.passenger_id):raise HTTPException(404,'订单不存在')
-    if a.passenger_id is None or a.occurrence_id is None:raise HTTPException(409,'这条补记订单未关联线上乘客需求')
-    owner=get(db,User,a.passenger_id);lock_account(db,owner)
-    o=db.scalar(select(Occurrence).where(Occurrence.id==a.occurrence_id).with_for_update())
+    if a.passenger_id is None:raise HTTPException(409,'对方尚未注册，不能发起APP内对话')
     other=get(db,User,t.driver_id if u.id==a.passenger_id else a.passenger_id)
     if other.blocked:raise HTTPException(409,'对方账号暂不可交流')
+    owner=get(db,User,a.passenger_id);lock_account(db,owner)
+    if a.occurrence_id is None:
+        c=db.scalar(select(Conversation).where(Conversation.driver_id==t.driver_id,Conversation.passenger_id==a.passenger_id).order_by(Conversation.id.desc()))
+        if c is None:raise HTTPException(409,'这条补记订单暂未关联线上对话')
+        return conversation_view(db,c,u)
+    o=db.scalar(select(Occurrence).where(Occurrence.id==a.occurrence_id).with_for_update())
     c=db.scalar(select(Conversation).where(Conversation.driver_id==t.driver_id,Conversation.occurrence_id==o.id))
     if c is None:
         item=db.scalar(select(Interest).where(Interest.driver_id==t.driver_id,Interest.occurrence_id==o.id))
