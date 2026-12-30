@@ -101,3 +101,8 @@
 ## 六、历史接口与手机一致性补齐
 
 用户再次要求核对云端，而非只做手机映射。发现旧后端history仍直返raw audits，已补服务端history_text过滤/映射，提交0d00d4a并部署。专项3项及PostgreSQL并发1项通过；云端实测history只返回两条中文，不含种子标记；发布前后业务快照一致。真机PhysicalHistoryApiParityTest直接公网读取API并核对界面通过；无业务/设置写入，无新主APK。详情及证据见ACCEPTANCE末尾。不要用数据库迁移号仍为e404来误判本次无模型的API更新未上线。
+
+
+## 七、对话连接修复及用户录音补验完成
+
+用户提供录音.m4a替代合成音频，后明确允许发送到本项目Render演示对话。客户端连接策略修复已提交bbda626并覆盖安装真机：复用连接池、恢复建连失败，one-shot请求体避免已发送消息自动重放。构建/lint/单测通过，两项socket回归通过。PhysicalChatSendVoiceTest公网直连44.16秒通过：实际UI文字发送云端确认、真实ViewModel上传提供录音、接收语音鉴权解码播放完成；无USB代理、无麦克风、系统音量未变。详见ACCEPTANCE最新记录及artifacts/chat-send-voice-phone.log。用户录音留作授权演示数据，勿提交个人音频、令牌或私有临时文件。
