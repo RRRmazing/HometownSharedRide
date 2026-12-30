@@ -108,15 +108,15 @@ import java.time.YearMonth
             }, color = TextSecondary)
             if (a.status in listOf("confirmed", "completed")) {
                 if (a.note.isNotBlank()) Text(a.note)
-                ContactBlock(a.contact_phone,a.contact_wechat)
             }
-            if (!owner) MenuRow("车主主页", a.driver_name) { open("profile/${a.driver_id}") }
+            ContactBlock(if(a.status in listOf("confirmed","completed"))a.contact_phone else "",if(a.status in listOf("confirmed","completed"))a.contact_wechat else "",{vm.openAgreementConversation(a.id,open)},!state.busy)
+            if (!owner) MenuRow("车主主页") { open("profile/${a.driver_id}") }
             if (owner && a.status == "confirmed") {
                 MenuRow("补充接人安排", "时间、地点与途中说明") { open("arrange/${a.id}") }
                 MenuRow("交由车主接替", "对方确认前，原约定继续有效") { open("transfer/${a.id}") }
                 if (a.date <= rideToday().toString()) MenuRow("完成乘车") { confirm = "确认这次乘车已经完成？" to { vm.post("agreements/${a.id}/complete", success = "乘车已完成") } }
             }
-            MenuRow("约定历史", "查看确认、变更和接替记录") { open("history/${a.id}") }
+            MenuRow("约定历史") { open("history/${a.id}") }
             if (a.status in listOf("pending", "confirmed")) TextButton(onClick = { confirm = "仅取消这一次约定。已确认的座位会释放，相关需求恢复找车。" to { vm.post("agreements/${a.id}/cancel", success = "本次约定已取消") } }, enabled = !state.busy) { Text("取消这次约定", color = Danger) }
         }
         if(owner && a.status=="pending")ActionButton(onClick={quote=true},modifier=Modifier.fillMaxWidth().padding(16.dp),enabled=!state.busy) {Text(if(a.source=="driver_offer")"调整待确认报价" else "报价并表示愿意搭载")}

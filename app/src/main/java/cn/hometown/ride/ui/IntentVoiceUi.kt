@@ -165,10 +165,9 @@ private object VoicePlaybackSession {var owner:Any?=null;var stop:(()->Unit)?=nu
             Text(i.driver_name,style=MaterialTheme.typography.titleMedium)
             Text(priceText(i.total_price_cents),style=MaterialTheme.typography.headlineLarge,color=Brand,fontWeight=FontWeight.Bold)
             if(i.stale)Text("需求已修改，需车主重新核对报价",color=Danger)
-            ContactBlock(i.contact_phone,i.contact_wechat)
+            ContactBlock(i.contact_phone,i.contact_wechat,{vm.openConversation(i.id,open)},!state.busy)
             if(i.note.isNotBlank()) {Text("车主备注",style=MaterialTheme.typography.titleMedium);Text(i.note)}
             i.voices.forEachIndexed {index,v->VoicePlayerButton("语音 ${index+1} · ${(v.duration_ms+999)/1000}秒",vm.interestVoiceSource(i.id,v.id),Modifier.fillMaxWidth())}
-            ActionButton(onClick={vm.openConversation(i.id,open)},enabled=!state.busy,modifier=Modifier.fillMaxWidth()) {Icon(Icons.Outlined.ChatBubbleOutline,null);Text("进入对话")}
             TextButton(onClick={open("driver/${i.driver_id}")}) {Text("查看车主行程")}
         }
     }

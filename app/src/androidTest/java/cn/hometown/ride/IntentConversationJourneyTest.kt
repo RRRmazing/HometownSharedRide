@@ -59,7 +59,7 @@ class IntentConversationJourneyTest:MapUiHarness() {
         find("语音 1",partial=true,scroll=true);find("语音 2",partial=true,scroll=true)
         click("语音 1",partial=true,scroll=true);find("停止播放",scroll=true);click("停止播放",scroll=false)
         screenshot("passenger-intent-detail")
-        click("进入对话",scroll=true);find("我会提前电话联系。",scroll=true)
+        click("点击进入APP内对话",scroll=true);find("我会提前电话联系。",scroll=true)
         check(roots().flatMap(::nodes).none {it.isVisibleToUser && it.text?.toString()=="播放失败，点击重试"})
         nav("对话");check(roots().flatMap(::nodes).none {it.text?.toString() in listOf("出行助手","系统通知")})
         nav("行程");click("我的需求",scroll=false)

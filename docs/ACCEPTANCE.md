@@ -381,3 +381,15 @@
 构建首次组合参数不支持对应测试变体，修正后主APK构建完成；随后Gradle因电脑内存不足退出。已改为单worker/1GB堆完成测试APK构建（artifacts/human-dialogs-test-build.log），不把早先失败构建记为检查通过。
 
 - 补跑最终Lint和单元测试通过（artifacts/human-dialogs-final-check.log，2分45秒）。独立模拟器ConversationLayoutTest#narrowConversationListShowsHumanThreadsOnly通过，26.616秒（artifacts/human-dialogs-emulator.log）：320dp/1.5倍字体仅真人对话，两个系统入口不存在。
+
+
+## 订单与意向详情统一联系入口
+
+- 有效订单详情“车主主页”和“约定历史”移除说明小字，空说明菜单行紧凑展示。联系框固定显示“对话：聊天图标 点击进入APP内对话”，在电话上方；电话/微信继续服从服务端设置与订单可见性。意向详情复用同一联系框，删除下方重复“进入对话”按钮。
+- 订单入口复用既有私有Conversation模型与消息接口；薄封装POST /agreements/{id}/conversation校验双方权限，使用与意向相同的账号/需求锁。无关联需求的现有补记订单复用双方已有私聊，不新造需求；未注册乘客或没有关联线上对话的补记场景返回明确提示。无模型迁移、不更改座位。
+- 历史接口基于原始Audit.actor_id返回“【我】具体行为”或“【昵称】具体行为”，原始审计保留，不由手机猜测操作人。后端8d2ccea/a6bdc4d已上线；实际订单41返回【盛开的花】接单、【盛开的花】转移订单给新车主；订单入口返回原会话1。
+- 演示意向2补入与对话中相同的完整录音：7211毫秒、184535字节。公网鉴权下载逐字节等于用户提供M4A（artifacts/contact-ui-cloud.log），没有重复新增聊天消息。
+- 只补相关验证：PostgreSQL历史/订单对话专项3项通过4.22秒，消息并发幂等专项通过（首次新增测试辅助函数导入错误已修正）；补记订单复用专项1项通过。真机PhysicalHistoryApiParityTest一次31.419秒通过（artifacts/contact-ui-phone.log），走订单和意向内部联系入口、显示备注语音、核对带括号历史；未录音、未发消息、未改账号设置。独立模拟器320dp/1.5倍字体意向详情专项1项14.743秒通过（artifacts/contact-ui-narrow.log），未跑整套集成。
+- assembleDebug及deviceCheck主包/测试包构建成功；主包已install -r覆盖真机，原账号与数据保留。本轮后续Lint/单元组合检查被电脑内存不足中断（hs_err_pid58104.log、artifacts/contact-ui-check.log），未记为通过；按用户避免过度测试要求不重复功能回归。此前通过记录仅适用于此前源码。
+
+已安装deviceCheck SHA256：e4ec473c3a1ee032d8a957944e88f32835f6895a57b4e0c6cde2a3d4bd9618b9。

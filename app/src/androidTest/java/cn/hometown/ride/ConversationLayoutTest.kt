@@ -38,7 +38,7 @@ class ConversationLayoutTest {
   compose.setContent {RideTheme {val density=LocalDensity.current;CompositionLocalProvider(LocalDensity provides Density(density.density,1.5f)) {Box(Modifier.width(320.dp).height(640.dp)) {DriverIntentDetails(i,RideState(user=User(id=1)),model,{},{})}}}}
   compose.onNodeWithText("¥139").assertIsDisplayed()
   compose.onNodeWithText("语音 2 · 3秒").performScrollTo().assertIsDisplayed()
-  compose.onNodeWithText("进入对话").performScrollTo().assertIsDisplayed()
+  compose.onNodeWithText("点击进入APP内对话").performScrollTo().assertIsDisplayed()
   capture("intent-details-320-large")
  }
  @Test fun narrowConversationListShowsHumanThreadsOnly() {

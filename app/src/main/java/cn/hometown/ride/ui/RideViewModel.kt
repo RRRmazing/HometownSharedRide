@@ -160,6 +160,10 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
         var id=0
         task("对话已打开",onSuccess={open("chat/$id")}) {id=repository.decode<Conversation>(repository.post("interests/$interestId/conversation")).id}
     }
+    fun openAgreementConversation(agreementId:Int,open:(String)->Unit) {
+        var id=0
+        task(onSuccess={open("chat/$id")}) {id=repository.decode<Conversation>(repository.post("agreements/$agreementId/conversation")).id}
+    }
     private var conversationsLoading=false
     private var chatLoadJob:kotlinx.coroutines.Job?=null
     private var chatForeground=true

@@ -12,7 +12,7 @@ class PhysicalConversationReviewTest:PhysicalConversationNetwork() {
   nav("行程");click("车主意向",scroll=false);find("¥138",scroll=true);click("盛开的花",scroll=true)
   find("车主搭载意向");find("¥138");find("车主备注",scroll=true)
   find("可以商量",partial=true,scroll=true);screenshot("physical-intent-138-detail")
-  click("进入对话",scroll=true);find("发送消息");find("可以商量",partial=true,scroll=true)
+  click("点击进入APP内对话",scroll=true);find("发送消息");find("可以商量",partial=true,scroll=true)
   fill("发送消息","核验草稿，不发送");fill("发送消息","")
   screenshot("physical-conversation-detail")
   nav("对话");check(roots().flatMap(::nodes).none {it.text?.toString() in listOf("出行助手","系统通知")});find("盛开的花")

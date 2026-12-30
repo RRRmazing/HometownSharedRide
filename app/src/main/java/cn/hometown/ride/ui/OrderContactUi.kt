@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.ui.platform.LocalContext
 
@@ -122,12 +123,16 @@ fun agreementHistoryText(action: String): String? = when {
     }
 }
 
-@Composable fun ContactBlock(phone:String,wechat:String) {
+@Composable fun ContactBlock(phone:String,wechat:String,onChat:(()->Unit)?=null,chatEnabled:Boolean=true) {
     val context=LocalContext.current
-    if(phone.isBlank() && wechat.isBlank())return
+    if(phone.isBlank() && wechat.isBlank() && onChat==null)return
     Surface(color=BrandSoft,shape=MaterialTheme.shapes.medium) {
         Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Text("联系对方",style=MaterialTheme.typography.titleMedium)
+            if(onChat!=null)Row(verticalAlignment=Alignment.CenterVertically) {
+                Text("对话：")
+                FilledTonalButton(onClick=onChat,enabled=chatEnabled,colors=ButtonDefaults.filledTonalButtonColors(containerColor=CardSurface,contentColor=Brand),modifier=Modifier.weight(1f)) {Icon(Icons.Outlined.ChatBubbleOutline,null);Spacer(Modifier.width(8.dp));Text("点击进入APP内对话")}
+            }
             if(phone.isNotBlank())ContactLine("电话：点击拨打",phone,"电话号码") {dial(context,phone)}
             if(wechat.isNotBlank())ContactLine("微信号：$wechat",wechat,"微信号")
         }
