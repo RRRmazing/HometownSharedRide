@@ -37,15 +37,6 @@ import java.util.UUID
     Column(Modifier.fillMaxSize()) {
         PageBar("对话",action={IconButton(onClick=vm::refreshConversations) {Icon(Icons.Outlined.Refresh,"刷新对话")}})
         LazyColumn(contentPadding=PaddingValues(RideSpace.page),verticalArrangement=Arrangement.spacedBy(RideSpace.gap)) {
-            items(listOf("travel","system")) {group ->
-                val notices=state.notices.filter {if(group=="travel")it.category in listOf("request","change") else it.category !in listOf("request","change")}
-                Surface(shape=MaterialTheme.shapes.medium,color=if(group=="travel")BrandSoft else MintSoft,modifier=Modifier.fillMaxWidth().clickable {open("system-chat/$group")}) {
-                    Column(Modifier.padding(RideSpace.card),verticalArrangement=Arrangement.spacedBy(RideSpace.small)) {
-                        Row {Text(if(group=="travel")"出行助手" else "系统通知",Modifier.weight(1f),style=MaterialTheme.typography.titleMedium);if(notices.any {!it.read})Badge {Text(notices.count {!it.read}.toString())}}
-                        Text(notices.maxByOrNull {it.id}?.text ?: if(group=="travel")"约车进展和行程变动" else "账号与系统通知",maxLines=2,color=TextSecondary)
-                    }
-                }
-            }
             if(state.conversations.isEmpty())item {EmptyState("暂无车主或乘客对话，可从搭载意向进入交流")}
             items(state.conversations,key={it.id}) {c -> Surface(shape=MaterialTheme.shapes.medium,color=CardSurface,modifier=Modifier.fillMaxWidth().clickable {open("chat/${c.id}")}) {
                 Column(Modifier.padding(RideSpace.card),verticalArrangement=Arrangement.spacedBy(RideSpace.small)) {
@@ -113,23 +104,6 @@ import java.util.UUID
                     ActionButton(onClick={vm.sendChatVoice(id,current) {clip=null}},enabled=!state.busy) {Text("发送语音")}
                 }
             }
-        }
-    }
-}
-
-
-@Composable fun SystemConversationPage(group:String,state:RideState,vm:RideViewModel,back:()->Unit) {
-    val foreground=conversationForeground()
-    val rows=state.notices.filter {if(group=="travel")it.category in listOf("request","change") else it.category !in listOf("request","change")}.sortedBy {it.id}
-    val list=rememberLazyListState()
-    LaunchedEffect(rows.count {!it.read},state.busy,foreground) {if(foreground && !state.busy && rows.any {!it.read})vm.readSystemConversation(group)}
-    LaunchedEffect(group,foreground) {while(foreground){vm.refreshConversations();delay(5000)}}
-    LaunchedEffect(rows.lastOrNull()?.id) {if(rows.isNotEmpty())list.scrollToItem(rows.lastIndex)}
-    Column(Modifier.fillMaxSize()) {
-        PageBar(if(group=="travel")"出行助手" else "系统通知",back)
-        LazyColumn(Modifier.weight(1f),state=list,contentPadding=PaddingValues(RideSpace.page),verticalArrangement=Arrangement.spacedBy(RideSpace.gap)) {
-            if(rows.isEmpty())item {EmptyState("暂无通知")}
-            items(rows,key={it.id}) {n -> NoticeCard(n,state.busy) {vm.deleteNotice(n.id)}}
         }
     }
 }

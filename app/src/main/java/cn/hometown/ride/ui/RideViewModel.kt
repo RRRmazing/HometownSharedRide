@@ -169,12 +169,8 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
         if(conversationsLoading)return
         conversationsLoading=true
         viewModelScope.launch {try {
-        val rows=repository.decode<List<Conversation>>(repository.get("conversations"));val notices=repository.decode<List<Notice>>(repository.get("notices"));mutable.update {if(it.user?.id==owner && repository.token==session)it.copy(conversations=rows,notices=notices) else it}
+        val rows=repository.decode<List<Conversation>>(repository.get("conversations"));mutable.update {if(it.user?.id==owner && repository.token==session)it.copy(conversations=rows) else it}
     } catch(e:CancellationException){throw e} catch(_:Exception) {} finally {conversationsLoading=false}}}
-    fun readSystemConversation(group:String) = task(refresh=true) {
-        val categories=if(group=="travel")listOf("request","change") else listOf("account","other")
-        categories.forEach {repository.post("notices/read",mapOf("category" to it))}
-    }
     fun enterChat(id:Int,foreground:Boolean=true) {chatLoadJob?.cancel();chatForeground=foreground;mutable.update {it.copy(chatId=id,chatMessages=if(it.chatId==id)it.chatMessages else emptyList())};loadChat(id)}
     fun setChatForeground(id:Int,value:Boolean) {if(mutable.value.chatId==id){chatForeground=value;if(value)loadChat(id) else chatLoadJob?.cancel()}}
     fun leaveChat(id:Int) {if(mutable.value.chatId==id)chatLoadJob?.cancel();mutable.update {if(it.chatId==id)it.copy(chatId=null) else it};refreshConversations()}

@@ -15,12 +15,12 @@ class PhysicalConversationReviewTest:PhysicalConversationNetwork() {
   click("进入对话",scroll=true);find("发送消息");find("可以商量",partial=true,scroll=true)
   fill("发送消息","核验草稿，不发送");fill("发送消息","")
   screenshot("physical-conversation-detail")
-  nav("对话");find("出行助手");find("系统通知");find("盛开的花")
+  nav("对话");check(roots().flatMap(::nodes).none {it.text?.toString() in listOf("出行助手","系统通知")});find("盛开的花")
   val labels=roots().flatMap(::nodes).mapNotNull {it.contentDescription?.toString()}.filter {it.startsWith("导航：")}.toSet()
   check(labels==setOf("导航：找车","导航：行程","导航：对话","导航：我的"))
   screenshot("physical-conversation-list")
   check(runBlocking {repo.get("agreements").toString()}==orders)
   check(runBlocking {repo.decode<User>(repo.get("me"))}.id==original.id && repo.token==token)
-  status("Real phone passed: original login, active138-yuan intent and driver nickname, contact/detail, initial intent note in conversation, editable unsent draft, four navigation items, travel/system threads, agreements unchanged. No microphone recording or message sent on real phone.")
+  status("Real phone passed: original login, active138-yuan intent and driver nickname, contact/detail, initial intent note in conversation, editable unsent draft, four navigation items, human conversations only, agreements unchanged. No microphone recording or message sent on real phone.")
  }
 }

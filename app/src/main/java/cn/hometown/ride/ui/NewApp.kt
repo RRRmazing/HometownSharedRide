@@ -89,7 +89,7 @@ import cn.hometown.ride.BuildConfig
                     restoreState = route != nav.graph.startDestinationRoute
                     launchSingleTop = true
                 } },
-                icon = { if (route=="dialogs" && (state.notices.any {!it.read} || state.conversations.any {it.unread>0})) BadgedBox(badge = { Badge() }) { Icon(icons[i], null) } else Icon(icons[i], null) },
+                icon = { if (route=="dialogs" && state.conversations.any {it.unread>0}) BadgedBox(badge = { Badge() }) { Icon(icons[i], null) } else Icon(icons[i], null) },
                 colors = NavigationBarItemDefaults.colors(indicatorColor = androidx.compose.ui.graphics.Color.Transparent),
                 label = { Text(labels[i], maxLines = 2) }) }
         }
@@ -105,7 +105,6 @@ import cn.hometown.ride.BuildConfig
                 popExitTransition={if(initialState.destination.route in roots && targetState.destination.route in roots)ExitTransition.None else fadeOut(tween(180))}) {
                 composable("home") {}
                 composable("dialogs") {}
-                composable("system-chat/{group}") {e->SystemConversationPage(e.arguments?.getString("group") ?: "system",state,vm,back)}
                 composable("results") { Column { PageBar("候选行程", back); DiscoveryResults(state, vm, false, origin, { origin = it }, destination, { destination = it }, date, { date = it }, open, people) } }
                 composable("drivers") { DriversScreen(state, vm, back, open) }
                 composable("driver/{id}") { e -> DriverScheduleScreen(e.arguments?.getString("id")?.toIntOrNull() ?: 0, state, vm, back) }
