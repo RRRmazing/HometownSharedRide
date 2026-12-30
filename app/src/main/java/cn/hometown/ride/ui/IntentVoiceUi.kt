@@ -28,6 +28,15 @@ import kotlinx.coroutines.delay
 
 data class IntentDraftVoice(val remoteId:Int?=null,val path:String?=null,val durationMs:Int)
 fun limitedCharacters(value:String,max:Int):String { val points=value.codePoints().limit(max.toLong()).toArray();return String(points,0,points.size) }
+private fun routeCity(region:String):String? = region.split("·").map{it.trim()}.firstOrNull{it.endsWith("市") || it.endsWith("州") || it.endsWith("盟") || it.endsWith("地区")}?.takeIf{it.isNotBlank()}
+/** A driver trip can take this demand only when both travel in the same city direction. */
+fun routeDirectionMatches(demandOrigin:String,demandDestination:String,tripOrigin:String,tripDestination:String):Boolean {
+    val from=routeCity(demandOrigin) ?: return true
+    val to=routeCity(demandDestination) ?: return true
+    val tripFrom=routeCity(tripOrigin) ?: return true
+    val tripTo=routeCity(tripDestination) ?: return true
+    return from==tripFrom && to==tripTo
+}
 
 private object VoicePlaybackSession {var owner:Any?=null;var stop:(()->Unit)?=null}
 @Composable fun VoicePlayerButton(label:String,source:Pair<String,Map<String,String>>,modifier:Modifier=Modifier) {
@@ -115,7 +124,7 @@ private object VoicePlaybackSession {var owner:Any?=null;var stop:(()->Unit)?=nu
 
 @Composable fun DriverIntentComposer(d:Demand,state:RideState,vm:RideViewModel,back:()->Unit,open:(String)->Unit={}) {
     val existing=state.interests.find {it.occurrence_id==d.id && it.driver_id==state.user?.id}
-    val trips=if(d.date_flexible)emptyList()else state.myTrips.filter {it.date==d.date && it.status=="open" && it.remaining>=d.people}
+    val trips=if(d.date_flexible)emptyList()else state.myTrips.filter {it.date==d.date && it.status=="open" && it.remaining>=d.people && routeDirectionMatches(d.origin,d.destination,it.origin,it.destination)}
     var tripId by remember(d.id) {mutableStateOf(existing?.trip_id ?: trips.singleOrNull()?.id)}
     LaunchedEffect(trips.map {it.id}) {
         if(trips.none {it.id==tripId})tripId=null
@@ -134,7 +143,7 @@ private object VoicePlaybackSession {var owner:Any?=null;var stop:(()->Unit)?=nu
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(RideSpace.page),verticalArrangement=Arrangement.spacedBy(RideSpace.gap)) {
             Panel {Text("${d.date} · ${d.time_window} · ${d.people} 人",fontWeight=FontWeight.Bold);RouteLine(d.origin,d.destination)}
             if(!d.date_flexible) {
-                Text("本次承接行程",style=MaterialTheme.typography.titleMedium)
+                Text("将乘客加入我的行程计划中的：",style=MaterialTheme.typography.titleMedium)
                 trips.forEach {t->Row(verticalAlignment=Alignment.CenterVertically) {RadioButton(selected=tripId==t.id,onClick={tripId=t.id});Text("${t.time_window} · ${t.origin} → ${t.destination}",Modifier.weight(1f))}}
                 if(trips.isEmpty())TextButton(onClick={open("publish")}) {Text("先发布这一天的行程")}
             }

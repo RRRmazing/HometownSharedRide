@@ -1,5 +1,7 @@
 # Render + Neon 测试部署
 
+2026-12-31 车主端演示数据与文案微调：云端演示库通过 `.runtime/apply_driver_demo_refinement.py --apply` 更新需求 1/54/63 的区域展示、订单 41 的行程/约定区域与精确地点，并为演示车主盛开的花增加小玲的“乘客意向”及对话消息；账号仍为 16 个，行程 78 / 需求 59 / 约定 41，座位总账差异 0。Android 最新 `deviceCheck` APK SHA-256 `543f04334649e83f2e866c3e4c566228ca3e4f09425a2d388a07483e4264dfaa` 已覆盖安装到真机并保留数据。详见 [本轮验收](ACCEPTANCE_DRIVER_REFINEMENT_2026-12-31.md)。
+
 2026-12-31 车主页面调整：已完成本地 PostgreSQL 回归及真机核心交互，演示地点与第二条专车需求已修正。准入由管理员决定，`MIN_DRIVER_VOUCHES` 不再作为门槛。
 
 2026-12-31 发布完成：本地提交 `817b52b`、`6d7bda7`、`c27ef68` 已推送 main，Render 自动部署；无新增迁移，Neon 仍为 `e409_vouch_requests`。部署后只读核对：`/health` 200，`/features` 返回 `driver_workspace_v2: true`，OpenAPI 含 `POST /vouches/{vouch_id}/ignore`；云端行程 78、需求 59、约定 41、账号 16，座位总账差异 0，待处理熟人申请 1 条未改动，地点修复剩余 0、受保护原坐标 6 组。真机保持原账号和原 HTTPS 地址可读取新版有效订单与对话列表（含云端熟人认证申请），覆盖安装 APK 哈希 `7f29e058851286c831c16759d6c7b8f36551b8d25e356b1638f97b7b9589b9a1`，原数据 783 个持久文件恢复零差异。本轮未对云端写入业务数据、未执行清表测试。详见 [本轮验收](ACCEPTANCE_DRIVER_REFINEMENT_2026-12-31.md)。

@@ -26,4 +26,12 @@ class DriverDemandFilterTest {
         assertEquals(rows,filterDriverDemands(rows,DemandFilterProperty.DATE,""))
         assertEquals(listOf(fixed),filterDriverDemands(rows,DemandFilterProperty.PEOPLE,""))
     }
+    @Test fun driverTripsMustMatchDemandDirection() {
+        assertTrue(routeDirectionMatches("广东省 · 河源市 · 东源县","广东省 · 广州市 · 番禺区","广东省 · 河源市 · 紫金县","广东省 · 广州市 · 天河区"))
+        assertTrue(routeDirectionMatches("河源市 · 东源县 · 仙塘镇","广州市 · 番禺区 · 小谷围街道","广东省 · 河源市 · 东源县","广东省 · 广州市 · 天河区"))
+        assertTrue(routeDirectionMatches("广东省 · 河源市 · 紫金县","广东省 · 深圳市 · 龙岗区","广东省 · 河源市","广东省 · 深圳市 · 龙岗区"))
+        assertFalse(routeDirectionMatches("广东省 · 广州市 · 番禺区","广东省 · 河源市 · 东源县","广东省 · 河源市 · 东源县","广东省 · 广州市 · 天河区"))
+        assertFalse(routeDirectionMatches("广东省 · 河源市 · 东源县","广东省 · 广州市 · 天河区","广东省 · 河源市 · 紫金县","广东省 · 深圳市 · 龙岗区"))
+        assertTrue(routeDirectionMatches("河源","广州","河源","广州"))
+    }
 }

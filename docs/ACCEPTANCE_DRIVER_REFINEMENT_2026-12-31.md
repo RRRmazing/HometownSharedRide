@@ -32,3 +32,10 @@
 ## 新版后端部署与真机云端读取
 
 后端提交 `c27ef68`（含 `817b52b`、`6d7bda7`）已推送至私有仓库 main，Render 自动部署完成；本轮无模型变更，Neon 迁移仍为 `e409_vouch_requests`。公网只读核对：`/health` 200；`/features` 包含 `driver_workspace_v2: true`；OpenAPI 含 `POST /vouches/{vouch_id}/ignore`。Neon 只读核对：行程 78、需求 59、约定 41，座位总账差异 0，16 个账号，1 条 pending 熟人认证申请保持未处理；地点修复复检剩余 0、受保护原坐标 6 组。真机保持原账号与原 HTTPS 服务地址 `https://hometown-shared-ride-api.onrender.com/` 刷新正常：原账号有效订单页显示新版四项标签，对话列表显示云端“【刘建国】申请熟人认证”消息，未点击忽略/同意；未向云端写入业务数据，未执行清表测试。
+
+## 追加：车主端文案、意向方向与演示数据调整（2026-12-31）
+
+- “发送搭载意向”页选择车主行程的标题改为“将乘客加入我的行程计划中的：”；仅列出与乘客需求出发/到达城市方向一致的本人同日开放且有足够余座的行程，反向或无关城市的行程不再出现在可选列表。Android 单元测试 `DriverDemandFilterTest.driverTripsMustMatchDemandDirection` 覆盖同向、跨区同向、反向和不同终点城市。
+- 乘客端“可邀请的行程”移除“同日候选行程，车主按起终点区域（圈）接人，具体位置请与车主核对”说明，日期待定提示保留。
+- 云端演示数据：默认需求 1/54/63 与模板 `backend/app/default_demands.json` 的区域字段改为省·市·区县；演示订单 41 的列表区域与行程 78 改为东源→番禺，详情精确地点改为小谢设置的东源县国有资产监督管理局附近 / 大学城中环东路382号；车主盛开的花新增“乘客意向”小玲（需求 51，2027-01-04 09:00—11:00，2 人，紫金→龙岗）及一条对话消息，计数仍为 78 行程 / 59 需求 / 41 约定 / 16 账号，座位总账差异 0。
+- 验证：`:app:assembleDebug`、`:app:lintDebug`、`:app:testDebugUnitTest` 通过；`:app:assembleDeviceCheck`、`:app:assembleDeviceCheckAndroidTest`、`:app:lintDeviceCheck` 通过；`pytest tests/test_default_demands.py` 1 项通过（1 项 PostgreSQL 专项按 SQLite 配置跳过）。最新 `deviceCheck` APK 已 `adb install -r` 覆盖安装到真机 `3de622fb` 并保留原账号数据，SHA-256 `543f04334649e83f2e866c3e4c566228ca3e4f09425a2d388a07483e4264dfaa`；真机实际打开核对：车主端“乘客意向”显示小玲意向并可进入对话，“我的意向”显示区域路线，有效订单行程 78 显示东源→番禺，乘客详情显示小谢的精确上下车点；反向的 2026-12-31 乘客需求报价页只显示新文案与“先发布这一天的行程”，2027-01-04 小玲意向可自动选中同向的紫金→龙岗行程。未向云端发送新报价、未改座位。
