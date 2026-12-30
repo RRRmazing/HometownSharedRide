@@ -2,7 +2,7 @@
 
 2026-12-31 车主页面调整：已完成本地 PostgreSQL 回归及真机核心交互，演示地点与第二条专车需求已修正。新版后端发布核对进行中，结果见 [本轮验收](ACCEPTANCE_DRIVER_REFINEMENT_2026-12-31.md)。准入由管理员决定，`MIN_DRIVER_VOUCHES` 不再作为门槛。
 
-2026-12-31 补记：原交接记录云端已为 `346a844` / `e409_vouch_requests`，阶段 A–D 发布与只读验证见 [交接](HANDOFF_2026-12-31_DRIVER_STAGES.md)。本轮续接的聊天关联、旧报价和确认通知修复已在独立本地 PostgreSQL/真机验证，**尚未推送或部署云端**；详情见 [续接验收](ACCEPTANCE_HANDOFF_2026-12-31.md)。本轮没有云端写入型测试。
+2026-12-31 补记：原交接记录云端已为 `346a844` / `e409_vouch_requests`，阶段 A–D 发布与只读验证见 [交接](HANDOFF_CURRENT.md)。本轮续接的聊天关联、旧报价和确认通知修复已在独立本地 PostgreSQL/真机验证，**尚未推送或部署云端**；详情见 [当前交接](HANDOFF_CURRENT.md)。本轮没有云端写入型测试。
 
 最新状态（2026-12-29）：1.5.0 已上线，源码 045e55f、Alembic d302_demand_pairs_modes；原账号和业务字段核对保留，主 APK 已覆盖真机。详见 [1.5.0 验收记录](ACCEPTANCE_1.5.md)。以下早期记录按日期保留。
 
