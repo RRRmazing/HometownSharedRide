@@ -79,7 +79,7 @@ def enrich(db):
         db.add(o);db.flush();return o
     def agreement(t, owner, status, people=1, source='app'):
         o=occurrence(owner,t,'去'+t.destination.split(' · ')[0],people)
-        a=Agreement(trip_id=t.id,occurrence_id=o.id,passenger_id=owner.id,people=people,source=source,status='pending',date=t.date,time_window=t.time_window,origin=t.origin,destination=t.destination,pickup=o.pickup,dropoff=o.dropoff,note='到集合点后电话联系，行李放后备箱就行。')
+        a=Agreement(total_price_cents=15000,trip_id=t.id,occurrence_id=o.id,passenger_id=owner.id,people=people,source=source,status='pending',date=t.date,time_window=t.time_window,origin=t.origin,destination=t.destination,pickup=o.pickup,dropoff=o.dropoff,note='到集合点后电话联系，行李放后备箱就行。')
         db.add(a);db.flush()
         if status=='confirmed': confirm(db,a.id,db.get(User,t.driver_id))
         elif status=='completed':
@@ -103,7 +103,7 @@ def enrich(db):
     agreement(by_driver[drivers[3].id][2],guests[0],'pending')
     for k,driver in enumerate(drivers[:2]):
         t=by_driver[driver.id][3]
-        a=Agreement(trip_id=t.id,people=1,source='phone',status='confirmed',guest_name=['李叔','陈姨'][k],guest_phone=f'1390000090{k}',date=t.date,time_window=t.time_window,origin=t.origin,destination=t.destination,note='电话里已约好，到集合点前再联系。')
+        a=Agreement(total_price_cents=15000,trip_id=t.id,people=1,source='phone',status='confirmed',guest_name=['李叔','陈姨'][k],guest_phone=f'1390000090{k}',date=t.date,time_window=t.time_window,origin=t.origin,destination=t.destination,note='电话里已约好，到集合点前再联系。')
         db.add(a);t.reserved+=1
     # Keep the primary passenger at the three phone-retained demo cards.
     for i,owner in enumerate(guests): occurrence(owner,by_driver[drivers[(i+4)%8].id][4],'这周的出行',people=2 if i%2 else 1)

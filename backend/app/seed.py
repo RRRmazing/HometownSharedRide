@@ -26,7 +26,7 @@ def seed():
         demo_trip = db.scalar(select(Trip).where(Trip.driver_id == users[2].id))
         demo_trip.origin, demo_trip.destination = "镇中心广场东门", "天河客运站B口"
         demo_trip.reserved = 1
-        db.add(Agreement(trip_id=demo_trip.id, passenger_id=users[0].id, people=1, source="driver_offer", status="confirmed", date=tomorrow, time_window="15:00", origin="镇中心广场东门", destination="天河客运站B口", pickup="镇中心广场东门", dropoff="天河客运站B口", pickup_time="15:00", total_price_cents=8000, contact_shared=True))
+        db.add(Agreement(trip_id=demo_trip.id, passenger_id=users[0].id, people=1, source="driver_offer", status="confirmed", date=tomorrow, time_window="15:00", origin="镇中心广场东门", destination="天河客运站B口", pickup="镇中心广场东门", dropoff="天河客运站B口", pickup_time="15:00", total_price_cents=15000, contact_shared=True))
         add_default_demands(db, users[0].id)
         db.add(Post(user_id=users[3].id, text="这几天回家的人多，大家提前把时间约好。行李多的话先和车主说一声，出发前再互相联系一下。"))
         db.commit()
