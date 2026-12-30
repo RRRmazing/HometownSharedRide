@@ -20,7 +20,7 @@ class PhysicalChatSendVoiceTest:PhysicalConversationNetwork() {
   val owner=runBlocking {repo.decode<User>(repo.get("me"))};check(owner.id==1)
   val c=runBlocking {repo.decode<List<Conversation>>(repo.get("conversations"))}.single {it.other_name=="盛开的花"}
   nav("对话");click("盛开的花",scroll=true);find("发送消息")
-  val text="【演示】收到语音了，我们出发前再联系。"
+  val text="收到语音了，我们出发前再联系。"
   val before=runBlocking {repo.decode<List<ChatMessage>>(repo.get("conversations/${c.id}/messages"))}.count {it.text==text}
   fill("发送消息",text);click("发送",scroll=false)
   val deadline=android.os.SystemClock.elapsedRealtime()+45000
@@ -33,7 +33,7 @@ class PhysicalChatSendVoiceTest:PhysicalConversationNetwork() {
   status("Actual phone UI text reached the cloud")
   lateinit var vm:RideViewModel
   instrumentation.runOnMainSync {vm=ViewModelProvider(ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).filterIsInstance<MainActivity>().single())[RideViewModel::class.java]}
-  val file=File(instrumentation.targetContext.filesDir,"network-demo-voice.m4a");check(file.exists())
+  val file=File(instrumentation.targetContext.filesDir,"network-demo-voice.m4a");check(file.exists());check(file.length()==184535L) {"Provided voice fixture is incomplete; refusing upload"}
   val uploaded=AtomicBoolean(false)
   instrumentation.runOnMainSync {vm.sendChatVoice(c.id,IntentDraftVoice(path=file.absolutePath,durationMs=7211)) {uploaded.set(true)}}
   val end=android.os.SystemClock.elapsedRealtime()+45000
