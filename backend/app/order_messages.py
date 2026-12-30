@@ -4,7 +4,9 @@ from .models import Conversation, ChatMessage, Interest, Trip, User
 
 def order_conversation(db,a,driver_id=None):
     driver_id=driver_id or db.get(Trip,a.trip_id).driver_id
-    if a.passenger_id is None:return None
+    # Conversations belong to a demand, not merely a pair of people. Offline
+    # orders without a demand use order notices; never borrow another thread.
+    if a.passenger_id is None or a.occurrence_id is None:return None
     query=select(Conversation).where(Conversation.driver_id==driver_id,Conversation.passenger_id==a.passenger_id)
     if a.occurrence_id:query=query.where(Conversation.occurrence_id==a.occurrence_id)
     c=db.scalar(query.order_by(Conversation.id.desc()))
@@ -36,6 +38,6 @@ def handover_payload(db,m,u):
     current=tr.status=='accepted' and a.trip_id==trip.id and a.status in ('confirmed','completed')
     if current and u.id==a.passenger_id:
         payload.update(contact_phone=(driver.order_phone or driver.phone) if driver.show_phone else '',contact_wechat=driver.wechat if driver.show_wechat else '')
-        c=db.scalar(select(Conversation).where(Conversation.driver_id==driver.id,Conversation.passenger_id==a.passenger_id,Conversation.occurrence_id==a.occurrence_id)) if a.occurrence_id else db.scalar(select(Conversation).where(Conversation.driver_id==driver.id,Conversation.passenger_id==a.passenger_id).order_by(Conversation.id.desc()))
+        c=db.scalar(select(Conversation).where(Conversation.driver_id==driver.id,Conversation.passenger_id==a.passenger_id,Conversation.occurrence_id==a.occurrence_id)) if a.occurrence_id else None
         if c:payload['conversation_id']=c.id
     return payload

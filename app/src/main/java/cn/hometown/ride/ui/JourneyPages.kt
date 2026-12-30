@@ -101,7 +101,7 @@ import java.time.YearMonth
             if (a.status in listOf("confirmed", "completed")) {
                 if (a.note.isNotBlank()) Text(a.note)
             }
-            ContactBlock(if(a.status in listOf("confirmed","completed"))a.contact_phone else "",if(a.status in listOf("confirmed","completed"))a.contact_wechat else "",{vm.openAgreementConversation(a.id,open)},!state.busy)
+            ContactBlock(if(a.status in listOf("confirmed","completed"))a.contact_phone else "",if(a.status in listOf("confirmed","completed"))a.contact_wechat else "",if(a.passenger_id!=null && a.occurrence_id!=null) ({vm.openAgreementConversation(a.id,open)}) else null,!state.busy)
             if (!owner) MenuRow("车主主页") { open("profile/${a.driver_id}") }
             if (owner && a.status == "confirmed") {
                 MenuRow("补充接人安排", "时间、地点与途中说明") { open("arrange/${a.id}") }

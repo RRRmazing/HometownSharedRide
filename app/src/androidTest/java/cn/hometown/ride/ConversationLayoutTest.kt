@@ -3,7 +3,6 @@ import android.app.Application
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -20,7 +19,7 @@ class ConversationLayoutTest {
  private fun vm()=RideViewModel(InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as Application)
  private val conversation=Conversation(id=1,other_name="盛开的花",date="2026-12-31",time_window="15:00—16:00",origin="镇中心广场东门",destination="天河客运站B口",people=1,total_price_cents=13900,last_text="可以顺路接你",unread=2)
  private fun capture(name:String) {
-  val bitmap=compose.onRoot().captureToImage().asAndroidBitmap()
+  val bitmap=checkNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
   File(InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null),"$name.png").outputStream().use {bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)}
  }
  @Test fun narrowLargeTextChatKeepsSendAndRecordingVisible() {

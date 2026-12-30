@@ -13,7 +13,7 @@ open class MapUiHarness : NativeUiHarness() {
     protected fun apiToken(phone:String)=JSONObject(request("auth/login",body=JSONObject().put("phone",phone).put("password","hometown123"))).getString("token")
     protected fun startApp() {shell("am start -W --activity-single-top -n $packageName/cn.hometown.ride.MainActivity");Thread.sleep(800)}
     protected fun tickAll() {
-        roots().flatMap(::nodes).filter {it.isVisibleToUser && it.isCheckable && !it.isChecked}.forEach {check(it.performAction(AccessibilityNodeInfo.ACTION_CLICK))}
+        roots().flatMap(::nodes).filter {it.isVisibleToUser && it.className?.toString()=="android.widget.CheckBox" && it.isCheckable && !it.isChecked}.forEach {check(it.performAction(AccessibilityNodeInfo.ACTION_CLICK))}
         Thread.sleep(300)
     }
     protected fun place(label:String,value:String) {click(label);fill("地点名称或地址",value);click("使用此地点",scroll=false)}

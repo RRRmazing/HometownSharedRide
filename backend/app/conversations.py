@@ -31,7 +31,8 @@ def conversation_view(db,c,u):
     unread=db.scalar(select(func.count()).select_from(ChatMessage).where(ChatMessage.conversation_id==c.id,ChatMessage.sender_id!=u.id,ChatMessage.id>read))
     i=db.get(Interest,c.interest_id) if c.interest_id else None
     order=db.scalar(select(Agreement).join(Trip,Trip.id==Agreement.trip_id).where(Agreement.occurrence_id==o.id,Trip.driver_id==c.driver_id,Agreement.passenger_id==c.passenger_id,Agreement.status.in_(('pending','confirmed','completed'))).order_by(Agreement.id.desc()))
-    return {'date_flexible':o.date_flexible,'date_end':o.date_end,'can_confirm_date':o.date_flexible and o.status=='open' and u.id==o.owner_id,'id':c.id,'other_id':other.id,'other_name':other.name,'interest_id':c.interest_id,'occurrence_id':o.id,'date':o.date,'time_window':o.time_window,'origin':o.origin,'destination':o.destination,'people':o.people,'total_price_cents':order.total_price_cents if order else i.total_price_cents if i else None,'last_text':('[语音]' if last.duration_ms else '[图片]' if last.kind=='image' else '[位置]'+last.payload.get('title','') if last.kind=='location' else last.text) if last else '开始交流','last_id':last.id if last else 0,'unread':unread}
+    current_quote=i.total_price_cents if i and i.demand_revision==o.revision else None
+    return {'date_flexible':o.date_flexible,'date_end':o.date_end,'can_confirm_date':o.date_flexible and o.status=='open' and u.id==o.owner_id,'id':c.id,'other_id':other.id,'other_name':other.name,'interest_id':c.interest_id,'occurrence_id':o.id,'date':o.date,'time_window':o.time_window,'origin':o.origin,'destination':o.destination,'people':o.people,'total_price_cents':order.total_price_cents if order else current_quote,'last_text':('[语音]' if last.duration_ms else '[图片]' if last.kind=='image' else '[位置]'+last.payload.get('title','') if last.kind=='location' else last.text) if last else '开始交流','last_id':last.id if last else 0,'unread':unread}
 
 @router.post('/interests/{interest_id}/conversation')
 def open_conversation(interest_id:int,u:User=Depends(current_user),db:Session=Depends(session)):
@@ -56,9 +57,7 @@ def agreement_conversation(agreement_id:int,u:User=Depends(current_user),db:Sess
     if other.blocked:raise HTTPException(409,'对方账号暂不可交流')
     owner=get(db,User,a.passenger_id);lock_account(db,owner)
     if a.occurrence_id is None:
-        c=db.scalar(select(Conversation).where(Conversation.driver_id==t.driver_id,Conversation.passenger_id==a.passenger_id).order_by(Conversation.id.desc()))
-        if c is None:raise HTTPException(409,'这条补记订单暂未关联线上对话')
-        return conversation_view(db,c,u)
+        raise HTTPException(409,'这条补记订单未关联线上需求，请通过电话或微信联系')
     o=db.scalar(select(Occurrence).where(Occurrence.id==a.occurrence_id).with_for_update())
     c=db.scalar(select(Conversation).where(Conversation.driver_id==t.driver_id,Conversation.occurrence_id==o.id))
     if c is None:

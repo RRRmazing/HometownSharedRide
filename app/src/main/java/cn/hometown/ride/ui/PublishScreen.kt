@@ -50,6 +50,8 @@ import cn.hometown.ride.data.*
     var regionTarget by remember { mutableStateOf("") }
     var saveChoice by remember { mutableStateOf(false) }
     val selectedDates = selectedDatesText.split(',').filter { it.isNotBlank() }.distinct().sorted()
+    val linkedTrip = editTrip != null && (editTrip.return_of_id != null || state.myTrips.any { it.return_of_id == editTrip.id })
+    val linkedRouteChanged = linkedTrip && editTrip != null && (date != editTrip.date || time.trim() != editTrip.time_window || origin.trim() != editTrip.origin || destination.trim() != editTrip.destination)
     val back:()->Unit={if(step>0)step-- else close()}
     BackHandler(onBack=back)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(RideSpace.page),verticalArrangement=Arrangement.spacedBy(16.dp)) {
@@ -132,10 +134,10 @@ import cn.hometown.ride.data.*
     if(placeTarget.isNotEmpty())PlaceSearchDialog(state,vm,{value->if(placeTarget=="pickup")pickup=value else dropoff=value;placeTarget=""}){placeTarget=""}
     if(mapTarget.isNotEmpty())MapPicker(state,vm,if(mapTarget=="pickup")pickup else dropoff,{value->if(mapTarget=="pickup")pickup=value else dropoff=value;mapTarget=""}){mapTarget=""}
     if(regionTarget.isNotEmpty())RegionPickerPage(if(regionTarget=="origin")"选择出发区域" else "选择到达区域",state,{value->if(regionTarget=="origin")origin=value else destination=value;regionTarget=""}){regionTarget=""}
-    if(saveChoice && editTrip!=null) AlertDialog(onDismissRequest={saveChoice=false},title={Text("保存修改")},text={Text("覆盖保存会修改这一趟行程；另外发布会保留原行程并按当前内容新建一趟。")},
+    if(saveChoice && editTrip!=null) AlertDialog(onDismissRequest={saveChoice=false},title={Text("保存修改")},text={Text(if(linkedRouteChanged)"已修改关联行程的日期、时段或区域，请选择另外发布。若要覆盖保存，请返回保留原路线与时间，仅修改座位数或备注。" else "覆盖保存会修改这一趟行程；另外发布会保留原行程并按当前内容新建一趟。")},
         confirmButton={Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             TextButton(onClick={saveChoice=false;vm.post("trips",mapOf("date" to date,"time_window" to time.trim(),"origin" to origin.trim(),"destination" to destination.trim(),"capacity" to people.toInt(),"note" to note.trim()),"已另行发布",close)},enabled=!state.busy){Text("另外发布")}
-            ActionButton(onClick={saveChoice=false;vm.put("trips/${editTrip.id}",mapOf("date" to date,"time_window" to time.trim(),"origin" to origin.trim(),"destination" to destination.trim(),"capacity" to people.toInt(),"note" to note.trim()),"行程已修改",close)},enabled=!state.busy){Text("覆盖保存")}
+            ActionButton(onClick={saveChoice=false;vm.put("trips/${editTrip.id}",mapOf("date" to date,"time_window" to time.trim(),"origin" to origin.trim(),"destination" to destination.trim(),"capacity" to people.toInt(),"note" to note.trim()),"行程已修改",close)},enabled=!state.busy && !linkedRouteChanged){Text("覆盖保存")}
         }},dismissButton={TextButton(onClick={saveChoice=false}){Text("返回")}})
 }
 

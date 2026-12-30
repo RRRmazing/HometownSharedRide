@@ -1,5 +1,7 @@
 # Render + Neon 测试部署
 
+2026-12-31 补记：原交接记录云端已为 `346a844` / `e409_vouch_requests`，阶段 A–D 发布与只读验证见 [交接](HANDOFF_2026-12-31_DRIVER_STAGES.md)。本轮续接的聊天关联、旧报价和确认通知修复已在独立本地 PostgreSQL/真机验证，**尚未推送或部署云端**；详情见 [续接验收](ACCEPTANCE_HANDOFF_2026-12-31.md)。本轮没有云端写入型测试。
+
 最新状态（2026-12-29）：1.5.0 已上线，源码 045e55f、Alembic d302_demand_pairs_modes；原账号和业务字段核对保留，主 APK 已覆盖真机。详见 [1.5.0 验收记录](ACCEPTANCE_1.5.md)。以下早期记录按日期保留。
 
 状态（2026-12-28）：源码已推送私有 GitHub；用户已创建 Neon Free（新加坡、PostgreSQL18.7）与 Render Free Docker 服务。Render HTTPS 与迁移/数据导入验证通过，手机尚未切换地址。本地服务与原有密码保留。

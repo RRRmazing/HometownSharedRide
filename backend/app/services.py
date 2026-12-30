@@ -91,6 +91,8 @@ def confirm(db: Session, agreement_id: int, user: User, expected_price_cents=Non
             other.status = "withdrawn"
             notify(db, get(db, Trip, other.trip_id).driver_id, "一份待处理申请已在其他行程约好，已自动撤回。", "change")
     notify(db, a.passenger_id, f"已约好：{trip.date} {trip.origin} → {trip.destination}。接人时间可稍后补充。", "change")
+    if user.id == a.passenger_id:
+        notify(db, trip.driver_id, f"乘客已同意报价，已约好：{trip.date} {trip.origin} → {trip.destination} · {a.people} 人。", "change")
     audit(db, user, a, "车主接单" if user.id == trip.driver_id else "车主接单，乘客确认")
     db.flush()
     db.refresh(a)

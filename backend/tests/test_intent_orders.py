@@ -14,6 +14,8 @@ def test_quoted_intent_accept_is_one_order_under_concurrency(setup):
     assert all(r.status_code==200 for r in replies),[r.text for r in replies]
     assert replies[0].json()['id']==replies[1].json()['id']
     assert replies[0].json()['status']=='confirmed'
+    notices=c.get('/notices',headers=h[3]).json()
+    assert sum('乘客已同意报价' in n['text'] for n in notices)==1
     assert all(row['id']!=oid for row in c.get('/demands',headers=h[4]).json())
     with s['factory']() as db:assert db.get(Trip,tid).reserved==1
     assert c.post(f"/agreements/{replies[0].json()['id']}/cancel",headers=h[3]).status_code==200

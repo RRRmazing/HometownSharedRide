@@ -117,7 +117,10 @@ private object VoicePlaybackSession {var owner:Any?=null;var stop:(()->Unit)?=nu
     val existing=state.interests.find {it.occurrence_id==d.id && it.driver_id==state.user?.id}
     val trips=state.myTrips.filter {it.date==d.date && it.status=="open" && it.remaining>=d.people}
     var tripId by remember(d.id) {mutableStateOf(existing?.trip_id ?: trips.singleOrNull()?.id)}
-    LaunchedEffect(trips.map {it.id}) {if(tripId==null && trips.size==1)tripId=trips.single().id}
+    LaunchedEffect(trips.map {it.id}) {
+        if(trips.none {it.id==tripId})tripId=null
+        if(tripId==null && trips.size==1)tripId=trips.single().id
+    }
     var price by remember(d.id) {mutableStateOf(existing?.total_price_cents?.let {java.math.BigDecimal(it).movePointLeft(2).toPlainString()} ?: "")}
     var note by remember(d.id) {mutableStateOf(existing?.note.orEmpty())}
     var consent by remember(d.id) {mutableStateOf(false)}
@@ -148,7 +151,7 @@ private object VoicePlaybackSession {var owner:Any?=null;var stop:(()->Unit)?=nu
             Text("每条最长60秒，可录多条",color=TextSecondary)
             Row(verticalAlignment=Alignment.CenterVertically) {Checkbox(consent,{consent=it});Text("向乘客提供我在设置中选择的联系方式",Modifier.weight(1f))}
         }
-        ActionButton(onClick={quoteCents(price)?.let {vm.sendDriverIntent(d.id,it,note,clips,requestKey,back,tripId)}},enabled=!state.busy && !recording && consent && quoteCents(price)!=null && (d.date_flexible || tripId!=null),modifier=Modifier.fillMaxWidth().padding(RideSpace.page)) {Text("发送报价与搭载意向")}
+        ActionButton(onClick={quoteCents(price)?.let {vm.sendDriverIntent(d.id,it,note,clips,requestKey,back,tripId)}},enabled=!state.busy && !recording && consent && quoteCents(price)!=null && (d.date_flexible || trips.any {it.id==tripId}),modifier=Modifier.fillMaxWidth().padding(RideSpace.page)) {Text("发送报价与搭载意向")}
     }
 }
 

@@ -249,7 +249,7 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
         var order=0
         task(onSuccess={open("ride/$order")}) {order=repository.post("interests/$id/accept",mapOf("expected_price_cents" to price)).asJsonObject.get("id").asInt}
     }
-    fun confirmDemandDate(id:Int,day:String,window:String,done:()->Unit)=task("已通知所有意向车主",onSuccess=done) {repository.post("demands/$id/confirm-date",mapOf("date" to day,"time_window" to window))}
+    fun confirmDemandDate(id:Int,day:String,window:String,done:()->Unit)=task("已通知报价车主重新核对",onSuccess=done) {repository.post("demands/$id/confirm-date",mapOf("date" to day,"time_window" to window))}
     fun publishDriverTrips(items:List<Map<String,Any>>,returnTime:String,done:()->Unit)=task(if(returnTime.isNotBlank())"已发布 ${items.size*2} 趟行程" else "已发布 ${items.size} 趟行程",onSuccess=done) {
         require(items.isNotEmpty())
         val outbound=if(items.size==1)listOf(repository.decode<Trip>(repository.post("trips",items.first())))else repository.decode<List<Trip>>(repository.post("trips/batch",mapOf("items" to items)))

@@ -32,7 +32,7 @@ import kotlinx.coroutines.launch
             Text("${d.date} 至 ${d.date_end}",color=TextSecondary)
             DateField(day,{day=it},"确定出发日期")
             Field("出发时间 / 时段",window,{window=it.take(50)})
-            Text("确定后会通知所有对这趟需求有意向的车主，请他们重新核对行程和报价。",color=TextSecondary)
+            Text("确定后会通知已对这趟需求报价的车主，请他们重新核对行程和报价。",color=TextSecondary)
             ActionButton(onClick={vm.confirmDemandDate(d.id,day,window,back)},enabled=!state.busy && day>=d.date && day<=d.date_end && window.isNotBlank(),modifier=Modifier.fillMaxWidth()) {Text("确定并通知车主")}
         }
     }

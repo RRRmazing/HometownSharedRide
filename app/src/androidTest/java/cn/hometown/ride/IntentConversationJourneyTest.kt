@@ -21,6 +21,14 @@ class IntentConversationJourneyTest:MapUiHarness() {
     private fun quoteCard() = describedAction("语音专项起点","报价")
     private fun inviteForOrigin() = describedAction("语音专项起点","邀请车主")
     private fun record() {click("录一条语音",scroll=true);Thread.sleep(1300);click("完成录音",partial=true,scroll=true);Thread.sleep(400)}
+    private fun sendChatVoice() {
+        val bounds=android.graphics.Rect().also {find("按住 说话").getBoundsInScreen(it)}
+        val start=android.os.SystemClock.uptimeMillis()
+        val down=android.view.MotionEvent.obtain(start,start,android.view.MotionEvent.ACTION_DOWN,bounds.exactCenterX(),bounds.exactCenterY(),0)
+        val up=android.view.MotionEvent.obtain(start,start+1300,android.view.MotionEvent.ACTION_UP,bounds.exactCenterX(),bounds.exactCenterY(),0)
+        try {check(automation.injectInputEvent(down,true));Thread.sleep(1300);check(automation.injectInputEvent(up,true))} finally {down.recycle();up.recycle()}
+        Thread.sleep(1000)
+    }
     @Test fun quoteNotesMultipleVoiceConversationAndInvitationFilter() {
         check(shell("getprop ro.kernel.qemu")=="1")
         val passengerToken=apiToken("13800000001")
@@ -48,8 +56,9 @@ class IntentConversationJourneyTest:MapUiHarness() {
         nav("对话");check(roots().flatMap(::nodes).mapNotNull {it.contentDescription?.toString()}.filter {it.startsWith("导航：")}.toSet()==setOf("导航：找乘客","导航：行程","导航：对话","导航：我的"));click("小谢",scroll=true)
         find("发送消息");fill("发送消息","我会提前电话联系。");click("发送",scroll=false)
         find("我会提前电话联系。",scroll=true)
-        record();click("发送语音",scroll=false);Thread.sleep(1000)
-        record();click("发送语音",scroll=false);Thread.sleep(1000)
+        val voice=roots().flatMap(::nodes).first {it.contentDescription?.toString()=="切换到语音模式"}
+        check(voice.performAction(AccessibilityNodeInfo.ACTION_CLICK));Thread.sleep(300)
+        sendChatVoice();sendChatVoice()
         check(JSONArray(request("conversations/$cid/messages",passengerToken)).length()==6)
         screenshot("driver-conversation-multiple-voice")
         logout();login("13800000001")

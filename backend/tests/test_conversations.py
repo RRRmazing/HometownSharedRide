@@ -90,7 +90,28 @@ def test_order_contact_opens_same_private_conversation(setup):
     with s['factory']() as db:
         db.get(Agreement,aid).occurrence_id=None
         db.commit()
-    assert c.post(f'/agreements/{aid}/conversation',headers=h[1]).json()['id']==cid
+    assert c.post(f'/agreements/{aid}/conversation',headers=h[1]).status_code==409
+    from app.order_messages import event
+    with s['factory']() as db:
+        event(db,db.get(Agreement,aid),'confirmed','补记订单确认',3)
+        db.commit()
+    assert not any(row['text']=='补记订单确认' for row in c.get(f'/conversations/{cid}/messages',headers=h[1]).json())
+
+
+def test_chat_header_hides_stale_quote_but_keeps_agreed_order_price(setup):
+    from conftest import trip,apply
+    from app.models import Occurrence
+    s=setup;c,h=s['client'],s['headers'];oid,iid=quoted(s,voices=0)
+    cid=c.post(f'/interests/{iid}/conversation',headers=h[1]).json()['id']
+    assert c.get('/conversations',headers=h[1]).json()[0]['total_price_cents']==13800
+    with s['factory']() as db:
+        db.get(Occurrence,oid).revision+=1
+        db.commit()
+    assert c.get('/conversations',headers=h[1]).json()[0]['total_price_cents'] is None
+    aid=apply(s,trip(s),oid)
+    assert c.put(f'/agreements/{aid}/quote',headers=h[3],json={'total_price_cents':15000,'share_contact':True}).status_code==200
+    assert c.post(f'/agreements/{aid}/confirm',headers=h[1],json={'expected_price_cents':15000}).status_code==200
+    assert c.get('/conversations',headers=h[1]).json()[0]['total_price_cents']==15000
 
 
 def test_conversation_hide_restore_and_reappear_on_new_message(setup):

@@ -148,6 +148,22 @@ open class NativeUiHarness {
         fill("手机号", phone)
         fill("密码（至少 8 位）", "hometown123")
         click("登录")
+        // A freshly restored test account may show the map privacy prompt on
+        // keyed physical builds. Decline it; this journey does not need maps.
+        val ready = System.currentTimeMillis() + 15000
+        while (System.currentTimeMillis() < ready) {
+            val current=roots().flatMap(::nodes)
+            if(current.any {it.isVisibleToUser && it.text?.toString()=="暂不开启"}) {
+                click("暂不开启",scroll=false)
+                break
+            }
+            if(current.any {it.contentDescription?.toString()?.startsWith("导航：")==true}) {
+                Thread.sleep(400)
+                if(roots().flatMap(::nodes).any {it.isVisibleToUser && it.text?.toString()=="暂不开启"})click("暂不开启",scroll=false)
+                break
+            }
+            Thread.sleep(150)
+        }
         find(if (phone == "13800000009") "社区留言" else if (phone in listOf("13800000002", "13800000003", "13900000111")) "找乘客" else "查看车主",scroll=true)
         status("UI login passed: $phone")
     }

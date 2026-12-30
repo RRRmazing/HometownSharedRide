@@ -48,13 +48,13 @@ import cn.hometown.ride.data.*
         if (offers.isNotEmpty()) {
             item { OrderSection("等待乘客同意", offers.size) }
             items(offers, key = { "offer-${it.id}" }) { a ->
-                DriverOrderCard(a, state.busy, { open("ride/${a.id}") }, { vm.openAgreementConversation(a.id, open) })
+                DriverOrderCard(a, state.busy, { open("ride/${a.id}") }, if (a.passenger_id != null && a.occurrence_id != null) ({ vm.openAgreementConversation(a.id, open) }) else null)
             }
         }
         item { OrderSection("有效订单", orders.size) }
         if (orders.isEmpty()) item { EmptyState("暂无有效订单，可从乘客请求或搭载意向达成") }
         items(orders, key = { "order-${it.id}" }) { a ->
-            DriverOrderCard(a, state.busy, { open("ride/${a.id}") }, if (a.passenger_id != null) ({ vm.openAgreementConversation(a.id, open) }) else null)
+            DriverOrderCard(a, state.busy, { open("ride/${a.id}") }, if (a.passenger_id != null && a.occurrence_id != null) ({ vm.openAgreementConversation(a.id, open) }) else null)
         }
     }
     quoting?.let { a ->
