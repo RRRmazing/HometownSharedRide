@@ -268,7 +268,6 @@ import cn.hometown.ride.BuildConfig
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Text(if(user.isAdmin)"管理"else"我的",Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
                 IconButton(onClick=vm::refresh,enabled=!state.busy) {Icon(Icons.Outlined.Refresh,"刷新身份与审核状态")}
-                IconButton(onClick={open("account")}) {Icon(Icons.Outlined.Settings,"账号设置")}
             }
             Row(Modifier.fillMaxWidth().padding(top=20.dp,bottom=24.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
                 CommunityAvatar(user.name,size=64.dp)

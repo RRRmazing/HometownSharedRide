@@ -44,11 +44,15 @@ fun orderExpired(a:Agreement, now:java.time.LocalDateTime):Boolean = runCatching
 
 private val INTERNAL_HISTORY_MARKER = Regex("^[a-z][a-z0-9_]*:[a-z0-9_]*v[0-9]+$")
 
-/** 约定历史显示文案；内部演示标记（如 seed_order_contact:cloud_v1）不直接暴露给用户。 */
+/** 约定历史显示文案；内部标记不展示，旧版记录文案统一为当前说法。 */
 fun agreementHistoryText(action: String): String? = when {
-    action.startsWith("seed_order_contact:") -> "演示订单已创建"
     INTERNAL_HISTORY_MARKER.matches(action) -> null
     action.isBlank() -> null
+    action == "确认乘车，计入座位" -> "车主接单"
+    action == "取消乘车约定" -> "取消订单"
+    action == "车主取消行程" -> "车主取消订单"
+    action == "乘客取消本次需求" || action == "乘客删除出行需求" -> "乘客取消订单"
+    action.startsWith("接替车主，原行程 ") -> "车主转移订单给新车主"
     else -> action
 }
 
