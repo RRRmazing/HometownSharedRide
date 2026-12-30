@@ -32,6 +32,10 @@ from .interest_media import router as interest_media_router
 app.include_router(interest_media_router)
 from .conversations import router as conversations_router
 app.include_router(conversations_router)
+from .chat_tools import router as chat_tools_router
+app.include_router(chat_tools_router)
+from .intent_orders import router as intent_orders_router
+app.include_router(intent_orders_router)
 from .demand_routes import router as demand_routes_router
 app.include_router(demand_routes_router)
 
@@ -366,6 +370,10 @@ def interest(occurrence_id: int, body: InterestQuote, u: User = Depends(current_
     if o.owner_id == u.id or o.status != "open":
         raise HTTPException(409, "仅可对其他人的开放需求表达意向")
     future(o.date_end or o.date)
+    if body.trip_id is not None:
+        linked=get(db,Trip,body.trip_id)
+        require_trip_owner(linked,u)
+        if o.date_flexible or linked.date!=o.date or linked.status!='open':raise HTTPException(409,'请选择本次确定日期的有效行程')
     item = db.scalar(select(Interest).where(Interest.driver_id == u.id, Interest.occurrence_id == o.id))
     is_new=item is None
     if not item:
@@ -383,6 +391,7 @@ def interest(occurrence_id: int, body: InterestQuote, u: User = Depends(current_
     item.note = body.note.strip()
     db.flush()
     new_voices=replace_voices(db, item, body.voices)
+    if body.trip_id is not None:item.trip_id=body.trip_id
     item.total_price_cents = body.total_price_cents
     item.demand_revision = o.revision
     item.contact_shared = body.share_contact
@@ -880,6 +889,10 @@ def transfer(agreement_id: int, body: TransferCreate, u: User = Depends(current_
         raise HTTPException(409, "已有待处理接替请求")
     tr = Transfer(agreement_id=a.id, target_trip_id=target.id, note=body.note)
     db.add(tr)
+    db.flush()
+    from .order_messages import event
+    target_driver=get(db,User,target.driver_id)
+    event(db,a,'handover_proposed',f"车主提出由【{target_driver.name}】接替，待新车主确认前，原订单继续有效。",u.id,transfer_id=tr.id)
     notify(db, target.driver_id, f"收到接替请求，{old.date}，{a.people} 人。请核对路线后确认。", "request")
     db.commit()
     return {"id": tr.id}
@@ -933,6 +946,9 @@ def process_transfer(transfer_id: int, action: str, u: User = Depends(current_us
             raise HTTPException(403, "接替车主不在该需求可见范围，请乘客先另行安排")
         notify(db, a.passenger_id, f"{target.date} 承接车主变更为 {u.name}，请查看新的联系方式。{tr.note}", "change")
         audit(db, u, a, "车主转移订单给新车主")
+        from .order_messages import event
+        event(db,a,'handover_accepted',f"订单已移交给【{u.name}】，请及时联系新车主。",old.driver_id,driver_id=old.driver_id,transfer_id=tr.id)
+        event(db,a,'handover_received','已接替这次订单，请及时与乘客联系。',u.id,transfer_id=tr.id)
     notify(db, old.driver_id, "接替车主已确认承接。" if action == "accept" else "对方无法接替，原约定继续有效。", "change")
     db.commit()
     return {"ok": True}

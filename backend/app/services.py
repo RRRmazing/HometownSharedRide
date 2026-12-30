@@ -94,6 +94,8 @@ def confirm(db: Session, agreement_id: int, user: User, expected_price_cents=Non
     audit(db, user, a, "车主接单" if user.id == trip.driver_id else "车主接单，乘客确认")
     db.flush()
     db.refresh(a)
+    from .order_messages import event
+    event(db,a,'confirmed','双方已约好，订单已生效。',user.id)
     return a
 
 
@@ -129,3 +131,5 @@ def cancel(db, a, user, reason="取消乘车约定"):
     notify(db, trip.driver_id, f"{trip.date}：{reason}。", "change")
     who = "车主" if user.id == trip.driver_id else "乘客"
     audit(db, user, a, f"{who}取消订单")
+    from .order_messages import event
+    event(db,a,'cancelled',f"{who}取消了这次订单，需求已恢复找车。",user.id)

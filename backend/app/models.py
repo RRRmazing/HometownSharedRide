@@ -1,5 +1,5 @@
 from datetime import datetime, timezone, timedelta
-from sqlalchemy import String, Integer, ForeignKey, CheckConstraint, UniqueConstraint, Text, JSON, LargeBinary, Index, text
+from sqlalchemy import String, Integer, ForeignKey, CheckConstraint, UniqueConstraint, Text, JSON, LargeBinary, Float, Index, text
 from sqlalchemy.orm import Mapped, mapped_column
 from .db import Base
 
@@ -163,6 +163,7 @@ class DriverFavorite(Base):
 class Interest(Base):
     __tablename__ = "interests"
     id: Mapped[int] = mapped_column(primary_key=True)
+    trip_id: Mapped[int | None] = mapped_column(ForeignKey("trips.id"),nullable=True)
     driver_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     occurrence_id: Mapped[int] = mapped_column(ForeignKey("occurrences.id"))
     total_price_cents: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -233,4 +234,16 @@ class ChatMessage(Base):
     duration_ms: Mapped[int] = mapped_column(default=0)
     created_at: Mapped[str] = mapped_column(String(40),default=now)
     request_key: Mapped[str] = mapped_column(String(80))
+    kind: Mapped[str] = mapped_column(String(30),default="text")
+    payload: Mapped[dict] = mapped_column(JSON,default=dict)
+    media_data: Mapped[bytes | None] = mapped_column(LargeBinary,nullable=True,deferred=True)
     __table_args__ = (UniqueConstraint("conversation_id","sender_id","request_key"),)
+
+
+class ConversationLocation(Base):
+    __tablename__ = "conversation_locations"
+    conversation_id: Mapped[int] = mapped_column(ForeignKey("conversations.id",ondelete="CASCADE"),primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"),primary_key=True)
+    latitude: Mapped[float] = mapped_column(Float)
+    longitude: Mapped[float] = mapped_column(Float)
+    updated_at: Mapped[float] = mapped_column(Float)

@@ -96,6 +96,7 @@ class VoiceInput(BaseModel):
 
 
 class InterestQuote(BaseModel):
+    trip_id: int | None = Field(default=None,gt=0)
     request_key: str | None = Field(default=None,max_length=80,min_length=1)
     total_price_cents: int = Field(gt=0, le=10000000, strict=True)
     share_contact: Literal[True]

@@ -17,8 +17,12 @@ def party(db,cid,u,lock=False):
     if c is None or u.id not in (c.driver_id,c.passenger_id):raise HTTPException(404,'对话不存在')
     return c
 
-def message_view(m):
-    return {'id':m.id,'sender_id':m.sender_id,'text':m.text,'duration_ms':m.duration_ms,'created_at':m.created_at,'request_key':m.request_key}
+def message_view(m,db=None,u=None):
+    payload=m.payload or {}
+    if m.kind=='order_event' and db is not None:
+        from .order_messages import handover_payload
+        payload=handover_payload(db,m,u)
+    return {'kind':'voice' if m.duration_ms else m.kind,'payload':payload,'id':m.id,'sender_id':m.sender_id,'text':m.text,'duration_ms':m.duration_ms,'created_at':m.created_at,'request_key':m.request_key}
 
 def conversation_view(db,c,u):
     o=get(db,Occurrence,c.occurrence_id);other=get(db,User,c.driver_id if u.id==c.passenger_id else c.passenger_id)
@@ -26,7 +30,8 @@ def conversation_view(db,c,u):
     read=c.passenger_read_id if u.id==c.passenger_id else c.driver_read_id
     unread=db.scalar(select(func.count()).select_from(ChatMessage).where(ChatMessage.conversation_id==c.id,ChatMessage.sender_id!=u.id,ChatMessage.id>read))
     i=db.get(Interest,c.interest_id) if c.interest_id else None
-    return {'id':c.id,'other_id':other.id,'other_name':other.name,'interest_id':c.interest_id,'occurrence_id':o.id,'date':o.date,'time_window':o.time_window,'origin':o.origin,'destination':o.destination,'people':o.people,'total_price_cents':i.total_price_cents if i else None,'last_text':('[语音]' if last.duration_ms else last.text) if last else '开始交流','last_id':last.id if last else 0,'unread':unread}
+    order=db.scalar(select(Agreement).join(Trip,Trip.id==Agreement.trip_id).where(Agreement.occurrence_id==o.id,Trip.driver_id==c.driver_id,Agreement.passenger_id==c.passenger_id,Agreement.status.in_(('pending','confirmed','completed'))).order_by(Agreement.id.desc()))
+    return {'date_flexible':o.date_flexible,'date_end':o.date_end,'can_confirm_date':o.date_flexible and o.status=='open' and u.id==o.owner_id,'id':c.id,'other_id':other.id,'other_name':other.name,'interest_id':c.interest_id,'occurrence_id':o.id,'date':o.date,'time_window':o.time_window,'origin':o.origin,'destination':o.destination,'people':o.people,'total_price_cents':order.total_price_cents if order else i.total_price_cents if i else None,'last_text':('[语音]' if last.duration_ms else '[图片]' if last.kind=='image' else '[位置]'+last.payload.get('title','') if last.kind=='location' else last.text) if last else '开始交流','last_id':last.id if last else 0,'unread':unread}
 
 @router.post('/interests/{interest_id}/conversation')
 def open_conversation(interest_id:int,u:User=Depends(current_user),db:Session=Depends(session)):
@@ -75,7 +80,7 @@ def messages(cid:int,before_id:int|None=None,u:User=Depends(current_user),db:Ses
     party(db,cid,u);q=select(ChatMessage).where(ChatMessage.conversation_id==cid)
     if before_id:q=q.where(ChatMessage.id<before_id)
     rows=list(db.scalars(q.order_by(ChatMessage.id.desc()).limit(100)))
-    return [message_view(m) for m in reversed(rows)]
+    return [message_view(m,db,u) for m in reversed(rows)]
 
 class Read(BaseModel):
     last_id:int=Field(ge=0)
