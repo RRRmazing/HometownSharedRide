@@ -21,6 +21,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--serial", required=True)
     parser.add_argument("--adb", required=True)
+    parser.add_argument("--adb-port", type=int, default=5038)
     parser.add_argument("--port", type=int, default=18013)
     parser.add_argument("--physical", action="store_true")
     parser.add_argument("--class-name", default="cn.hometown.ride.HandoffDriverJourneyTest")
@@ -31,7 +32,7 @@ def main():
         raise ValueError("Invalid output name")
     output = ROOT / "artifacts" / output_name
     output.mkdir(parents=True, exist_ok=True)
-    adb = [args.adb, "-P", "5038", "-s", args.serial]
+    adb = [args.adb, "-P", str(args.adb_port), "-s", args.serial]
 
     def run(*command, data=None, timeout=90):
         result = subprocess.run(adb + list(command), input=data, capture_output=True, timeout=timeout)

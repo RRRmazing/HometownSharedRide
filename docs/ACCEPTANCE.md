@@ -417,3 +417,9 @@
 Android合并构建通过；真机原账号对话/草稿专项23.179秒通过（communication-phone-final.log）。旧测试曾仍查旧录音按钮、只按文字标签查输入框，已修正测试适配；模拟器又定位到功能文字原先未包含在点击区域，已扩大到整块工具。修复后的模拟器专项120秒超时，未记为通过，也不继续反复跑模拟器。已关闭该测试模拟器释放资源，改为仅在真机查看加号/位置选项，不调用相机、不采音、不上传GPS。完整真实拍照、真机按住采音及双方移动GPS未现场端到端核验，不将源码实现或编译通过等同这些验证。
 
 收尾实际结果：最终状态同步源码的assembleDebug/assembleDeviceCheck/lintDebug/testDebugUnitTest全部通过，3分55秒（artifacts/communication-state-final-check.log）；单元测试26项0失败0错误。最终deviceCheck APK已install -r覆盖原真机，SHA256 A1FDCCED106696684EB7B65BAD2E0F2DD4757471AA422B47F8BA31C87412D807。随后真机实际点击加号、确认相册/拍摄/位置，并点击“位置”文字打开包含发送位置/共享实时位置的底部菜单，核对通过（artifacts/communication-phone-panel.log），没有调用相机、采音或共享GPS。截图已查看：artifacts/communication-phone-tools.png、communication-phone-location-options.png。截图中的系统提醒只作现场背景，未操作提醒或更改系统音量。
+
+## 2026-12-31 车主改版收尾交付
+
+按 `HANDOFF_CURRENT.md` 完成剩余交付：真机 `3de622fb` 补跑追加版短用例 `DriverRefinementJourneyTest#familiarDetailActionsAndIndependentMenu`，`OK (1 test)`，45.206 秒；完整备份原应用 783 个持久文件，覆盖安装最新 `deviceCheck` APK 并完成隔离测试后恢复，逐文件校验零差异。APK SHA-256 `7f29e058851286c831c16759d6c7b8f36551b8d25e356b1638f97b7b9589b9a1`。
+
+本地提交 `817b52b`、`6d7bda7`、`c27ef68` 已推送至私有仓库 main，Render 自动部署完成（Neon 迁移仍为 `e409_vouch_requests`，无新迁移）。公网只读核对：`/health` 200、`/features` 含 `driver_workspace_v2: true`、OpenAPI 含 `POST /vouches/{vouch_id}/ignore`；云端数据行程 78 / 需求 59 / 约定 41 / 账号 16，座位总账差异 0，地点修复剩余 0，受保护原坐标 6 组，待处理熟人申请仍为 1 条未处理。真机保持原账号及原 HTTPS 地址成功读取新版订单页与对话列表（显示云端熟人认证申请），未点击处理、未向云端写入业务数据。详见 [车主页面调整验收](ACCEPTANCE_DRIVER_REFINEMENT_2026-12-31.md)。

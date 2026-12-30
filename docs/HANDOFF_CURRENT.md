@@ -1,5 +1,17 @@
 # 当前交接：车主改版收尾
 
+## 0. 2026-12-31 接手完成记录
+
+本节以下内容记录接手时的待办；这些待办已完成，保留原文供追溯：
+
+- 真机 `3de622fb` 已重新连接（默认 ADB 5037；测试脚本 `Test-HandoffDevice.py` 增加 `--adb-port`，默认仍为 5038）。最新追加版短真机用例 `familiarDetailActionsAndIndependentMenu` 通过，45.206 秒；原应用 783 个持久文件完整备份并恢复零差异；APK SHA-256 `7f29e058851286c831c16759d6c7b8f36551b8d25e356b1638f97b7b9589b9a1`。
+- 本地提交 `817b52b`、`6d7bda7`、`c27ef68` 已推送至 `origin/main`，Render 自动部署完成；后续文档/脚本提交不改后端业务代码。Neon 迁移仍为 `e409_vouch_requests`。
+- 公网只读核对通过：`/health` 200、`/features` 的 `driver_workspace_v2: true`、OpenAPI 含 `POST /vouches/{vouch_id}/ignore`；云端 78 行程 / 59 需求 / 41 约定 / 16 账号，座位总账差异 0，地点修复剩余 0，受保护原坐标 6 组，pending 熟人申请 1 条未处理。
+- 真机原账号、原 HTTPS 服务地址刷新正常，有效订单页四项标签和对话列表中的【刘建国】熟人认证申请均正常显示；未点击忽略/同意，未写入云端业务数据。
+- 专用测试后端端口 18015–18018 已停止并清理 PID，`test_driver_refine_20261231` 及四个 `test_handoff_*_20261231` 测试库已删除；保留用户 18001 后端与本地 PostgreSQL。验收记录更新见 `ACCEPTANCE_DRIVER_REFINEMENT_2026-12-31.md`、`ACCEPTANCE.md`、`CLOUD_DEPLOYMENT.md`。
+
+以下为交接时原文。
+
 本文件替代旧 HANDOFF.md、HANDOFF_2026-12-31_DRIVER_STAGES.md 和 ACCEPTANCE_HANDOFF_2026-12-31.md。接手先读本文件及根目录 AGENTS.md，再按需要读 ACCEPTANCE_DRIVER_REFINEMENT_2026-12-31.md。不要照旧截图恢复已取消的旧流程。
 
 ## 1. 状态与下一步
