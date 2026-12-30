@@ -1,11 +1,14 @@
 package cn.hometown.ride.data
 
+import okhttp3.ConnectionPool
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody
 import okio.BufferedSink
+import java.util.concurrent.TimeUnit
 
-/** Recover connection establishment and stale pooled sockets, never replay a sent body. */
+/** Recover connection establishment, never replay a sent body, and avoid reusing idle write sockets. */
 internal fun mutationClient(reader:OkHttpClient):OkHttpClient = reader.newBuilder()
+    .connectionPool(ConnectionPool(0, 1, TimeUnit.SECONDS))
     .retryOnConnectionFailure(true)
     .addInterceptor {chain ->
         val request=chain.request()
