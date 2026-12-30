@@ -63,8 +63,20 @@ import cn.hometown.ride.data.displayTime
             Field("后端服务地址", server, { server = it })
             Text("USB 验收：127.0.0.1:18001", color = TextSecondary)
         }
-        TextButton(onClick = { showDemo = !showDemo }) { Text("常用账号") }
-        if (showDemo) Text("乘客 13800000001，车主 13800000002 / 003，管理员 13800000009。密码均为 hometown123", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+        TextButton(onClick = { showDemo = !showDemo }) { Text("演示") }
+        if(showDemo)Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            listOf("乘客" to "13800000001","车主" to "13800000003","管理员" to "13800000009").forEach {(role,number)->
+                Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(role,style=MaterialTheme.typography.titleSmall)
+                        Text(number,style=MaterialTheme.typography.bodyMedium)
+                        Text("密码：hometown123",style=MaterialTheme.typography.bodySmall,color=TextSecondary)
+                    }
+                    TextButton(onClick={phone=number;password="hometown123";register=false},enabled=!state.busy) {Text("使用")}
+                }
+                HorizontalDivider(color=Border)
+            }
+        }
     }
 }
 

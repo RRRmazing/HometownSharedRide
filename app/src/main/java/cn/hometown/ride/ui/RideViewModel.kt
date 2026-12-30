@@ -23,6 +23,7 @@ data class RideState(
     val notices: List<Notice> = emptyList(), val posts: List<Post> = emptyList(),
     val drivers: List<User> = emptyList(), val candidates: List<User> = emptyList(), val adminUsers: List<User> = emptyList(),
     val profile: User? = null, val places: List<Place> = emptyList(),
+    val chatLocations:List<SharedChatLocation> = emptyList(),val sharingChatId:Int?=null,
     val conversations:List<Conversation> = emptyList(), val chatId:Int?=null, val chatMessages:List<ChatMessage> = emptyList(),
     val interests: List<Interest> = emptyList(), val routeSummary: List<RouteSummary> = emptyList(),
     val history: List<HistoryEntry> = emptyList(), val historyId: Int? = null, val routeTripId: Int? = null,
@@ -98,6 +99,8 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
             notices = repository.decode(repository.get("notices")), posts = repository.decode(repository.get("posts")),
             interests = repository.decode(repository.get("interests")),
             conversations = if(user.isAdmin)emptyList() else try {repository.decode(repository.get("conversations"))} catch(e:HttpException) {if(e.code()==404)emptyList() else throw e},
+            sharingChatId=mutable.value.sharingChatId.takeIf {mutable.value.user?.id==user.id},
+            chatLocations=if(mutable.value.user?.id==user.id)mutable.value.chatLocations else emptyList(),
             chatId=mutable.value.chatId.takeIf {mutable.value.user?.id==user.id},
             chatMessages=if(mutable.value.user?.id==user.id)mutable.value.chatMessages else emptyList(),
             drivers = repository.decode(repository.get("drivers")),
@@ -147,14 +150,14 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
     fun post(path: String, body: Any = emptyMap<String, String>(), success: String = "已保存", onSuccess: () -> Unit = {}) = task(success, onSuccess = onSuccess) { repository.post(path, body) }
     fun put(path: String, body: Any, success: String = "已更新并通知乘客", onSuccess: () -> Unit = {}) = task(success, onSuccess = onSuccess) { repository.put(path, body) }
     fun interestVoiceSource(interestId:Int,voiceId:Int):Pair<String,Map<String,String>> = (repository.baseUrl+"interests/$interestId/voices/$voiceId") to mapOf("Authorization" to "Bearer ${repository.token}")
-    fun sendDriverIntent(id:Int,price:Int,note:String,clips:List<IntentDraftVoice>,requestKey:String,done:()->Unit) = task("搭载意向已发送",onSuccess=done) {
+    fun sendDriverIntent(id:Int,price:Int,note:String,clips:List<IntentDraftVoice>,requestKey:String,done:()->Unit,tripId:Int?=null) = task("搭载意向已发送",onSuccess=done) {
         val voices=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {clips.map {clip ->
             if(clip.remoteId!=null)mapOf("id" to clip.remoteId,"duration_ms" to clip.durationMs) else {
                 val file=java.io.File(requireNotNull(clip.path));check(file.length()<=1000000) {"录音过大，请重新录制"}
                 mapOf("data_base64" to android.util.Base64.encodeToString(file.readBytes(),android.util.Base64.NO_WRAP),"duration_ms" to clip.durationMs)
             }
         }}
-        repository.post("demands/$id/interest",mapOf("total_price_cents" to price,"note" to note,"voices" to voices,"share_contact" to true,"request_key" to requestKey))
+        repository.post("demands/$id/interest",mapOf("total_price_cents" to price,"note" to note,"voices" to voices,"share_contact" to true,"request_key" to requestKey,"trip_id" to tripId))
     }
     fun openConversation(interestId:Int,open:(String)->Unit) {
         var id=0
@@ -167,6 +170,7 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
     private var conversationsLoading=false
     private var chatLoadJob:kotlinx.coroutines.Job?=null
     private var chatForeground=true
+    private var businessRefreshPending=false
     fun refreshConversations() {
         val owner=mutable.value.user?.id ?: return
         val session=repository.token
@@ -176,9 +180,11 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
         val rows=repository.decode<List<Conversation>>(repository.get("conversations"));mutable.update {if(it.user?.id==owner && repository.token==session)it.copy(conversations=rows) else it}
     } catch(e:CancellationException){throw e} catch(_:Exception) {} finally {conversationsLoading=false}}}
     fun enterChat(id:Int,foreground:Boolean=true) {chatLoadJob?.cancel();chatForeground=foreground;mutable.update {it.copy(chatId=id,chatMessages=if(it.chatId==id)it.chatMessages else emptyList())};loadChat(id)}
-    fun setChatForeground(id:Int,value:Boolean) {if(mutable.value.chatId==id){chatForeground=value;if(value)loadChat(id) else chatLoadJob?.cancel()}}
-    fun leaveChat(id:Int) {if(mutable.value.chatId==id)chatLoadJob?.cancel();mutable.update {if(it.chatId==id)it.copy(chatId=null) else it};refreshConversations()}
+    fun setChatForeground(id:Int,value:Boolean) {if(mutable.value.chatId==id){chatForeground=value;if(value)loadChat(id) else {chatLoadJob?.cancel();stopChatSharing(id)}}}
+    fun leaveChat(id:Int) {stopChatSharing(id);if(mutable.value.chatId==id)chatLoadJob?.cancel();mutable.update {if(it.chatId==id)it.copy(chatId=null) else it};refreshConversations()}
     fun loadChat(id:Int,older:Boolean=false) {
+        val cutoff=System.currentTimeMillis()/1000.0-90
+        mutable.update {it.copy(chatLocations=it.chatLocations.filter {point->point.updated_at>=cutoff})}
         val owner=mutable.value.user?.id ?: return
         val session=repository.token
         if(!chatForeground || chatLoadJob?.isActive==true)return
@@ -186,9 +192,62 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
         if(mutable.value.chatId!=id)return@launch
         val first=mutable.value.chatMessages.firstOrNull()?.id
         val rows=repository.decode<List<ChatMessage>>(repository.get("conversations/$id/messages",if(older && first!=null)mapOf("before_id" to first.toString()) else emptyMap()))
-        mutable.update {if(it.chatId==id && it.user?.id==owner && repository.token==session)it.copy(chatMessages=(it.chatMessages+rows).distinctBy {m->m.id}.sortedBy {m->m.id}) else it}
+        if(rows.any {m->m.kind=="order_event" && mutable.value.chatMessages.none {it.id==m.id && it.payload==m.payload && it.text==m.text}})businessRefreshPending=true
+        mutable.update {if(it.chatId==id && it.user?.id==owner && repository.token==session)it.copy(chatMessages=(if(older)it.chatMessages+rows else it.chatMessages.filter {m->m.id<(rows.firstOrNull()?.id ?: Int.MIN_VALUE)}+rows).distinctBy {m->m.id}.sortedBy {m->m.id}) else it}
+        val locations=repository.decode<List<SharedChatLocation>>(repository.get("conversations/$id/locations"))
+        mutable.update {if(it.chatId==id && it.user?.id==owner && repository.token==session)it.copy(chatLocations=locations)else it}
+        if(businessRefreshPending) {
+            val agreements=repository.decode<List<Agreement>>(repository.get("agreements"))
+            val demands=if(mutable.value.user?.isPassenger==true)repository.decode<List<Demand>>(repository.get("demands",mapOf("mine" to "true")))else mutable.value.myDemands
+            val interests=repository.decode<List<Interest>>(repository.get("interests"))
+            mutable.update {if(it.user?.id==owner && repository.token==session)it.copy(agreements=agreements,myDemands=demands,interests=interests)else it}
+            businessRefreshPending=false;refreshConversations()
+        }
         if(chatForeground && mutable.value.chatId==id && mutable.value.user?.id==owner && repository.token==session && rows.isNotEmpty())repository.post("conversations/$id/read",mapOf("last_id" to rows.last().id))
     } catch(e:CancellationException){throw e} catch(e:Exception){if(mutable.value.chatMessages.isEmpty())handle(e)}}}
+    private var sharingJob:kotlinx.coroutines.Job?=null
+    fun startChatSharing(id:Int) = task(refresh=false) {
+        check(mutableMapConsent.value) {"请先同意地图服务"}
+        val point=placeRepository.locate(fresh=true)
+        repository.put("conversations/$id/location",mapOf("latitude" to point.latitude,"longitude" to point.longitude))
+        mutable.update {it.copy(sharingChatId=id)}
+        sharingJob?.cancel()
+        sharingJob=viewModelScope.launch {
+            try {while(mutable.value.sharingChatId==id) {
+                kotlinx.coroutines.delay(10000)
+                val next=placeRepository.locate(fresh=true)
+                repository.put("conversations/$id/location",mapOf("latitude" to next.latitude,"longitude" to next.longitude))
+            }} catch(e:CancellationException){throw e} catch(_:Exception) {stopChatSharing(id);message("定位或网络中断，位置共享已结束")}
+        }
+        loadChat(id)
+    }
+    fun stopChatSharing(id:Int) {
+        if(mutable.value.sharingChatId!=id)return
+        sharingJob?.cancel();sharingJob=null
+        mutable.update {it.copy(sharingChatId=null,chatLocations=it.chatLocations.filter {p->p.user_id!=it.user?.id})}
+        viewModelScope.launch {runCatching {repository.delete("conversations/$id/location")}}
+    }
+    fun sendChatPlace(id:Int,place:Place,done:()->Unit)=task(refresh=false,onSuccess={loadChat(id);refreshConversations();done()}) {
+        repository.post("conversations/$id/attachments",mapOf("kind" to "location","request_key" to java.util.UUID.randomUUID().toString(),"latitude" to place.latitude,"longitude" to place.longitude,"title" to place.title.take(120),"address" to place.address.take(300)))
+    }
+    fun sendChatImage(id:Int,uri:android.net.Uri,key:String,done:()->Unit)=task(refresh=false,onSuccess={loadChat(id);refreshConversations();done()}) {
+        val bytes=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val resolver=getApplication<Application>().contentResolver
+            val bounds=android.graphics.BitmapFactory.Options().apply {inJustDecodeBounds=true}
+            resolver.openInputStream(uri).use {android.graphics.BitmapFactory.decodeStream(it,null,bounds)}
+            check(bounds.outWidth>0 && bounds.outHeight>0) {"无法读取这张图片"}
+            var sample=1;while(maxOf(bounds.outWidth,bounds.outHeight)/sample>1600)sample*=2
+            val bitmap=resolver.openInputStream(uri).use {android.graphics.BitmapFactory.decodeStream(it,null,android.graphics.BitmapFactory.Options().apply {inSampleSize=sample})} ?: error("无法读取图片")
+            try {java.io.ByteArrayOutputStream().use {out->bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG,75,out);out.toByteArray().also {check(it.size<=1000000) {"图片过大，请选择较小图片"}}}} finally {bitmap.recycle()}
+        }
+        repository.post("conversations/$id/attachments",mapOf("kind" to "image","request_key" to key,"image_base64" to android.util.Base64.encodeToString(bytes,android.util.Base64.NO_WRAP)))
+    }
+    suspend fun chatImage(id:Int,mid:Int)=repository.media("conversations/$id/messages/$mid/image")
+    fun agreeIntent(id:Int,price:Int,open:(String)->Unit) {
+        var order=0
+        task(onSuccess={open("ride/$order")}) {order=repository.post("interests/$id/accept",mapOf("expected_price_cents" to price)).asJsonObject.get("id").asInt}
+    }
+    fun confirmDemandDate(id:Int,day:String,window:String,done:()->Unit)=task("已通知所有意向车主",onSuccess=done) {repository.post("demands/$id/confirm-date",mapOf("date" to day,"time_window" to window))}
     fun chatVoiceSource(cid:Int,mid:Int):Pair<String,Map<String,String>> = (repository.baseUrl+"conversations/$cid/messages/$mid/voice") to mapOf("Authorization" to "Bearer ${repository.token}")
     fun sendChatText(id:Int,text:String,key:String,done:()->Unit) = task(refresh=false,onSuccess={loadChat(id);refreshConversations();done()}) {
         repository.post("conversations/$id/messages",mapOf("text" to text,"request_key" to key))

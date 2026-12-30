@@ -98,7 +98,7 @@ class PlaceRepository(private val context: Context) {
         ResolvedPlace(point, address.pois.orEmpty().mapNotNull { it.asPlace(point) }.sortedBy { it.distanceMeters ?: Double.MAX_VALUE })
     }
 
-    suspend fun locate(): Place = withContext(Dispatchers.Main) {
+    suspend fun locate(fresh:Boolean=false): Place = withContext(Dispatchers.Main) {
         prepare()
         AMapLocationClient.updatePrivacyShow(context, true, true)
         AMapLocationClient.updatePrivacyAgree(context, true)
@@ -107,12 +107,12 @@ class PlaceRepository(private val context: Context) {
             withTimeout(18000) {
                 suspendCancellableCoroutine { continuation ->
                     client.setLocationOption(AMapLocationClientOption().apply {
-                        isOnceLocation = true; isOnceLocationLatest = false; isNeedAddress = true
-                        isLocationCacheEnable = true; httpTimeOut = 12000
+                        isOnceLocation = true; isOnceLocationLatest = fresh; isNeedAddress = true
+                        isLocationCacheEnable = !fresh; httpTimeOut = 12000
                     })
                     client.setLocationListener { result ->
                         if (continuation.isActive) {
-                            if (result != null && result.errorCode == 0 && result.latitude.isFinite() && result.longitude.isFinite() && result.latitude in -90.0..90.0 && result.longitude in -180.0..180.0) {
+                            if (result != null && result.errorCode == 0 && result.latitude.isFinite() && result.longitude.isFinite() && result.latitude in -90.0..90.0 && result.longitude in -180.0..180.0 && (!fresh || kotlin.math.abs(System.currentTimeMillis()-result.time)<30000)) {
                                 val title = (result.street.orEmpty() + result.streetNum.orEmpty()).ifBlank { result.address.orEmpty() }.ifBlank { result.poiName.orEmpty().let { if(it.isBlank()) "当前位置" else "${it}附近" } }
                                 val place=Place(title, result.address.orEmpty(), result.latitude, result.longitude, result.city)
                                 devicePlace=place

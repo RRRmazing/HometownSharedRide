@@ -30,7 +30,14 @@ class ConversationLayoutTest {
   }}}
   compose.onNodeWithText("发送消息").assertIsDisplayed()
   compose.onNodeWithText("发送").assertIsDisplayed()
-  compose.onNodeWithText("录一条语音").assertIsDisplayed()
+  compose.onNodeWithContentDescription("切换到语音模式").performClick()
+  compose.onNodeWithText("按住 说话").assertIsDisplayed()
+  compose.onNodeWithContentDescription("更多功能").performClick()
+  compose.onNodeWithText("相册").assertIsDisplayed()
+  compose.onNodeWithText("拍摄").assertIsDisplayed()
+  compose.onNodeWithText("位置").performClick()
+  compose.onNodeWithText("发送位置").assertIsDisplayed()
+  compose.onNodeWithText("共享实时位置").assertIsDisplayed()
   capture("chat-320-large")
  }
  @Test fun narrowLargeTextIntentDetailsScrollToAllActions() {

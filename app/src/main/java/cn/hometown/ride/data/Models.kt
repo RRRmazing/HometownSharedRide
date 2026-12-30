@@ -31,7 +31,7 @@ data class Post(val id: Int, val name: String, val text: String, val created_at:
 data class Transfer(val id: Int, val agreement_id: Int, val target_trip_id: Int, val target_driver_id: Int, val date: String, val people: Int, val status: String, val note: String, val origin: String, val destination: String)
 data class Place(val title: String, val address: String, val latitude: Double, val longitude: Double,
     val city: String? = null, val id: String? = null, val distanceMeters: Double? = null, val children: List<Place>? = null)
-data class Interest(val id: Int = 0, val driver_id: Int = 0, val driver_name: String = "", val occurrence_id: Int = 0, val date: String = "", val origin: String = "", val destination: String = "", val status: String = "", val passenger_name: String = "", val people: Int = 1, val date_flexible: Boolean = false, val date_end: String = "", val total_price_cents: Int? = null, val stale: Boolean = false, val source: String = "driver_interest", val can_inquire: Boolean = false, val note: String = "", val invited_by_passenger: Boolean = false, val time_window: String = "", val ride_mode: String = "carpool", val contact_phone: String = "", val contact_wechat: String = "", val voices: List<IntentVoice> = emptyList())
+data class Interest(val id: Int = 0, val trip_id:Int?=null, val driver_id: Int = 0, val driver_name: String = "", val occurrence_id: Int = 0, val date: String = "", val origin: String = "", val destination: String = "", val status: String = "", val passenger_name: String = "", val people: Int = 1, val date_flexible: Boolean = false, val date_end: String = "", val total_price_cents: Int? = null, val stale: Boolean = false, val source: String = "driver_interest", val can_inquire: Boolean = false, val note: String = "", val invited_by_passenger: Boolean = false, val time_window: String = "", val ride_mode: String = "carpool", val contact_phone: String = "", val contact_wechat: String = "", val voices: List<IntentVoice> = emptyList())
 
 data class ContactInfo(val name: String = "", val phone: String = "", val mutual: Boolean = false, val wechat: String = "")
 fun priceText(cents: Int?) = cents?.let { "¥" + java.math.BigDecimal(it).movePointLeft(2).stripTrailingZeros().toPlainString() } ?: "尚未报价"
@@ -62,5 +62,9 @@ fun rideModeLabel(mode:String) = if(mode=="charter") "包整车" else "拼车"
 
 data class IntentVoice(val id:Int=0,val duration_ms:Int=0)
 
-data class Conversation(val id:Int=0,val other_id:Int=0,val other_name:String="",val interest_id:Int?=null,val occurrence_id:Int=0,val date:String="",val time_window:String="",val origin:String="",val destination:String="",val people:Int=1,val total_price_cents:Int?=null,val last_text:String="",val last_id:Int=0,val unread:Int=0)
-data class ChatMessage(val id:Int=0,val sender_id:Int=0,val text:String="",val duration_ms:Int=0,val created_at:String="",val request_key:String="")
+data class Conversation(val id:Int=0,val date_flexible:Boolean=false,val date_end:String="",val can_confirm_date:Boolean=false,val other_id:Int=0,val other_name:String="",val interest_id:Int?=null,val occurrence_id:Int=0,val date:String="",val time_window:String="",val origin:String="",val destination:String="",val people:Int=1,val total_price_cents:Int?=null,val last_text:String="",val last_id:Int=0,val unread:Int=0)
+data class ChatMessage(val id:Int=0,val sender_id:Int=0,val text:String="",val duration_ms:Int=0,val created_at:String="",val request_key:String="",val kind:String="text",val payload:ChatPayload=ChatPayload())
+
+
+data class ChatPayload(val agreement_id:Int?=null,val event:String="",val transfer_id:Int?=null,val transfer_status:String="",val new_driver_id:Int?=null,val new_driver_name:String="",val contact_phone:String="",val contact_wechat:String="",val conversation_id:Int?=null,val latitude:Double?=null,val longitude:Double?=null,val title:String="",val address:String="")
+data class SharedChatLocation(val user_id:Int=0,val name:String="",val latitude:Double=0.0,val longitude:Double=0.0,val updated_at:Double=0.0)

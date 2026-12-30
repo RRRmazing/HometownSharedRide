@@ -19,7 +19,7 @@ import kotlinx.coroutines.delay
 import java.io.File
 import java.util.UUID
 
-@Composable private fun conversationForeground():Boolean {
+@Composable internal fun conversationForeground():Boolean {
     val context=androidx.compose.ui.platform.LocalContext.current
     val lifecycle=(context as? androidx.lifecycle.LifecycleOwner)?.lifecycle
     var foreground by remember(lifecycle) {mutableStateOf(lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) ?: true)}
@@ -49,61 +49,17 @@ import java.util.UUID
     }
 }
 
-@Composable fun ChatPage(id:Int,state:RideState,vm:RideViewModel,back:()->Unit,open:(String)->Unit) {
-    val foreground=conversationForeground()
-    val conversation=state.conversations.find {it.id==id}
-    val rows=if(state.chatId==id)state.chatMessages else emptyList()
-    var text by rememberSaveable(id) {mutableStateOf("")}
-    var key by rememberSaveable(id) {mutableStateOf(UUID.randomUUID().toString())}
-    var recording by remember {mutableStateOf(false)}
-    var clip by remember(id) {mutableStateOf<IntentDraftVoice?>(null)}
-    val files=remember {mutableListOf<String>()}
-    val list=rememberLazyListState()
-    var didInitialScroll by remember(id) {mutableStateOf(false)}
-    var previousCount by remember(id) {mutableIntStateOf(0)}
-    DisposableEffect(id) {vm.enterChat(id,foreground);onDispose {vm.leaveChat(id);files.forEach {File(it).delete()}}}
-    LaunchedEffect(id,foreground) {vm.setChatForeground(id,foreground);while(foreground) {delay(4000);vm.loadChat(id)}}
-    LaunchedEffect(rows.lastOrNull()?.id) {
-        if(rows.isNotEmpty() && (!didInitialScroll || rows.last().sender_id==state.user?.id || (list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0)>=previousCount-2)) {list.scrollToItem(rows.size);didInitialScroll=true}
-        previousCount=rows.size
+@Composable internal fun OrderEventMessage(message:ChatMessage,state:RideState,vm:RideViewModel,open:(String)->Unit) {
+    val data=message.payload
+    Text(if(data.transfer_id!=null)"变更车主"else"订单进展",style=MaterialTheme.typography.labelLarge,color=Brand)
+    Text(message.text)
+    if(data.new_driver_name.isNotBlank())Text("新车主：${data.new_driver_name}",fontWeight=FontWeight.SemiBold)
+    if(data.transfer_status=="pending")Text("等待新车主确认 · 原订单继续有效",color=TextSecondary)
+    if(data.transfer_status=="rejected")Text("新车主未接替 · 原订单继续有效",color=TextSecondary)
+    if(data.transfer_status=="cancelled")Text("这次变更已取消",color=TextSecondary)
+    if(data.event=="handover_accepted" && data.conversation_id!=null) {
+        Text("请及时联系新车主",color=Brand)
+        ContactBlock(data.contact_phone,data.contact_wechat,{open("chat/${data.conversation_id}")},!state.busy)
     }
-    Column(Modifier.fillMaxSize().imePadding()) {
-        PageBar(conversation?.other_name ?: "对话",back)
-        if(conversation!=null)Surface(color=BrandSoft,modifier=Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(RideSpace.page),verticalArrangement=Arrangement.spacedBy(RideSpace.small)) {
-                Text("${conversation.date} · ${conversation.time_window} · ${conversation.people} 人",fontWeight=FontWeight.Bold)
-                Text("${conversation.origin} → ${conversation.destination}")
-                Row(verticalAlignment=Alignment.CenterVertically) {Text(priceText(conversation.total_price_cents),Modifier.weight(1f),color=Brand);conversation.interest_id?.takeIf {conversation.total_price_cents!=null}?.let {iid->TextButton(onClick={open("interest/$iid")}) {Text("查看搭载意向")}}}
-            }
-        }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=list,contentPadding=PaddingValues(RideSpace.page),verticalArrangement=Arrangement.spacedBy(RideSpace.gap)) {
-            item {if(rows.size>=100)TextButton(onClick={vm.loadChat(id,true)}) {Text("加载更早消息")}}
-            items(rows,key={it.id}) {m ->
-                val own=m.sender_id==state.user?.id
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=if(own)Arrangement.End else Arrangement.Start) {
-                    Surface(shape=MaterialTheme.shapes.medium,color=if(own)BrandSoft else CardSurface,modifier=Modifier.widthIn(max=300.dp)) {
-                        Column(Modifier.padding(RideSpace.card),verticalArrangement=Arrangement.spacedBy(RideSpace.small)) {
-                            if(m.duration_ms>0)VoicePlayerButton("语音 · ${(m.duration_ms+999)/1000}秒",vm.chatVoiceSource(id,m.id)) else Text(m.text)
-                            Text(displayTime(m.created_at),color=TextSecondary,style=MaterialTheme.typography.labelSmall)
-                        }
-                    }
-                }
-            }
-        }
-        Surface(color=CardSurface,shadowElevation=3.dp) {
-            Column(Modifier.padding(horizontal=RideSpace.page,vertical=RideSpace.small),verticalArrangement=Arrangement.spacedBy(RideSpace.small)) {
-                Row(verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(RideSpace.small)) {
-                    OutlinedTextField(text,{text=limitedCharacters(it,1000);key=UUID.randomUUID().toString()},modifier=Modifier.weight(1f),label={Text("发送消息")},maxLines=4,enabled=!state.busy && !recording)
-                    ActionButton(onClick={val sent=text;vm.sendChatText(id,sent,key) {if(text==sent)text=""}},enabled=!state.busy && !recording && text.isNotBlank()) {Text("发送")}
-                }
-                if(clip==null)VoiceRecorderButton(!state.busy,{newClip->clip=newClip;files.add(newClip.path!!)},{recording=it},vm::message)
-                else Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(RideSpace.small)) {
-                    val current=clip!!
-                    VoicePlayerButton("试听 ${(current.durationMs+999)/1000}秒",current.path!! to emptyMap(),Modifier.weight(1f))
-                    IconButton(onClick={clip=null},enabled=!state.busy) {Icon(Icons.Outlined.Delete,"丢弃这条语音")}
-                    ActionButton(onClick={vm.sendChatVoice(id,current) {clip=null}},enabled=!state.busy) {Text("发送语音")}
-                }
-            }
-        }
-    }
+    data.agreement_id?.takeIf {id->state.agreements.any {it.id==id}}?.let {id->TextButton(onClick={open("ride/$id")}) {Text("查看订单")}}
 }

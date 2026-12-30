@@ -30,6 +30,8 @@ val DemandOutline = Color(0xFFBCCEDD)
 val DeletionSurface = Color(0xFFDEDEDE)
 val DeletionOutline = Color.Black
 val ReturnSurface = Color(0xFFE8F5EF)
+val ChatInputSurface = Color(0xFFF5F5F5)
+val ChatRecordingBubble = Color(0xFF98E861)
 val Success = Color(0xFF28754F)
 val Attention = Color(0xFF4F72AA)
 val Danger = Color(0xFFBA1A1A)
@@ -44,6 +46,7 @@ object RideShape {
 }
 
 object RideSpace {
+    val matchedBorder=2.dp
     val page = 16.dp
     val card = 16.dp
     val gap = 12.dp

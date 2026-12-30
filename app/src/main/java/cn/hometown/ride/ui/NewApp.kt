@@ -105,6 +105,7 @@ import cn.hometown.ride.BuildConfig
                 popExitTransition={if(initialState.destination.route in roots && targetState.destination.route in roots)ExitTransition.None else fadeOut(tween(180))}) {
                 composable("home") {}
                 composable("dialogs") {}
+                composable("confirm-date/{id}") {e->state.myDemands.find {it.id==e.arguments?.getString("id")?.toIntOrNull()}?.let {ConfirmDemandDatePage(it,state,vm,back)} ?: MissingPage(back)}
                 composable("results") { Column { PageBar("候选行程", back); DiscoveryResults(state, vm, false, origin, { origin = it }, destination, { destination = it }, date, { date = it }, open, people) } }
                 composable("drivers") { DriversScreen(state, vm, back, open) }
                 composable("driver/{id}") { e -> DriverScheduleScreen(e.arguments?.getString("id")?.toIntOrNull() ?: 0, state, vm, back) }
@@ -142,7 +143,7 @@ import cn.hometown.ride.BuildConfig
                 composable("apply/{id}") { e -> state.trips.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { TripDialog(it, state, vm, initialPeople = people, initialPickup = origin, initialDropoff = destination, close = back) } ?: MissingPage(back) }
                 composable("chat/{id}") {e-> ChatPage(e.arguments?.getString("id")?.toIntOrNull() ?: 0,state,vm,back,open)}
                 composable("interest/{id}") { e -> state.interests.find {it.id==e.arguments?.getString("id")?.toIntOrNull()}?.let {DriverIntentDetails(it,state,vm,back,open)} ?: MissingPage(back) }
-                composable("quote/{id}") { e -> state.demands.find {it.id==e.arguments?.getString("id")?.toIntOrNull()}?.let {DriverIntentComposer(it,state,vm,back)} ?: MissingPage(back) }
+                composable("quote/{id}") { e -> state.demands.find {it.id==e.arguments?.getString("id")?.toIntOrNull()}?.let {DriverIntentComposer(it,state,vm,back,open)} ?: MissingPage(back) }
                 composable("offer/{id}") { e -> state.demands.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { DemandOfferDialog(it, state, vm, back) } ?: MissingPage(back) }
                 composable("ride/{id}") { e -> state.agreements.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { AgreementDetails(it, state, vm, back, open) } ?: MissingPage(back) }
                 composable("roster/{id}") { e -> state.myTrips.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { DriverRoster(it, state, vm, back, open) } ?: MissingPage(back) }

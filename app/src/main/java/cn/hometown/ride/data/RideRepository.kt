@@ -29,6 +29,7 @@ interface RideApi {
 
 class RideRepository(private val context: Context) {
     val gson = Gson()
+    private var mediaClient:OkHttpClient?=null
     private var api: RideApi? = null
     private var writeApi: RideApi? = null
     private var lastReady: Long = 0
@@ -52,6 +53,7 @@ class RideRepository(private val context: Context) {
                 if (token.isNotBlank()) request.header("Authorization", "Bearer $token")
                 chain.proceed(request.build())
             }.build()
+        mediaClient=client
         api = Retrofit.Builder().baseUrl(baseUrl).client(client).addConverterFactory(GsonConverterFactory.create(gson)).build().create(RideApi::class.java)
         val writer=mutationClient(client)
         writeApi=Retrofit.Builder().baseUrl(baseUrl).client(writer).addConverterFactory(GsonConverterFactory.create(gson)).build().create(RideApi::class.java)
@@ -138,6 +140,11 @@ class RideRepository(private val context: Context) {
         }
     }
 
+    suspend fun media(path:String):ByteArray = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        requireNotNull(mediaClient).newCall(okhttp3.Request.Builder().url(baseUrl+path).build()).execute().use {
+            check(it.isSuccessful) {"图片加载失败，请重试"};val bytes=it.body!!.bytes();check(bytes.size<=1000000);bytes
+        }
+    }
     suspend fun get(path: String, query: Map<String, String> = emptyMap()) = requireNotNull(api).get(path, query)
     suspend fun post(path: String, body: Any = emptyMap<String, String>()) = requireNotNull(writeApi).post(path, gson.toJsonTree(body).asJsonObject)
     suspend fun put(path: String, body: Any) = requireNotNull(writeApi).put(path, gson.toJsonTree(body).asJsonObject)

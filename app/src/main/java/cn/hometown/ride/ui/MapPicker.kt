@@ -37,7 +37,7 @@ import com.amap.api.maps.model.LatLngBounds
 import java.util.Locale
 import cn.hometown.ride.data.savedValue
 
-@Composable fun MapPicker(state: RideState, vm: RideViewModel, initialPlace: String, onSelect: (String) -> Unit, close: () -> Unit) {
+@Composable fun MapPicker(state: RideState, vm: RideViewModel, initialPlace: String, onSelect: (String) -> Unit,selectionLabel:String="使用此位置", close: () -> Unit) {
     val consent by vm.mapConsent.collectAsState()
     var choice by remember { mutableStateOf(cn.hometown.ride.data.savedPlace(initialPlace)) }
     var focus by remember { mutableStateOf(parseMapPoint(initialPlace)) }
@@ -98,7 +98,7 @@ import cn.hometown.ride.data.savedValue
                         items(nearby.size) { i -> val p=nearby[i];PlaceResultRow(p,onClick={pin=null;choice=p;focus=LatLng(p.latitude,p.longitude);revision++;error=""}) }
                     }
                     ActionButton(onClick={choice?.let {vm.rememberPlace(it);onSelect(it.savedValue())}},enabled=choice!=null && !moving && !resolving,
-                        modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)) {Text("使用此位置")}
+                        modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)) {Text(selectionLabel)}
                 }
             }
         }
@@ -124,7 +124,7 @@ class HomeMapHolder {
 
 @Composable internal fun NativeMap(modifier: Modifier, focus: LatLng?, focusRevision: Int, preview: Boolean = false,
     destination: LatLng? = null, onUserPoint: ((LatLng, Boolean) -> Unit)? = null,
-    onTouch: (() -> Unit)? = null, retained:HomeMapHolder?=null, originLabel:String="上车点",destinationLabel:String="下车点",mapActive:Boolean=true,onPoint: (LatLng, Boolean) -> Unit) {
+    onTouch: (() -> Unit)? = null, retained:HomeMapHolder?=null, originLabel:String="上车点",destinationLabel:String="下车点",mapActive:Boolean=true,connectPoints:Boolean=true,personMarkers:Boolean=false,onPoint: (LatLng, Boolean) -> Unit) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val map = remember(retained) {
@@ -202,9 +202,9 @@ class HomeMapHolder {
         lastUserTouch=0L
         previewMarker?.remove();destinationMarker?.remove();connection?.remove()
         if(preview) {
-            previewMarker=focus?.let {map.map.addMarker(MarkerOptions().position(it).anchor(.5f,1f).title(originLabel).icon(endpointIcon(context,"起",originLabel,Success.toArgb())))}
-            destinationMarker=destination?.let {map.map.addMarker(MarkerOptions().position(it).anchor(.5f,1f).title(destinationLabel).icon(endpointIcon(context,"终",destinationLabel,Brand.toArgb())))}
-            if(focus!=null && destination!=null)connection=map.map.addPolyline(com.amap.api.maps.model.PolylineOptions().add(focus,destination).color(Brand.toArgb()).width(stroke).setDottedLine(true))
+            previewMarker=focus?.let {map.map.addMarker(MarkerOptions().position(it).anchor(.5f,1f).title(originLabel).icon(if(personMarkers)personIcon(context,originLabel,Success.toArgb())else endpointIcon(context,"起",originLabel,Success.toArgb())))}
+            destinationMarker=destination?.let {map.map.addMarker(MarkerOptions().position(it).anchor(.5f,1f).title(destinationLabel).icon(if(personMarkers)personIcon(context,destinationLabel,Brand.toArgb())else endpointIcon(context,"终",destinationLabel,Brand.toArgb())))}
+            if(connectPoints && focus!=null && destination!=null)connection=map.map.addPolyline(com.amap.api.maps.model.PolylineOptions().add(focus,destination).color(Brand.toArgb()).width(stroke).setDottedLine(true))
         }
     }
     LaunchedEffect(focus,focusRevision,destination,if(preview)viewport else IntSize.Zero,loaded) {
@@ -265,4 +265,16 @@ internal fun parseMapPoint(value: String): LatLng? {
     val lat = match.groupValues[1].toDoubleOrNull() ?: return null
     val lng = match.groupValues[2].toDoubleOrNull() ?: return null
     return if (lat in -90.0..90.0 && lng in -180.0..180.0) LatLng(lat, lng) else null
+}
+
+
+private fun personIcon(context:android.content.Context,label:String,color:Int):com.amap.api.maps.model.BitmapDescriptor {
+    val scale=context.resources.displayMetrics.density
+    val size=(52*scale).toInt();val bitmap=android.graphics.Bitmap.createBitmap(size,size,android.graphics.Bitmap.Config.ARGB_8888)
+    val canvas=android.graphics.Canvas(bitmap);val paint=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    paint.color=android.graphics.Color.WHITE;canvas.drawCircle(size/2f,22*scale,22*scale,paint)
+    paint.color=color;canvas.drawCircle(size/2f,22*scale,20*scale,paint);canvas.drawCircle(size/2f,48*scale,4*scale,paint)
+    paint.color=android.graphics.Color.WHITE;paint.textSize=20*scale;paint.textAlign=android.graphics.Paint.Align.CENTER
+    canvas.drawText(label.take(1),size/2f,29*scale,paint)
+    return com.amap.api.maps.model.BitmapDescriptorFactory.fromBitmap(bitmap)
 }

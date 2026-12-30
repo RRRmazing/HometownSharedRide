@@ -148,7 +148,8 @@ private fun Demand.form(reverse:Boolean=false,adding:Boolean=false)=JourneyDraft
     DemandCancelDialog(if(both)"取消去程和回程"else if(d.return_of_id!=null)"取消这趟回程"else"取消这趟去程",
         "${d.date} · ${placeTitle(d.pickup).ifBlank {d.origin}} → ${placeTitle(d.dropoff).ifBlank {d.destination}}。"+
             (if(both)"取消去程会连同对应的回程一起取消。"else if(d.return_of_id!=null)"只取消回程，去程保留。"else"仅取消这趟去程，其他去程保留。")+
-            "相关待确认或已约好订单会取消，释放座位并通知车主；已完成订单与历史保留。",close,dismissLabel="暂不取消") {
+            (if(d.status=="matched" || (both && state.myDemands.any {it.return_of_id==d.id && it.status=="matched"}))"你已经和车主商量好取消了吗？请先与车主沟通。"else "")+
+                "相关待确认或已约好订单会取消，释放座位并通知车主；已完成订单与历史保留。",close,dismissLabel="暂不取消") {
         if(!state.busy)vm.post("demands/${d.id}/remove",success=if(both)"去程和回程已取消"else"这趟${if(d.return_of_id==null)"去程"else"回程"}已取消",onSuccess=done)
     }
 }

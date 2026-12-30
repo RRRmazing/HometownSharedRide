@@ -138,6 +138,7 @@ private data class DemandRemoval(val pair:DemandPair,val id:Int,val confirmed:Bo
         ConfirmDialog(if(both)"取消去程和回程"else"取消这趟需求",
             "${d.date} · ${placeTitle(d.pickup).ifBlank {d.origin}} → ${placeTitle(d.dropoff).ifBlank {d.destination}}。"+
                 (if(both)"取消去程会连同对应的回程一起取消。"else if(d.return_of_id!=null)"只取消回程，去程保留。"else "取消这趟去程。")+
+                (if(d.status=="matched" || (both && state.myDemands.any {it.return_of_id==d.id && it.status=="matched"}))"你已经和车主商量好取消了吗？请先与车主沟通。"else "")+
                 "相关待确认或已约好订单会取消，释放座位并通知车主；已完成订单与历史保留。",{deleting=null}) {
             if(pair!=null && !state.busy && removal==null) {
                 removal=DemandRemoval(pair,d.id)
@@ -181,7 +182,7 @@ private fun Modifier.deletionTone(marked:Boolean):Modifier = if(!marked)this els
                 @Composable fun leg(index:Int,d:Demand,modifier:Modifier) {
                     val marked=wholeMarked || markedId==d.id
                     Surface(color=if(marked)DeletionSurface else if(index==0)OutboundSurface else ReturnSurface,shape=MaterialTheme.shapes.small,
-                        border=BorderStroke(if(marked)RideSpace.deletionBorder else 1.dp,if(marked)DeletionOutline else DemandOutline),
+                        border=BorderStroke(if(marked)RideSpace.deletionBorder else if(d.status=="matched")RideSpace.matchedBorder else 1.dp,if(marked)DeletionOutline else if(d.status=="matched")Success else DemandOutline),
                         modifier=modifier.testTag(if(marked)"deleting-demand-${d.id}"else"demand-surface-${d.id}").deletionTone(marked)) {
                         DemandLeg(d,if(index==0)"去程"else"回程",state,open,Modifier.fillMaxWidth(),allowReturn=index==0 && pair.returning==null)
                     }
@@ -223,6 +224,10 @@ private fun Modifier.deletionTone(marked:Boolean):Modifier = if(!marked)this els
             Text(if(d.date_flexible)"至 ${d.date_end} · 日期待定"else d.time_window,style=MaterialTheme.typography.bodySmall)
             Text("${d.people}人 · ${rideModeLabel(d.ride_mode)}",style=MaterialTheme.typography.bodySmall,color=TextSecondary)
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                if(d.status=="matched")TextButton(onClick={
+                    val order=state.agreements.firstOrNull {it.occurrence_id==d.id && it.status=="confirmed"}
+                    open(order?.let {"ride/${it.id}"} ?: "demand/${d.id}")
+                },enabled=!state.busy,contentPadding=PaddingValues(0.dp)) {Icon(Icons.Outlined.CheckCircle,null,Modifier.size(16.dp));Spacer(Modifier.width(4.dp));Text("已约好车主",color=Success)}
                 if(d.status=="open")TextButton(onClick={open("matches/${d.id}")},modifier=Modifier.semantics {contentDescription="为${d.pickup.ifBlank {d.origin}}到${d.dropoff.ifBlank {d.destination}}邀请车主"},enabled=!state.busy,contentPadding=PaddingValues(0.dp)) {Text("邀请车主")}
                 Spacer(Modifier.weight(1f))
                 if(allowReturn && d.status in listOf("open","matched"))TextButton(onClick={open("reuse-demand/${d.id}/true")},enabled=!state.busy && state.demandPairs,contentPadding=PaddingValues(start=8.dp),modifier=Modifier.testTag("demand-return-${d.id}")) {Text("添加回程")}

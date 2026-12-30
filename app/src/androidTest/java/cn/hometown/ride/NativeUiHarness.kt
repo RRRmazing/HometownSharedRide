@@ -111,7 +111,7 @@ open class NativeUiHarness {
         var attempt = 0
         while (System.currentTimeMillis() < deadline) {
             val all = roots().flatMap(::nodes)
-            val field = all.filter { it.isVisibleToUser && it.text?.toString() == label }.firstNotNullOfOrNull { match ->
+            val field = all.filter { it.isVisibleToUser && (it.text?.toString() == label || it.contentDescription?.toString() == label) }.firstNotNullOfOrNull { match ->
                 var node = match
                 while (!node.isEditable && node.parent != null) node = node.parent
                 node.takeIf { it.isEditable }

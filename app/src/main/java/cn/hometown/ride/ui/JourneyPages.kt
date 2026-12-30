@@ -117,7 +117,7 @@ import java.time.YearMonth
                 if (a.date <= rideToday().toString()) MenuRow("完成乘车") { confirm = "确认这次乘车已经完成？" to { vm.post("agreements/${a.id}/complete", success = "乘车已完成") } }
             }
             MenuRow("约定历史") { open("history/${a.id}") }
-            if (a.status in listOf("pending", "confirmed")) TextButton(onClick = { confirm = "仅取消这一次约定。已确认的座位会释放，相关需求恢复找车。" to { vm.post("agreements/${a.id}/cancel", success = "本次约定已取消") } }, enabled = !state.busy) { Text("取消这次约定", color = Danger) }
+            if (a.status in listOf("pending", "confirmed")) TextButton(onClick = { confirm = (if(owner)"直接取消后，乘客的需求会重新向其他车主展示。若需换车主，可先选择交由车主接替。" else "你已经和车主商量好取消了吗？请先与车主沟通后再确认。取消只影响这一次订单。") to { vm.post("agreements/${a.id}/cancel", success = "本次约定已取消") } }, enabled = !state.busy) { Text("取消这次约定", color = Danger) }
         }
         if(owner && a.status=="pending")ActionButton(onClick={quote=true},modifier=Modifier.fillMaxWidth().padding(16.dp),enabled=!state.busy) {Text(if(a.source=="driver_offer")"调整待确认报价" else "报价并表示愿意搭载")}
         if (canConfirm) Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

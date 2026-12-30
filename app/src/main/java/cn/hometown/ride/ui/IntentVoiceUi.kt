@@ -113,20 +113,28 @@ private object VoicePlaybackSession {var owner:Any?=null;var stop:(()->Unit)?=nu
     }
 }
 
-@Composable fun DriverIntentComposer(d:Demand,state:RideState,vm:RideViewModel,back:()->Unit) {
+@Composable fun DriverIntentComposer(d:Demand,state:RideState,vm:RideViewModel,back:()->Unit,open:(String)->Unit={}) {
     val existing=state.interests.find {it.occurrence_id==d.id && it.driver_id==state.user?.id}
+    val trips=state.myTrips.filter {it.date==d.date && it.status=="open" && it.remaining>=d.people}
+    var tripId by remember(d.id) {mutableStateOf(existing?.trip_id ?: trips.singleOrNull()?.id)}
+    LaunchedEffect(trips.map {it.id}) {if(tripId==null && trips.size==1)tripId=trips.single().id}
     var price by remember(d.id) {mutableStateOf(existing?.total_price_cents?.let {java.math.BigDecimal(it).movePointLeft(2).toPlainString()} ?: "")}
     var note by remember(d.id) {mutableStateOf(existing?.note.orEmpty())}
     var consent by remember(d.id) {mutableStateOf(false)}
     var recording by remember {mutableStateOf(false)}
     var clips:List<IntentDraftVoice> by remember(d.id) {mutableStateOf<List<IntentDraftVoice>>(existing?.voices?.map {IntentDraftVoice(remoteId=it.id,durationMs=it.duration_ms)} ?: emptyList())}
-    val requestKey=remember(d.id,price,note,clips) {java.util.UUID.randomUUID().toString()}
+    val requestKey=remember(d.id,price,note,clips,tripId) {java.util.UUID.randomUUID().toString()}
     val files=remember {mutableListOf<String>()}
     DisposableEffect(d.id) {onDispose {files.forEach {File(it).delete()}}}
     Column(Modifier.fillMaxSize().imePadding()) {
         PageBar("发送搭载意向",back)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(RideSpace.page),verticalArrangement=Arrangement.spacedBy(RideSpace.gap)) {
             Panel {Text("${d.date} · ${d.time_window} · ${d.people} 人",fontWeight=FontWeight.Bold);RouteLine(d.origin,d.destination)}
+            if(!d.date_flexible) {
+                Text("本次承接行程",style=MaterialTheme.typography.titleMedium)
+                trips.forEach {t->Row(verticalAlignment=Alignment.CenterVertically) {RadioButton(selected=tripId==t.id,onClick={tripId=t.id});Text("${t.time_window} · ${t.origin} → ${t.destination}",Modifier.weight(1f))}}
+                if(trips.isEmpty())TextButton(onClick={open("publish")}) {Text("先发布这一天的行程")}
+            }
             Field("本次总价（元）",price,{price=it})
             Field("备注（选填，最多80字）",note,{note=limitedCharacters(it,80)},lines=3)
             Text("${note.codePointCount(0,note.length)}/80",color=TextSecondary)
@@ -140,7 +148,7 @@ private object VoicePlaybackSession {var owner:Any?=null;var stop:(()->Unit)?=nu
             Text("每条最长60秒，可录多条",color=TextSecondary)
             Row(verticalAlignment=Alignment.CenterVertically) {Checkbox(consent,{consent=it});Text("向乘客提供我在设置中选择的联系方式",Modifier.weight(1f))}
         }
-        ActionButton(onClick={quoteCents(price)?.let {vm.sendDriverIntent(d.id,it,note,clips,requestKey,back)}},enabled=!state.busy && !recording && consent && quoteCents(price)!=null,modifier=Modifier.fillMaxWidth().padding(RideSpace.page)) {Text("发送报价与搭载意向")}
+        ActionButton(onClick={quoteCents(price)?.let {vm.sendDriverIntent(d.id,it,note,clips,requestKey,back,tripId)}},enabled=!state.busy && !recording && consent && quoteCents(price)!=null && (d.date_flexible || tripId!=null),modifier=Modifier.fillMaxWidth().padding(RideSpace.page)) {Text("发送报价与搭载意向")}
     }
 }
 
@@ -168,6 +176,7 @@ private object VoicePlaybackSession {var owner:Any?=null;var stop:(()->Unit)?=nu
             ContactBlock(i.contact_phone,i.contact_wechat,{vm.openConversation(i.id,open)},!state.busy)
             if(i.note.isNotBlank()) {Text("车主备注",style=MaterialTheme.typography.titleMedium);Text(i.note)}
             i.voices.forEachIndexed {index,v->VoicePlayerButton("语音 ${index+1} · ${(v.duration_ms+999)/1000}秒",vm.interestVoiceSource(i.id,v.id),Modifier.fillMaxWidth())}
+            if(state.user?.isDriver==false && i.status=="open" && !i.date_flexible && !i.stale && i.total_price_cents!=null)ActionButton(onClick={vm.agreeIntent(i.id,i.total_price_cents,open)},enabled=!state.busy,modifier=Modifier.fillMaxWidth()) {Text("同意报价并约好")}
             TextButton(onClick={open("driver/${i.driver_id}")}) {Text("查看车主行程")}
         }
     }
