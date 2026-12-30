@@ -35,6 +35,8 @@ def accept_intent(iid:int,body:ConfirmPrice,u:User=Depends(current_user),db:Sess
     a=db.scalar(select(Agreement).where(Agreement.occurrence_id==o.id,Agreement.trip_id==t.id,Agreement.status.in_(('pending','confirmed'))))
     if a is not None and a.status=='confirmed':return agreement_view(db,a,u)
     if o.status!='open' or o.removed:raise HTTPException(409,'这趟需求已约好或已取消')
+    legacy=db.scalar(select(Agreement.id).where(Agreement.trip_id==t.id,Agreement.passenger_id==u.id,Agreement.occurrence_id.is_(None),Agreement.status.in_(('pending','confirmed'))).limit(1))
+    if legacy:raise HTTPException(409,'你在这趟行程已有补记订单，请先联系车主核对，避免重复占座')
     if a is None:
         a=Agreement(trip_id=t.id,occurrence_id=o.id,passenger_id=u.id,people=o.people,pickup=o.pickup,dropoff=o.dropoff,date=t.date,time_window=t.time_window,origin=t.origin,destination=t.destination,ride_mode=o.ride_mode,note=o.note)
         db.add(a)
