@@ -33,6 +33,7 @@ val ReturnSurface = Color(0xFFE8F5EF)
 val Success = Color(0xFF28754F)
 val Attention = Color(0xFF4F72AA)
 val Danger = Color(0xFFBA1A1A)
+val DriverWarm = Color(0xFFA85A14)
 
 object RideShape {
     val sheet = 28.dp

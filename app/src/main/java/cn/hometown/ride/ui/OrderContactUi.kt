@@ -7,10 +7,12 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,6 +30,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Call
@@ -39,45 +42,79 @@ fun orderExpired(a:Agreement, now:java.time.LocalDateTime):Boolean = runCatching
     if(times.isEmpty()) now.toLocalDate()>date else now>date.atTime(java.time.LocalTime.parse(times.last().padStart(5,'0')))
 }.getOrDefault(false)
 
+private val INTERNAL_HISTORY_MARKER = Regex("^[a-z][a-z0-9_]*:[a-z0-9_]*v[0-9]+$")
+
+/** 约定历史显示文案；内部演示标记（如 seed_order_contact:cloud_v1）不直接暴露给用户。 */
+fun agreementHistoryText(action: String): String? = when {
+    action.startsWith("seed_order_contact:") -> "演示订单已创建"
+    INTERNAL_HISTORY_MARKER.matches(action) -> null
+    action.isBlank() -> null
+    else -> action
+}
+
 @Composable fun OrderCard(a: Agreement, busy: Boolean, delete: () -> Unit, open: () -> Unit) {
     var now by remember { mutableStateOf(java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"))) }
     LaunchedEffect(a.id) { while(true) { now=java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")); kotlinx.coroutines.delay(15000) } }
     val expired=orderExpired(a,now)
+    val removable=expired && !busy
     var expanded by remember(a.id) { mutableStateOf(false) }
     var offset by remember(a.id) { mutableFloatStateOf(0f) }
     var settling by remember(a.id) { mutableStateOf<Job?>(null) }
     val scope=rememberCoroutineScope()
-    val width = with(LocalDensity.current) { 80.dp.toPx() }
+    val width = with(LocalDensity.current) { 96.dp.toPx() }
     fun settle(open:Boolean) {
         expanded=open
         settling?.cancel()
         settling=scope.launch {animate(offset,if(open)-width else 0f,animationSpec=tween(180)) {value,_->offset=value}}
     }
     Box(Modifier.fillMaxWidth().padding(horizontal=RideSpace.page,vertical=RideSpace.small).clipToBounds()) {
-        TextButton(onClick=delete, enabled=!busy && expanded, modifier=Modifier.align(Alignment.CenterEnd).width(80.dp).heightIn(min=64.dp)) { Text("删除", color=Danger) }
+        TextButton(onClick=delete, enabled=removable && expanded, modifier=Modifier.align(Alignment.CenterEnd).width(96.dp).heightIn(min=64.dp)) {
+            Text("移除记录", color=if(removable) Danger else TextSecondary)
+        }
         Surface(shape=RoundedCornerShape(RideShape.order), color=if(expired) MaterialTheme.colorScheme.surfaceVariant else CardSurface, modifier=Modifier.fillMaxWidth().graphicsLayer {translationX=offset}.testTag("notice-${a.id}").semantics {
-            customActions=listOf(CustomAccessibilityAction("从列表删除订单") { if (!busy) delete(); !busy })
+            customActions=listOf(CustomAccessibilityAction("从列表移除记录") { if (removable) delete(); removable })
         }.pointerInput(a.id,busy,width) {
             if (!busy) detectHorizontalDragGestures(onDragStart={settling?.cancel()},onDragCancel={settle(expanded)},onDragEnd={settle(offset < -width*.35f)}) {change,amount ->change.consume();offset=(offset+amount).coerceIn(-width,0f)}
         }) {
             Column(Modifier.clickable(enabled=!expanded,onClick=open).padding(RideSpace.card), verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 val status=if(expired) "已过出发时间" else if(a.status=="pending") "待确认" else "正在生效"
+                val statusColor=when { expired -> TextSecondary; a.status=="pending" -> Attention; else -> Success }
                 val departure=a.pickup_time.ifBlank {a.time_window}
                 val largeText=LocalDensity.current.fontScale>1.2f
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                     if(largeText || maxWidth<260.dp) Column(verticalArrangement=Arrangement.spacedBy(RideSpace.small)) {
-                        Text(a.date,fontWeight=FontWeight.Bold)
-                        Text("$departure · ${a.people} 人",fontWeight=FontWeight.Bold)
-                        Text(status,color=TextSecondary)
-                    } else Column(verticalArrangement=Arrangement.spacedBy(RideSpace.small)) {
-                        Row {Text(a.date,Modifier.weight(1f),fontWeight=FontWeight.Bold);Text(status,color=TextSecondary)}
-                        Text("$departure · ${a.people} 人",fontWeight=FontWeight.Bold)
+                        Row(verticalAlignment=Alignment.CenterVertically) {
+                            Text(a.date,Modifier.weight(1f),fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
+                            Text(status,color=statusColor,style=MaterialTheme.typography.labelLarge,maxLines=1,softWrap=false)
+                        }
+                        Text(departure,color=TextSecondary,maxLines=1,overflow=TextOverflow.Ellipsis)
+                    } else Row(verticalAlignment=Alignment.CenterVertically) {
+                        Text(a.date,fontWeight=FontWeight.Bold,maxLines=1)
+                        Spacer(Modifier.width(16.dp))
+                        Text(departure,Modifier.weight(1f),color=TextSecondary,maxLines=1,overflow=TextOverflow.Ellipsis)
+                        Text(status,color=statusColor,style=MaterialTheme.typography.labelLarge,maxLines=1,softWrap=false)
                     }
                 }
-                Text("${a.origin} → ${a.destination}",style=MaterialTheme.typography.titleMedium)
-                Row { Text(a.driver_name,Modifier.weight(1f));Text(priceText(a.total_price_cents),color=if(expired)TextSecondary else Brand,fontWeight=FontWeight.Bold) }
+                Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                        RoutePoint(placeTitle(a.pickup.ifBlank {a.origin}), Brand, expired)
+                        RoutePoint(placeTitle(a.dropoff.ifBlank {a.destination}), Success, expired)
+                    }
+                    Text("${a.people} 人", color=TextSecondary, style=MaterialTheme.typography.bodyMedium, maxLines=1, softWrap=false)
+                }
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    Text("车主：${a.driver_name}", Modifier.weight(1f), color=if(expired) TextSecondary else DriverWarm, maxLines=1, overflow=TextOverflow.Ellipsis)
+                    Text(priceText(a.total_price_cents), color=if(expired) TextSecondary else Brand, fontWeight=FontWeight.Bold)
+                }
             }
         }
+    }
+}
+
+@Composable private fun RoutePoint(text: String, dot: Color, expired: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.size(7.dp).background(if(expired) TextSecondary else dot, CircleShape))
+        Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = if(expired) TextSecondary else TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

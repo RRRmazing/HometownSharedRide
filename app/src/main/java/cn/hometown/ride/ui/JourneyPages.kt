@@ -248,10 +248,11 @@ import java.time.YearMonth
         PageBar("约定历史", back, action = { IconButton(onClick = { vm.history(id) }, enabled = !state.busy) { Icon(Icons.Outlined.Refresh, "刷新历史") } })
         LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (state.historyId == id) {
-                if (state.history.isEmpty()) item { EmptyState("暂无历史记录") }
-                items(state.history) { h -> Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                val entries = state.history.mapNotNull { h -> agreementHistoryText(h.action)?.let { label -> label to h } }
+                if (entries.isEmpty()) item { EmptyState("暂无历史记录") }
+                items(entries) { (label, h) -> Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Text("●", color = Brand)
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { Text(h.action); Text(displayTime(h.created_at), color = TextSecondary, style = MaterialTheme.typography.bodySmall); HorizontalDivider(color = Border) }
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { Text(label); Text(displayTime(h.created_at), color = TextSecondary, style = MaterialTheme.typography.bodySmall); HorizontalDivider(color = Border) }
                 } }
             }
         }
