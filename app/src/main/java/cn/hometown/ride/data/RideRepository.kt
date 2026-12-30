@@ -53,10 +53,7 @@ class RideRepository(private val context: Context) {
                 chain.proceed(request.build())
             }.build()
         api = Retrofit.Builder().baseUrl(baseUrl).client(client).addConverterFactory(GsonConverterFactory.create(gson)).build().create(RideApi::class.java)
-        // A form can outlive the server's idle keep-alive timeout. Writes must
-        // start on a fresh socket instead of a stale read connection, without
-        // enabling automatic replay of a possibly committed mutation.
-        val writer=client.newBuilder().retryOnConnectionFailure(false).connectionPool(okhttp3.ConnectionPool(0,1,TimeUnit.SECONDS)).build()
+        val writer=mutationClient(client)
         writeApi=Retrofit.Builder().baseUrl(baseUrl).client(writer).addConverterFactory(GsonConverterFactory.create(gson)).build().create(RideApi::class.java)
     }
 

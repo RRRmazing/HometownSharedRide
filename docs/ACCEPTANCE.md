@@ -349,3 +349,12 @@
 - 已部署0d00d4a；发布前只读备份.runtime/cloud-before-history-alignment-20261230-165228.json。公网历史接口实测只返回“车主接单”“车主转移订单给新车主”，不返回seed_order_contact标记。发布前后逐表业务快照一致、原始审计保留（.runtime/history-alignment-verification.json）。
 - 真机PhysicalHistoryApiParityTest直接公网读取同一历史接口，再检查实际页面两条文案及内部标记不出现，测试通过（artifacts/history-phone-parity.log）。不使用USB代理，不改手机网络设置，不写业务或设置。本轮无需变更主APK，原安装包保留，仅更新测试包。
 - 中文合成音频保存阻塞仍未解除，不将音频端到端真机验证记为通过。
+
+
+## 2026-12-30 对话发送连接修复与用户录音
+
+- 用户提供M4A作为演示素材，原文件不修改、不纳入源码。时长7211毫秒、184535字节，已保存到演示账号“盛开的花”与“小谢”的云端对话（会话1、消息2）；未使用麦克风。
+- 真机直连诊断通过：读取对话及三次标记已读请求成功（artifacts/chat-network-diagnostic.log），但不能据此认为间歇发送故障已消除。
+- 客户端写请求恢复共享连接池及建连失败恢复；请求体标记为one-shot，避免已发出的文字/语音被自动重放。两个真实socket单测通过：首个地址连接失败后恢复成功、服务器收完请求体再断开时不重复发送。
+- 修复版deviceCheck APK已通过install -r覆盖安装到原真机，未卸载、未清除数据。实际文字发送、用户录音上传及接收播放专项已准备，但自动审批要求用户明确同意向本项目Render云端演示对话发送该素材，因此尚未执行，不记为通过。
+- 最终本地检查：assembleDebug、lintDebug、testDebugUnitTest全部通过（artifacts/chat-transport-final-build.log，1分13秒）；deviceCheck及其测试APK构建通过。
