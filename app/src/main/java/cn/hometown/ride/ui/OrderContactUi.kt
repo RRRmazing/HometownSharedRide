@@ -1,0 +1,127 @@
+package cn.hometown.ride.ui
+
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import cn.hometown.ride.data.*
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Call
+import androidx.compose.ui.platform.LocalContext
+
+fun orderExpired(a:Agreement, now:java.time.LocalDateTime):Boolean = runCatching {
+    val times=Regex("\\d{1,2}:\\d{2}").findAll(a.pickup_time.ifBlank {a.time_window}).map {it.value}.toList()
+    val date=java.time.LocalDate.parse(a.date)
+    if(times.isEmpty()) now.toLocalDate()>date else now>date.atTime(java.time.LocalTime.parse(times.last().padStart(5,'0')))
+}.getOrDefault(false)
+
+@Composable fun OrderCard(a: Agreement, busy: Boolean, delete: () -> Unit, open: () -> Unit) {
+    var now by remember { mutableStateOf(java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"))) }
+    LaunchedEffect(a.id) { while(true) { now=java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")); kotlinx.coroutines.delay(15000) } }
+    val expired=orderExpired(a,now)
+    var expanded by remember(a.id) { mutableStateOf(false) }
+    var offset by remember(a.id) { mutableFloatStateOf(0f) }
+    var settling by remember(a.id) { mutableStateOf<Job?>(null) }
+    val scope=rememberCoroutineScope()
+    val width = with(LocalDensity.current) { 80.dp.toPx() }
+    fun settle(open:Boolean) {
+        expanded=open
+        settling?.cancel()
+        settling=scope.launch {animate(offset,if(open)-width else 0f,animationSpec=tween(180)) {value,_->offset=value}}
+    }
+    Box(Modifier.fillMaxWidth().padding(horizontal=RideSpace.page,vertical=RideSpace.small).clipToBounds()) {
+        TextButton(onClick=delete, enabled=!busy && expanded, modifier=Modifier.align(Alignment.CenterEnd).width(80.dp).heightIn(min=64.dp)) { Text("删除", color=Danger) }
+        Surface(shape=RoundedCornerShape(RideShape.order), color=if(expired) MaterialTheme.colorScheme.surfaceVariant else CardSurface, modifier=Modifier.fillMaxWidth().graphicsLayer {translationX=offset}.testTag("notice-${a.id}").semantics {
+            customActions=listOf(CustomAccessibilityAction("从列表删除订单") { if (!busy) delete(); !busy })
+        }.pointerInput(a.id,busy,width) {
+            if (!busy) detectHorizontalDragGestures(onDragStart={settling?.cancel()},onDragCancel={settle(expanded)},onDragEnd={settle(offset < -width*.35f)}) {change,amount ->change.consume();offset=(offset+amount).coerceIn(-width,0f)}
+        }) {
+            Column(Modifier.clickable(enabled=!expanded,onClick=open).padding(RideSpace.card), verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                val status=if(expired) "已过出发时间" else if(a.status=="pending") "待确认" else "正在生效"
+                val departure=a.pickup_time.ifBlank {a.time_window}
+                val largeText=LocalDensity.current.fontScale>1.2f
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    if(largeText || maxWidth<260.dp) Column(verticalArrangement=Arrangement.spacedBy(RideSpace.small)) {
+                        Text(a.date,fontWeight=FontWeight.Bold)
+                        Text("$departure · ${a.people} 人",fontWeight=FontWeight.Bold)
+                        Text(status,color=TextSecondary)
+                    } else Column(verticalArrangement=Arrangement.spacedBy(RideSpace.small)) {
+                        Row {Text(a.date,Modifier.weight(1f),fontWeight=FontWeight.Bold);Text(status,color=TextSecondary)}
+                        Text("$departure · ${a.people} 人",fontWeight=FontWeight.Bold)
+                    }
+                }
+                Text("${a.origin} → ${a.destination}",style=MaterialTheme.typography.titleMedium)
+                Row { Text(a.driver_name,Modifier.weight(1f));Text(priceText(a.total_price_cents),color=if(expired)TextSecondary else Brand,fontWeight=FontWeight.Bold) }
+            }
+        }
+    }
+}
+
+@Composable fun ContactBlock(phone:String,wechat:String) {
+    val context=LocalContext.current
+    if(phone.isBlank() && wechat.isBlank())return
+    Surface(color=BrandSoft,shape=MaterialTheme.shapes.medium) {
+        Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            Text("联系对方",style=MaterialTheme.typography.titleMedium)
+            if(phone.isNotBlank())ContactLine("电话：点击拨打",phone,"电话号码") {dial(context,phone)}
+            if(wechat.isNotBlank())ContactLine("微信号：$wechat",wechat,"微信号")
+        }
+    }
+}
+@Composable private fun ContactLine(label:String,value:String,kind:String,click:(()->Unit)?=null) {
+    val context=LocalContext.current
+    Row(verticalAlignment=Alignment.CenterVertically) {
+        if(click!=null) {
+            Text("电话：")
+            FilledTonalButton(onClick=click,colors=ButtonDefaults.filledTonalButtonColors(containerColor=CardSurface,contentColor=Brand),modifier=Modifier.weight(1f)) {Icon(Icons.Outlined.Call,null);Spacer(Modifier.width(8.dp));Text("点击拨打")}
+        } else Text(label,Modifier.weight(1f))
+        if(click==null) IconButton(onClick={ (context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText(kind,value)) }) {Icon(Icons.Outlined.ContentCopy,"复制$kind")}
+    }
+}
+@Composable fun OrderContactSettingsPage(state:RideState,vm:RideViewModel,back:()->Unit) {
+    val user=state.user ?: return
+    Column(Modifier.fillMaxSize()) {
+        PageBar("在订单中提供联系方式",back)
+        Column(Modifier.weight(1f).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(RideSpace.page),verticalArrangement=Arrangement.spacedBy(RideSpace.gap)) {
+            ContactSettingsPanel(user,state,vm)
+        }
+    }
+}
+@Composable fun ContactSettingsPanel(user:User,state:RideState,vm:RideViewModel) {
+    var number by remember(user) {mutableStateOf(user.order_phone.ifBlank {user.phone})}
+    var phone by remember(user) {mutableStateOf(user.show_phone)}
+    var wechat by remember(user) {mutableStateOf(user.wechat)}
+    var showWechat by remember(user) {mutableStateOf(user.show_wechat)}
+    Panel {
+        Text("电话",style=MaterialTheme.typography.titleMedium)
+        Field("联系电话",number,{number=it.take(30)})
+        Row(verticalAlignment=Alignment.CenterVertically) {Text("展示电话",Modifier.weight(1f));Switch(phone,{phone=it})}
+        Field("微信号",wechat,{wechat=it.take(80)})
+        Row(verticalAlignment=Alignment.CenterVertically) {Text("展示微信号",Modifier.weight(1f));Switch(showWechat,{showWechat=it})}
+        ActionButton(onClick={vm.put("me/contact-settings",mapOf("phone" to number,"wechat" to wechat,"show_phone" to phone,"show_wechat" to showWechat),"联系方式已保存")},enabled=!state.busy && (!phone || number.isNotBlank()) && (!showWechat || wechat.isNotBlank())) {Text("保存联系方式")}
+    }
+}

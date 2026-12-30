@@ -23,6 +23,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -221,7 +223,7 @@ private fun Modifier.deletionTone(marked:Boolean):Modifier = if(!marked)this els
             Text(if(d.date_flexible)"至 ${d.date_end} · 日期待定"else d.time_window,style=MaterialTheme.typography.bodySmall)
             Text("${d.people}人 · ${rideModeLabel(d.ride_mode)}",style=MaterialTheme.typography.bodySmall,color=TextSecondary)
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                if(d.status=="open")TextButton(onClick={open("matches/${d.id}")},enabled=!state.busy,contentPadding=PaddingValues(0.dp)) {Text("邀请车主")}
+                if(d.status=="open")TextButton(onClick={open("matches/${d.id}")},modifier=Modifier.semantics {contentDescription="为${d.pickup.ifBlank {d.origin}}到${d.dropoff.ifBlank {d.destination}}邀请车主"},enabled=!state.busy,contentPadding=PaddingValues(0.dp)) {Text("邀请车主")}
                 Spacer(Modifier.weight(1f))
                 if(allowReturn && d.status in listOf("open","matched"))TextButton(onClick={open("reuse-demand/${d.id}/true")},enabled=!state.busy && state.demandPairs,contentPadding=PaddingValues(start=8.dp),modifier=Modifier.testTag("demand-return-${d.id}")) {Text("添加回程")}
             }

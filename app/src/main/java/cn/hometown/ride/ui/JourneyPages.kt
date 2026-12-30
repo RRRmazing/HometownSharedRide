@@ -24,7 +24,7 @@ import java.time.YearMonth
 
 @Composable fun JourneyIndex(state: RideState, vm: RideViewModel, open: (String) -> Unit, initialTab:Int=0, back:(()->Unit)?=null) {
     val driver = state.user?.isDriver == true
-    var tab by rememberSaveable { mutableIntStateOf(initialTab.coerceAtLeast(0)) }
+    var tab by rememberSaveable { mutableIntStateOf(initialTab.coerceIn(0,2)) }
     LaunchedEffect(initialTab) { if(initialTab >= 0) tab=initialTab }
     Column(Modifier.fillMaxSize()) {
         val actions:@Composable RowScope.()->Unit = {
@@ -40,15 +40,15 @@ import java.time.YearMonth
                 Row(Modifier.fillMaxWidth().padding(horizontal=RideSpace.page),horizontalArrangement=Arrangement.End,verticalAlignment=Alignment.CenterVertically,content=actions)
             } else PageBar(if(driver)"我的行程"else"我的出行",back=back,action=actions)
         }
-        val tabs=if(driver)listOf("行程","接替","意向")else listOf("订单","我的需求","我的意向","车主意向")
+        val tabs=if(driver)listOf("行程","接替","意向")else listOf("有效订单","我的需求","车主意向")
         if(androidx.compose.ui.platform.LocalDensity.current.fontScale>1.2f) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=RideSpace.page),horizontalArrangement=Arrangement.spacedBy(RideSpace.small)) {
             tabs.forEachIndexed {index,label ->FilterChip(selected=tab==index,onClick={tab=index},label={Text(label,maxLines=1)},modifier=Modifier.heightIn(min=RideSpace.control))}
         } else Choices(tabs,tab) {tab=it}
         if(!driver && tab==1) MyDemandList(state,vm,open,Modifier.weight(1f)) else LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
             if (!driver && tab == 0) {
-                val ordered = state.agreements.sortedWith(compareBy<Agreement> { it.status !in listOf("pending", "confirmed") }.thenBy { it.date }.thenBy { it.id })
+                val ordered = state.agreements.filter { it.status in listOf("pending","confirmed","completed") && (it.status != "pending" || it.total_price_cents != null) && it.id !in (state.user?.hidden_orders ?: emptyList()) }.sortedWith(compareBy<Agreement> { it.status !in listOf("pending", "confirmed") }.thenBy { it.date }.thenBy { it.id })
                 if (ordered.isEmpty()) item { EmptyState("还没有约定，去找一趟顺路车吧") }
-                items(ordered, key = { it.id }) { a -> AgreementRow(a, false) { open("ride/${a.id}") } }
+                items(ordered, key = { it.id }) { a -> OrderCard(a,state.busy,{ vm.deleteOrderEntry(a.id) }) { open("ride/${a.id}") } }
             } else if (driver && tab == 0) {
                 if (state.myTrips.isEmpty()) item { EmptyState("先发布一趟行程，再接顺路乘客") }
                 items(state.myTrips.sortedBy { it.date }, key = { it.id }) { t ->
@@ -64,9 +64,9 @@ import java.time.YearMonth
                 if (state.transfers.isEmpty()) item { EmptyState("暂无接替请求") }
                 items(state.transfers, key = { it.id }) { tr -> MenuRow("${tr.date} · ${tr.people} 人 · ${statusText(tr.status)}", "${tr.origin} → ${tr.destination}") { open("handover/${tr.id}") } }
             } else {
-                val interests = state.interests.filter { driver || if(tab==2) it.source=="passenger_inquiry" else it.source!="passenger_inquiry" }
-                if (interests.isEmpty()) item { EmptyState(if(!driver && tab==2)"暂无我发出的意向" else "暂无车主发出的意向") }
-                items(interests, key = { it.id }) { i -> Column(Modifier.padding(horizontal=20.dp)) {InterestRow(i,state,vm,open)} }
+                val interests = state.interests.filter { driver || (it.source=="driver_interest" && it.total_price_cents!=null && it.status=="open") }
+                if (interests.isEmpty()) item { EmptyState("暂无车主发出的意向") }
+                items(interests, key = { it.id }) { i -> Column(Modifier.padding(horizontal=RideSpace.page)) { if(driver)InterestRow(i,state,vm,open) else DriverIntentCard(i) {open("interest/${i.id}")} } }
             }
         }
     }
@@ -95,23 +95,20 @@ import java.time.YearMonth
     var quote by remember {mutableStateOf(false)}
     var confirm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     Column(Modifier.fillMaxSize()) {
-        PageBar("${rideModeLabel(a.ride_mode)}订单", back)
-        LightHeading("${a.date} · ${statusText(a.status)}", if (a.status == "confirmed") a.pickup_time.ifBlank { "已约好 · 时间待补" } else a.time_window)
+        PageBar("有效订单", back)
+        LightHeading("${a.date} · ${if(a.status in listOf("confirmed","completed")) "正在生效" else statusText(a.status)}", "${if (a.status == "confirmed") a.pickup_time.ifBlank { a.time_window } else a.time_window} · ${a.people} 人")
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            Text("约定 #${a.id}", color = TextSecondary, style = MaterialTheme.typography.labelMedium)
-            RouteLine(a.origin, a.destination)
-            Text("${if (owner) "乘客 ${a.passenger_name}" else "车主 ${a.driver_name}"} · ${a.people} 人", style = MaterialTheme.typography.titleMedium)
-            Text("${priceText(a.total_price_cents)} · 本次总价",color=Brand)
-            if(a.status in listOf("pending","confirmed","completed"))InquiryAction("agreement",a.id,state,vm)
+            RouteLine(a.pickup.ifBlank {a.origin}, a.dropoff.ifBlank {a.destination})
+            Text("${if (owner) "乘客 ${a.passenger_name}" else "车主 ${a.driver_name}"}", style = MaterialTheme.typography.titleMedium)
+            Text("${priceText(a.total_price_cents)} · 本次总价",color=Brand,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
             if (a.status == "pending") Text(when (a.source) {
                 "driver_offer" -> if (owner) "等待乘客同意 · 暂不占座" else "等待你同意 · 暂不占座"
                 "passenger_push" -> if (owner) "乘客推送 · 等待你审核 · 暂不占座" else "等待车主审核 · 暂不占座"
                 else -> if (owner) "等待你确认 · 暂不占座" else "等待车主确认 · 暂不占座"
             }, color = TextSecondary)
             if (a.status in listOf("confirmed", "completed")) {
-                if (a.pickup.isNotBlank() || a.dropoff.isNotBlank()) RouteLine(a.pickup.ifBlank { "上车地点待补" }, a.dropoff.ifBlank { "下车地点待补" })
                 if (a.note.isNotBlank()) Text(a.note)
-                if (a.contact_phone.isNotBlank()) SecondaryButton(onClick = { dial(context, a.contact_phone) }) { Icon(Icons.Outlined.Call, null); Text("联系对方 · ${a.contact_phone}") }
+                ContactBlock(a.contact_phone,a.contact_wechat)
             }
             if (!owner) MenuRow("车主主页", a.driver_name) { open("profile/${a.driver_id}") }
             if (owner && a.status == "confirmed") {

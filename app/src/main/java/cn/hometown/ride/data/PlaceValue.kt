@@ -31,3 +31,21 @@ fun savedPlace(value: String): Place? {
 }
 
 data class ResolvedPlace(val point: Place, val nearby: List<Place>)
+
+/** Same provider POI, or same named point within about 50 metres. */
+fun samePlace(a: Place, b: Place): Boolean {
+    if (!a.id.isNullOrBlank() && a.id == b.id) return true
+    fun normalized(s: String) = s.filterNot(Char::isWhitespace).lowercase(Locale.ROOT)
+    if (normalized(a.title) != normalized(b.title)) return false
+    val lat = Math.toRadians(a.latitude - b.latitude)
+    val lng = Math.toRadians(a.longitude - b.longitude)
+    val h = kotlin.math.sin(lat / 2).let { it * it } +
+        kotlin.math.cos(Math.toRadians(a.latitude)) * kotlin.math.cos(Math.toRadians(b.latitude)) *
+        kotlin.math.sin(lng / 2).let { it * it }
+    return 12742000 * kotlin.math.asin(kotlin.math.sqrt(h.coerceIn(0.0, 1.0))) <= 50
+}
+fun uniquePlaces(values: List<Place>): List<Place> = values.fold(emptyList()) { result, place ->
+    if (result.any { samePlace(it, place) }) result else result + place
+}
+data class FavoritePlace(val remark: String, val place: Place)
+fun favoriteRemark(value: String): String = value.codePoints().limit(18).toArray().let { String(it, 0, it.size) }

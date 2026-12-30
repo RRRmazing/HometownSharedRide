@@ -23,6 +23,7 @@ data class RideState(
     val notices: List<Notice> = emptyList(), val posts: List<Post> = emptyList(),
     val drivers: List<User> = emptyList(), val candidates: List<User> = emptyList(), val adminUsers: List<User> = emptyList(),
     val profile: User? = null, val places: List<Place> = emptyList(),
+    val conversations:List<Conversation> = emptyList(), val chatId:Int?=null, val chatMessages:List<ChatMessage> = emptyList(),
     val interests: List<Interest> = emptyList(), val routeSummary: List<RouteSummary> = emptyList(),
     val history: List<HistoryEntry> = emptyList(), val historyId: Int? = null, val routeTripId: Int? = null,
     val discoverDrivers: List<DiscoverDriver> = emptyList(), val driverSchedule: DriverSchedule? = null
@@ -96,6 +97,9 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
             agreements = repository.decode(repository.get("agreements")), transfers = if (user.isDriver) repository.decode(repository.get("transfers")) else emptyList(),
             notices = repository.decode(repository.get("notices")), posts = repository.decode(repository.get("posts")),
             interests = repository.decode(repository.get("interests")),
+            conversations = if(user.isAdmin)emptyList() else try {repository.decode(repository.get("conversations"))} catch(e:HttpException) {if(e.code()==404)emptyList() else throw e},
+            chatId=mutable.value.chatId.takeIf {mutable.value.user?.id==user.id},
+            chatMessages=if(mutable.value.user?.id==user.id)mutable.value.chatMessages else emptyList(),
             drivers = repository.decode(repository.get("drivers")),
             profile = profileId?.let { repository.decode<User>(repository.get("users/$it")) },
             candidates = if (user.canDrive) repository.decode(repository.get("drivers/candidates")) else emptyList(),
@@ -142,6 +146,59 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun post(path: String, body: Any = emptyMap<String, String>(), success: String = "已保存", onSuccess: () -> Unit = {}) = task(success, onSuccess = onSuccess) { repository.post(path, body) }
     fun put(path: String, body: Any, success: String = "已更新并通知乘客", onSuccess: () -> Unit = {}) = task(success, onSuccess = onSuccess) { repository.put(path, body) }
+    fun interestVoiceSource(interestId:Int,voiceId:Int):Pair<String,Map<String,String>> = (repository.baseUrl+"interests/$interestId/voices/$voiceId") to mapOf("Authorization" to "Bearer ${repository.token}")
+    fun sendDriverIntent(id:Int,price:Int,note:String,clips:List<IntentDraftVoice>,requestKey:String,done:()->Unit) = task("搭载意向已发送",onSuccess=done) {
+        val voices=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {clips.map {clip ->
+            if(clip.remoteId!=null)mapOf("id" to clip.remoteId,"duration_ms" to clip.durationMs) else {
+                val file=java.io.File(requireNotNull(clip.path));check(file.length()<=1000000) {"录音过大，请重新录制"}
+                mapOf("data_base64" to android.util.Base64.encodeToString(file.readBytes(),android.util.Base64.NO_WRAP),"duration_ms" to clip.durationMs)
+            }
+        }}
+        repository.post("demands/$id/interest",mapOf("total_price_cents" to price,"note" to note,"voices" to voices,"share_contact" to true,"request_key" to requestKey))
+    }
+    fun openConversation(interestId:Int,open:(String)->Unit) {
+        var id=0
+        task("对话已打开",onSuccess={open("chat/$id")}) {id=repository.decode<Conversation>(repository.post("interests/$interestId/conversation")).id}
+    }
+    private var conversationsLoading=false
+    private var chatLoadJob:kotlinx.coroutines.Job?=null
+    private var chatForeground=true
+    fun refreshConversations() {
+        val owner=mutable.value.user?.id ?: return
+        val session=repository.token
+        if(conversationsLoading)return
+        conversationsLoading=true
+        viewModelScope.launch {try {
+        val rows=repository.decode<List<Conversation>>(repository.get("conversations"));val notices=repository.decode<List<Notice>>(repository.get("notices"));mutable.update {if(it.user?.id==owner && repository.token==session)it.copy(conversations=rows,notices=notices) else it}
+    } catch(e:CancellationException){throw e} catch(_:Exception) {} finally {conversationsLoading=false}}}
+    fun readSystemConversation(group:String) = task(refresh=true) {
+        val categories=if(group=="travel")listOf("request","change") else listOf("account","other")
+        categories.forEach {repository.post("notices/read",mapOf("category" to it))}
+    }
+    fun enterChat(id:Int,foreground:Boolean=true) {chatLoadJob?.cancel();chatForeground=foreground;mutable.update {it.copy(chatId=id,chatMessages=if(it.chatId==id)it.chatMessages else emptyList())};loadChat(id)}
+    fun setChatForeground(id:Int,value:Boolean) {if(mutable.value.chatId==id){chatForeground=value;if(value)loadChat(id) else chatLoadJob?.cancel()}}
+    fun leaveChat(id:Int) {if(mutable.value.chatId==id)chatLoadJob?.cancel();mutable.update {if(it.chatId==id)it.copy(chatId=null) else it};refreshConversations()}
+    fun loadChat(id:Int,older:Boolean=false) {
+        val owner=mutable.value.user?.id ?: return
+        val session=repository.token
+        if(!chatForeground || chatLoadJob?.isActive==true)return
+        chatLoadJob=viewModelScope.launch {try {
+        if(mutable.value.chatId!=id)return@launch
+        val first=mutable.value.chatMessages.firstOrNull()?.id
+        val rows=repository.decode<List<ChatMessage>>(repository.get("conversations/$id/messages",if(older && first!=null)mapOf("before_id" to first.toString()) else emptyMap()))
+        mutable.update {if(it.chatId==id && it.user?.id==owner && repository.token==session)it.copy(chatMessages=(it.chatMessages+rows).distinctBy {m->m.id}.sortedBy {m->m.id}) else it}
+        if(chatForeground && mutable.value.chatId==id && mutable.value.user?.id==owner && repository.token==session && rows.isNotEmpty())repository.post("conversations/$id/read",mapOf("last_id" to rows.last().id))
+    } catch(e:CancellationException){throw e} catch(e:Exception){if(mutable.value.chatMessages.isEmpty())handle(e)}}}
+    fun chatVoiceSource(cid:Int,mid:Int):Pair<String,Map<String,String>> = (repository.baseUrl+"conversations/$cid/messages/$mid/voice") to mapOf("Authorization" to "Bearer ${repository.token}")
+    fun sendChatText(id:Int,text:String,key:String,done:()->Unit) = task(refresh=false,onSuccess={loadChat(id);refreshConversations();done()}) {
+        repository.post("conversations/$id/messages",mapOf("text" to text,"request_key" to key))
+    }
+    fun sendChatVoice(id:Int,clip:IntentDraftVoice,done:()->Unit) = task(refresh=false,onSuccess={loadChat(id);refreshConversations();done()}) {
+        val file=java.io.File(requireNotNull(clip.path))
+        val encoded=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {check(file.length()<=1000000);android.util.Base64.encodeToString(file.readBytes(),android.util.Base64.NO_WRAP)}
+        repository.post("conversations/$id/messages",mapOf("voice_base64" to encoded,"duration_ms" to clip.durationMs,"request_key" to file.name))
+    }
+    fun deleteOrderEntry(id: Int) = task("订单已从列表移除") { repository.delete("agreements/$id/list-entry") }
     fun deleteNotice(id: Int) = task("消息已删除", onSuccess = { mutable.update { it.copy(undoNoticeId = id) } }) { repository.delete("notices/$id") }
     fun restoreNotice(id: Int) = post("notices/$id/restore", success = "消息已恢复")
     fun publishDemand(body: Any, finished: (Int) -> Unit) {
@@ -189,6 +246,9 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
         val id=mutable.value.user?.id ?: return
         viewModelScope.launch { repository.rememberPlace(id,place) }
     }
+    suspend fun favoritePlaces(): List<FavoritePlace> = mutable.value.user?.id?.let { repository.favoritePlaces(it) }.orEmpty()
+    suspend fun saveFavoritePlace(place: Place, remark: String) { mutable.value.user?.id?.let { repository.saveFavoritePlace(it, place, remark) } }
+    suspend fun deleteFavoritePlace(place: Place) { mutable.value.user?.id?.let { repository.deleteFavoritePlace(it, place) } }
     suspend fun clearRecentPlaces() { mutable.value.user?.id?.let { repository.clearRecentPlaces(it) } }
     fun routeSummary(tripId: Int) = task(refresh = false) {
         val rows = repository.decode<List<RouteSummary>>(repository.get("trips/$tripId/route-summary"))

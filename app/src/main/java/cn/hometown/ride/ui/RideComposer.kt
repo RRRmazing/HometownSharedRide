@@ -32,12 +32,12 @@ fun limitedNote(value: String): String = value.codePoints().limit(80).toArray().
 fun placeTitle(value: String) = savedPlaceTitle(value)
 fun journeyDate(d: JourneyDraft) = if(d.date.isBlank()) "选择出行时间" else "${d.date}${if(d.flexible) " 至 ${d.end} · 日期待定" else " · ${d.time}"}"
 
-@Composable fun PassengerNote(value:String,change:(String)->Unit) {
+@Composable fun PassengerNote(value:String, maxLength:Int = 80, placeholder:String = "备注（选填）", change:(String)->Unit) {
     Surface(shape=MaterialTheme.shapes.small,border=androidx.compose.foundation.BorderStroke(1.dp,Border),modifier=Modifier.fillMaxWidth()) {
         Box(Modifier.padding(12.dp)) {
-            BasicTextField(value,{change(limitedNote(it))},Modifier.fillMaxWidth().padding(bottom=24.dp).testTag("本趟备注").semantics {contentDescription="本趟备注"},textStyle=TextStyle(color=TextPrimary,fontSize=16.sp,lineHeight=23.sp),minLines=2,maxLines=4,
-                decorationBox={inner->Box {if(value.isBlank())Text("备注（选填）",color=TextSecondary);inner()}})
-            Text("${value.codePointCount(0,value.length)}/80",Modifier.align(Alignment.BottomEnd),style=MaterialTheme.typography.labelMedium,color=TextSecondary)
+            BasicTextField(value,{change(it.codePoints().limit(maxLength.toLong()).toArray().let { points -> String(points,0,points.size) })},Modifier.fillMaxWidth().padding(bottom=24.dp).testTag("本趟备注").semantics {contentDescription="本趟备注"},textStyle=TextStyle(color=TextPrimary,fontSize=16.sp,lineHeight=23.sp),minLines=2,maxLines=4,
+                decorationBox={inner->Box {if(value.isBlank())Text(placeholder,color=TextSecondary);inner()}})
+            Text("${value.codePointCount(0,value.length)}/$maxLength",Modifier.align(Alignment.BottomEnd),style=MaterialTheme.typography.labelMedium,color=TextSecondary)
         }
     }
 }

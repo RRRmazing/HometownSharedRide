@@ -1,5 +1,7 @@
 # 家乡顺风车验收指南
 
+2026-12-30：交流改版已上线并覆盖真机；当前使用“找车/行程/对话/我的”，最终实际结果见本页末尾。
+
 当前交付为 **1.5.0-devicecheck**，现有云端已更新到 1.5.0，手机原主应用已覆盖安装且保留登录、设置和业务数据。去返配对、逐趟发布、拼车/包整车性质及上线验证见 [1.5.0 验收记录](ACCEPTANCE_1.5.md)。
 
 此前找车、时间、顶栏与车主招募改版见 [1.4.2 记录](ACCEPTANCE_1.4.2.md)，底部切换与消息滑动见 [1.4.1 记录](ACCEPTANCE_1.4.1.md)，地图发布流程见 [1.4.0 记录](ACCEPTANCE_1.4.md)。旧版截图和步骤不代表当前界面。
@@ -11,6 +13,24 @@
 验收对象是原生 Android APK + FastAPI + PostgreSQL。UI 和业务接口实际连接运行；演示账号、车辆、电话和行程均为虚构数据。
 
 新版 1.1.0 使用接近白色的浅蓝青底色、深蓝主按钮、独立任务导航和往返月历；列表、名单和详情采用不同布局。全局视觉规范见 [UI 样式](UI_STYLE.md)。
+
+## 再来一趟底色小修
+
+其余已保存去程条改为透明底色，当前趟蓝色保留。仅编译真机包，不重复全量检查。
+
+## 2026-12-30 地点历史去重与常用地址
+
+- 已实现：最近选择按 POI 标识，或同名且相距不超过 50 米的地点去重；兼容已有历史，写入使用 DataStore 原子更新。
+- 已实现：删除搜索页手动填写入口，改为“常用地址／地图选点”横条；长按最近地点打开“设为常用地址”原生变暗背景弹窗，复用需求备注框，最多 18 个 Unicode 字符，空白备注不可确认。
+- 已实现：常用地址按本机账号保存；同一地点重复保存更新备注。独立页面用左侧方框单选，整条点击也可勾选，显示备注、地点名及具体地址，红色垃圾箱在地址条外；底部“使用此地址”带回原表单。清空最近记录不会删除常用地址。
+- 已验证：`assembleDebug`、`lintDebug`、`testDebugUnitTest`、`assembleDebugAndroidTest`；20 项单元测试通过，含历史坐标漂移、POI 别名、异地同名和备注字符限制。
+- 已验证（2026-12-30 真机补验）：23113RKC6C 原 `cn.hometown.ride.devicecheck` 应用已覆盖安装；`PhysicalFavoritePlacesTest` 在原显示设置，以及 320dp 宽度／1.5 倍字体下各通过 1 项完整交互测试，涵盖去重、长按弹窗、空白禁用、18 字限制、保存重开、整条点击、方框互斥单选及取消勾选、带回草稿、外置删除与选中清除。截图已查看，地址自动换行、确认按钮可用。
+- 已验证：安装前后本机设置文件逐字节一致；每轮临时测试地点、常用地址及草稿操作后恢复原设置文件并逐字节比对一致；原登录保留。未提交出行需求或其他业务写操作。窄屏测试后恢复原显示密度和 `font_scale=1.0`。
+- 已验证：真机变体 `assembleDeviceCheck`、`assembleDeviceCheckAndroidTest`、`lintDeviceCheck`、`testDeviceCheckUnitTest`；补齐现有版本在真机变体下缺失的依赖锁配置，未升级依赖。此前 ADB 阻碍已通过使用现有 5038 服务解决。
+- 证据：`artifacts/place-phone/instrumentation.txt`、`summary.json` 及 `favorite-address-*.png`；大字体证据在 `artifacts/place-phone-large/`；本轮完整流程核验 APK SHA-256 为 `9358be34a2c00ac9cc09051a5ff761a756b191e46bf175ce0a9d3067b9e5bf8a`。独立模拟器存储回归见 `artifacts/place-emulator-storage.txt`。测试用本机地点样本，不据此声称高德在线搜索／地图选点已重新全量核验。
+- 此次无服务端、数据库模型及座位逻辑变更。
+- 顶部留白小修：移除常用地址页重复的状态栏 padding，并复用统一 `PageBar`。仅执行 `assembleDeviceCheck` 和真机顶部间距查看，已覆盖安装，安装前后设置文件一致；未重复全量测试。证据：`artifacts/place-header-phone.png`、`artifacts/place-header-summary.json`。
+- 地图搜索与选点仍需已有有效高德 Key；历史与常用地址本机保存无需新增 Key。
 
 ## 1. 启动与安装
 
@@ -251,3 +271,39 @@
 
 
 本轮最终“取消”文案包：deviceCheck及真机组件构建通过；原应用页面专项再次通过（16.499秒，`.runtime/demand-cancel-wording-physical.log`）。按钮、列表操作、影响范围说明及成功提示均统一为取消；确认操作使用确认取消/暂不取消，新回程草稿使用继续填写作为返回动作。仅改文案/图标，不重跑后端或模拟器全流程。已覆盖安装真机，原需求和添加草稿保留，最终APK SHA256：`825189967FAFF378227E74AB88CC4E054158E68E0A2E5B4D946A502F7A5CCA8A`。
+
+## 2026-12-30 有效订单与联系方式
+
+- 原生订单列表改为有效订单，过滤取消/拒绝/撤回以及本人已删除的列表条目；未报价待确认申请不混入有效订单。过出发时间或时间段末端显示灰色和明确文字，每15秒更新；不取消约定、不释放座位。
+- 卡片左滑露出删除，动画中开始拖动会取消原回弹；裁剪绘制范围。删除仅持久隐藏本人的列表条目，保留双方约定、座位及历史。后台验证参与方权限。
+- 详情移除约定编号和重复询问入口。联系对方使用有色区域，电话仅显示电话图标和点击拨打按钮，不展示号码或提供复制；微信展示账号并可复制，不尝试添加好友跳转。
+- 账号设置新增“在订单中提供联系方式”，进入独立原生页面；仅支持一个可编辑电话和一个微信号，分别选择是否提供，也支持全部不提供。订单电话与登录手机号分离。未勾选的值不从服务端联系接口/订单接口返回，不显示空行。
+- 数据库迁移：e401_contact_settings、e402_order_phone。本机演示重建入口：`python -m app.seed_order_contact --apply`，仅接受本机hometown_demo；按明确标记幂等执行，隐藏旧订单后新增一条报价80元的已确认示例，保留旧记录和座位。
+- 已验证（第一轮）：PostgreSQL专用库后端79项通过，包含并发回归；Android assembleDebug/lintDebug/testDebugUnitTest通过。最终电话编辑及独立设置页的回归结果待下方补录。
+- 尚未提供：云端后端发布；没有把本地迁移/本地示例当作云端已生效。
+
+- 最终已验证：PostgreSQL专用库80项通过（235.04秒，`artifacts/order-settings-backend.log`），包含订单电话独立于登录号、展示偏好不泄露、删除权限和座位保留。
+- 最终已验证：debug/deviceCheck APK、lintDebug、testDebugUnitTest及debug交互测试包构建通过（`artifacts/order-settings-build.log`）。独立模拟器OrderContactMotionTest通过（30.215秒），重复四轮左滑/收回后删除；电话无明文/复制、微信复制可用。截图`artifacts/order-contact-card.png`已查看。未使用编译结果替代真机交互验证。
+- 已交付：真机3de622fb以install -r成功覆盖现有deviceCheck包，未清除账号、设置或业务数据。没有在真机执行会修改真实约定的集成测试。后端仍需另行授权发布云端；本机演示库已升级到e402并生成单条报价示例。
+
+- 窄屏检查：320dp/1.5倍字体下原卡片日期出现挤断行，已据截图改为日期、时间、状态纵向排列；普通宽度仍并排。拨打按钮增加白色底，避免与联系区域底色融合。仅针对该UI修正重新构建与执行模拟器滑动，后端未重复运行。
+
+- 最后修正版：`artifacts/order-responsive-build.log`构建/Lint/单测全部通过；320dp/1.5倍字体OrderContactMotionTest通过（25.998秒），日期不再被状态挤断，截图`artifacts/order-responsive-card.png`已查看。模拟器显示设置已恢复。最终deviceCheck已install -r覆盖真机成功，APK SHA256：`12B92F80C5E8B2AB10E0A48C14A1B2247EA364B619454249EAAF3D094A57DF8B`。
+
+## 2026-12-30 后续交流改版：分段验收记录
+
+1. 订单与联系方式：云端57f9a09及e402已上线。发布前只读备份完成；原业务行及旧字段保留，座位账0差异。用户随后要求构造报价和姓名：已知40条旧演示约定改为120–180元整数，新演示订单150元，车主意向138元；演示车主混合全名与昵称。只更新明确演示记录，账号角色和座位不变。真机PhysicalOrderContactTest通过（28.575秒，artifacts/order-physical-test-2.log），核对实际150元、设置保存重进、四轮左滑、拨号跳转；临时偏好恢复，设置文件校验值前后一致。真机直连Render首轮超时，成功核测使用临时USB CONNECT转发、保持原HTTPS地址和端到端TLS；不能将其称为手机公网直连已通过。人数上移及重复路线删除属于后续界面修正，待最终真机重核。
+2. 邀请与搭载意向：实现删除我的意向栏、邀请页已发送邀请与仅查看已邀请；报价必填、备注80字、多条录音。专项PostgreSQL测试5项通过（artifacts/dialog-stage-tests-2.log，9.70秒），涵盖初始文字/语音、参与方权限、修改备注、聊天历史保留、并发重试幂等及设置隐私。早一轮全量83项通过（224.82秒），其后原子发送与重试键修正由5项专项复核。
+3. 对话：按用户最新意见用对话替换消息，保持四项底部导航；出行助手承载约车进展/行程变化，系统通知承载账号/其他通知，原通知不清空；普通会话支持文字和连续语音。意向仍允许备注和语音，发送时原子创建对应会话及首批消息。当前正在独立模拟器和专用库做客户端集成；e403/e404尚未发布云端，不把编译通过视为真机通过。
+
+### 2026-12-30 最终收尾结果（覆盖上方阶段中的待验证/未发布状态）
+
+- **已上线**：后端提交`dd0b101`，Render公网对话接口已可用，Neon已到`e404_conversations`。发布前备份`.runtime/cloud-before-dialog-20261230-125343.json`，迁移后逐行核对原字段保留，座位账差异0；没有清库，原登录会话保留。演示名称已混合全名/昵称，旧演示报价为120–180元整数，新的有效订单150元，当前有效需求的车主意向138元，带文字备注及首条对话。旧的取消需求意向不混入当前车主意向页。
+- **后端已验证**：最终专用PostgreSQL全量84项通过（198.54秒，`artifacts/dialog-final-regression.log`）；另有5项意向/对话专项通过（11.57秒，`artifacts/dialog-stage-tests-3.log`）。覆盖原有业务并发、意向80字与多语音、私有内容权限、撤回后对话保留、发送幂等及车主回复邀请的进展通知。
+- **Android已验证**：debug/deviceCheck构建及单测通过；最终Lint独立执行通过（`artifacts/dialog-final-lint.log`）。新增测试文件初次分析触发Kotlin Lint内部符号错误；先完整编译测试再单独跑Lint后通过，没有关闭检查。
+- **模拟器已验证**：`IntentConversationJourneyTest`完整通过（79.694秒，`artifacts/ride-flow/test_rideflow_20261230124645_48845e/`）。真实Android录音编码、两条意向语音及本地试听、80字截断、意向和首批对话原子发送、后续文字/连续语音、乘客播放、出行助手通知、已邀请标记和筛选均走通。模拟器宿主麦克风关闭，测试录制静音，不采集用户声音。
+- **最终真机已验证**：已安装到原deviceCheck应用。`PhysicalOrderContactTest`通过（29.537秒，`artifacts/dialog-final-physical-order.log`），核对150元、顶部人数、独立设置编辑/保存/重进、隐藏联系方式、四轮左滑收回、拨号跳转。`PhysicalConversationReviewTest`通过（16.872秒，`artifacts/dialog-final-physical-conversation.log`），核对138元有效意向、盛开的花昵称、备注进入对应对话、输入未发送草稿、四项导航及两种通知会话。账号、约定不变，临时偏好恢复，设置文件哈希前后一致。
+- **真机验证边界**：本轮真机网络直连Render曾超时，核测通过临时USB CONNECT通道，保持原HTTPS地址和端到端TLS；测试后已恢复原网络选择并移除通道。没有在真机录音或发送测试聊天，实际录音上传及播放由独立模拟器验证。手机公网直连和后台厂商推送尚未验证/配置；当前会话在前台轮询，进入后台停止轮询和录音/播放。
+- **窄屏大字体最后核对**：320dp、1.5倍字体，`ConversationLayoutTest`3项通过（25.122秒，`artifacts/dialog-narrow-layout.log`），输入/发送/录音可见，意向详情可滚到全部操作，系统会话与普通会话可见。截图`artifacts/dialog-narrow/`及真机截图`artifacts/dialog-final-phone/`已检查关键页面。
+- 最终APK SHA256：`681F3806B79EB1E68DEA1462D94FD3D1D4C3B50D9565F5550BB76F46B1AE4865`。已直接覆盖安装真机，未更新桌面htr，未卸载或清除手机数据。
+- **收尾补验（2026-12-30 14:52，补在最后一次源码改动之后）**：`gradlew.bat :app:assembleDebug :app:lintDebug :app:testDebugUnitTest` 通过（`artifacts/claude-final-android-check.log`）：debug 单测22项0失败、lint通过（0错误，22条警告）。debug APK重建后SHA256为`83F967039A6A982722E770BADE3C7E0FB72A96398F7BD1EC283CAEB535FDA9C7`（包含13:01对车主意向筛选的最后一处改动；真机已安装的deviceCheck APK及其测试未变动）。

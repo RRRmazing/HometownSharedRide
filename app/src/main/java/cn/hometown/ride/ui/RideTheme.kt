@@ -38,6 +38,7 @@ object RideShape {
     val sheet = 28.dp
     val field = 20.dp
     val bubble = 18.dp
+    val order = 22.dp
     val toolbar = 12.dp
 }
 

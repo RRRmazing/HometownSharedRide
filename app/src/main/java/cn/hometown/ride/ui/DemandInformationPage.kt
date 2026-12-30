@@ -106,7 +106,7 @@ private fun Demand.form(reverse:Boolean=false,adding:Boolean=false)=JourneyDraft
                 Text("已保存的去程",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
                 saved.forEach {d->key(d.id) {
                     val anchor=d.id==demand.id
-                    Surface(color=if(anchor)FixedAreaSurface else OutboundSurface,shape=MaterialTheme.shapes.small,
+                    Surface(color=if(anchor)FixedAreaSurface else androidx.compose.ui.graphics.Color.Transparent,shape=MaterialTheme.shapes.small,
                         border=BorderStroke(1.dp,if(anchor)Brand else DemandOutline),modifier=Modifier.fillMaxWidth().testTag("saved-outbound-${d.id}")) {
                         Column(Modifier.padding(RideSpace.gap),verticalArrangement=Arrangement.spacedBy(RideSpace.small)) {
                             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {

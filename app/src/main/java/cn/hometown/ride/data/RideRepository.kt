@@ -91,14 +91,32 @@ class RideRepository(private val context: Context) {
     suspend fun readDemandForm(userId:Int,key:String):String = context.settings.data.first()[stringPreferencesKey("demand_form_${userId}_$key")] ?: ""
     suspend fun saveDemandForm(userId:Int,key:String,value:String) {context.settings.edit {it[stringPreferencesKey("demand_form_${userId}_$key")]=value}}
     suspend fun saveDraft(userId: Int, value: String) { context.settings.edit { it[stringPreferencesKey("journey_draft_$userId")] = value } }
-    suspend fun recentPlaces(userId: Int): List<Place> = runCatching {
-        decode<List<Place>>(gson.fromJson(context.settings.data.first()[stringPreferencesKey("recent_places_$userId")] ?: "[]", JsonElement::class.java))
+    private fun decodePlaces(value: String?): List<Place> = runCatching {
+        decode<List<Place>>(gson.fromJson(value ?: "[]", JsonElement::class.java))
     }.getOrDefault(emptyList())
+    suspend fun recentPlaces(userId: Int): List<Place> = uniquePlaces(decodePlaces(
+        context.settings.data.first()[stringPreferencesKey("recent_places_$userId")]))
     suspend fun rememberPlace(userId: Int, place: Place) {
-        val values = (listOf(place) + recentPlaces(userId)).distinctBy { "${it.title}:${it.latitude}:${it.longitude}" }.take(12)
-        context.settings.edit { it[stringPreferencesKey("recent_places_$userId")] = gson.toJson(values) }
+        val key = stringPreferencesKey("recent_places_$userId")
+        context.settings.edit { prefs -> prefs[key] = gson.toJson(uniquePlaces(listOf(place) + decodePlaces(prefs[key])).take(12)) }
     }
     suspend fun clearRecentPlaces(userId: Int) { context.settings.edit { it.remove(stringPreferencesKey("recent_places_$userId")) } }
+    private fun decodeFavorites(value: String?): List<FavoritePlace> = runCatching {
+        decode<List<FavoritePlace>>(gson.fromJson(value ?: "[]", JsonElement::class.java))
+    }.getOrDefault(emptyList())
+    suspend fun favoritePlaces(userId: Int): List<FavoritePlace> = decodeFavorites(
+        context.settings.data.first()[stringPreferencesKey("favorite_places_$userId")])
+    suspend fun saveFavoritePlace(userId: Int, place: Place, remark: String) {
+        val label = favoriteRemark(remark).trim()
+        require(label.isNotBlank())
+        val key = stringPreferencesKey("favorite_places_$userId")
+        context.settings.edit { prefs -> prefs[key] = gson.toJson(listOf(FavoritePlace(label, place)) +
+            decodeFavorites(prefs[key]).filterNot { samePlace(it.place, place) }) }
+    }
+    suspend fun deleteFavoritePlace(userId: Int, place: Place) {
+        val key = stringPreferencesKey("favorite_places_$userId")
+        context.settings.edit { prefs -> prefs[key] = gson.toJson(decodeFavorites(prefs[key]).filterNot { samePlace(it.place, place) }) }
+    }
     suspend fun mapPrivacyAccepted() = context.settings.data.first()[booleanPreferencesKey("amap_privacy_accepted")] ?: false
     suspend fun acceptMapPrivacy() {context.settings.edit {it[booleanPreferencesKey("amap_privacy_accepted")]=true}}
 

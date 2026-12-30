@@ -69,10 +69,10 @@ import cn.hometown.ride.BuildConfig
     var destination by rememberSaveable { mutableStateOf("") }
     var date by rememberSaveable { mutableStateOf(rideToday().plusDays(1).toString()) }
     var people by rememberSaveable { mutableIntStateOf(1) }
-    val roots = if (user.isAdmin) listOf("me", "notices") else listOf("home", "plans", "notices", "me")
-    val labels = if (user.isAdmin) listOf("管理", "消息") else listOf(if (user.isDriver) "找乘客" else "找车", "行程", "消息", "我的")
-    val icons = if (user.isAdmin) listOf(Icons.Outlined.ManageAccounts, Icons.Outlined.NotificationsNone)
-                else listOf(Icons.Outlined.Route, Icons.Outlined.CalendarMonth, Icons.Outlined.NotificationsNone, Icons.Outlined.PersonOutline)
+    val roots = if (user.isAdmin) listOf("me", "dialogs") else listOf("home", "plans", "dialogs", "me")
+    val labels = if (user.isAdmin) listOf("管理", "对话") else listOf(if (user.isDriver) "找乘客" else "找车", "行程", "对话", "我的")
+    val icons = if (user.isAdmin) listOf(Icons.Outlined.ManageAccounts, Icons.Outlined.ChatBubbleOutline)
+                else listOf(Icons.Outlined.Route, Icons.Outlined.CalendarMonth, Icons.Outlined.ChatBubbleOutline, Icons.Outlined.PersonOutline)
     val visited = remember { mutableStateListOf<String>() }
     LaunchedEffect(active) { if(active in roots && active !in visited)visited.add(active) }
     val back: () -> Unit = { nav.popBackStack(); Unit }
@@ -89,7 +89,7 @@ import cn.hometown.ride.BuildConfig
                     restoreState = route != nav.graph.startDestinationRoute
                     launchSingleTop = true
                 } },
-                icon = { if (route == "notices" && state.notices.any { !it.read }) BadgedBox(badge = { Badge() }) { Icon(icons[i], null) } else Icon(icons[i], null) },
+                icon = { if (route=="dialogs" && (state.notices.any {!it.read} || state.conversations.any {it.unread>0})) BadgedBox(badge = { Badge() }) { Icon(icons[i], null) } else Icon(icons[i], null) },
                 colors = NavigationBarItemDefaults.colors(indicatorColor = androidx.compose.ui.graphics.Color.Transparent),
                 label = { Text(labels[i], maxLines = 2) }) }
         }
@@ -104,6 +104,8 @@ import cn.hometown.ride.BuildConfig
                 popEnterTransition={if(initialState.destination.route in roots && targetState.destination.route in roots)EnterTransition.None else fadeIn(tween(180))},
                 popExitTransition={if(initialState.destination.route in roots && targetState.destination.route in roots)ExitTransition.None else fadeOut(tween(180))}) {
                 composable("home") {}
+                composable("dialogs") {}
+                composable("system-chat/{group}") {e->SystemConversationPage(e.arguments?.getString("group") ?: "system",state,vm,back)}
                 composable("results") { Column { PageBar("候选行程", back); DiscoveryResults(state, vm, false, origin, { origin = it }, destination, { destination = it }, date, { date = it }, open, people) } }
                 composable("drivers") { DriversScreen(state, vm, back, open) }
                 composable("driver/{id}") { e -> DriverScheduleScreen(e.arguments?.getString("id")?.toIntOrNull() ?: 0, state, vm, back) }
@@ -120,9 +122,10 @@ import cn.hometown.ride.BuildConfig
                 composable("plans") {}
                 composable("my-demands") {JourneyIndex(state,vm,open,initialTab=1,back=back)}
                 composable("demand-series/{key}") {e -> DemandSeriesPage(e.arguments?.getString("key").orEmpty(),state,vm,back,open)}
-                composable("notices") {}
+                composable("notices") {LaunchedEffect(Unit){open("dialogs")}}
                 composable("me") {}
-                composable("account") { Column { PageBar("账号", back); MeScreen(state, vm, 2, true) } }
+                composable("order-contact-settings") { OrderContactSettingsPage(state,vm,back) }
+                composable("account") { Column { PageBar("账号", back); MeScreen(state, vm, 2, true, openContact={open("order-contact-settings")}) } }
                 composable("community") { Column { PageBar("社区留言", back); MeScreen(state, vm, 0, true) } }
                 composable("admission") {
                     if(user.isPassenger) DriverAdmissionPage(user,state.busy,back) {vehicle,evidence ->
@@ -138,7 +141,9 @@ import cn.hometown.ride.BuildConfig
                 composable("profile/{id}") { e -> ProfilePage(e.arguments?.getString("id")?.toIntOrNull() ?: 0, state, vm, back) }
                 composable("trip/{id}") { e -> state.trips.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { TripDetails(it, state, vm, back, open) } ?: MissingPage(back) }
                 composable("apply/{id}") { e -> state.trips.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { TripDialog(it, state, vm, initialPeople = people, initialPickup = origin, initialDropoff = destination, close = back) } ?: MissingPage(back) }
-                composable("quote/{id}") { e -> state.demands.find {it.id==e.arguments?.getString("id")?.toIntOrNull()}?.let {d -> QuoteDialog("表达搭载意愿","${d.date}${if(d.date_flexible)" 至 ${d.date_end}" else ""} · ${d.origin} → ${d.destination}",d.people,state,state.interests.find {it.occurrence_id==d.id}?.total_price_cents,{price->vm.post("demands/${d.id}/interest",mapOf("total_price_cents" to price,"share_contact" to true),"报价与意愿已发送",back)},back) } ?: MissingPage(back) }
+                composable("chat/{id}") {e-> ChatPage(e.arguments?.getString("id")?.toIntOrNull() ?: 0,state,vm,back,open)}
+                composable("interest/{id}") { e -> state.interests.find {it.id==e.arguments?.getString("id")?.toIntOrNull()}?.let {DriverIntentDetails(it,state,vm,back,open)} ?: MissingPage(back) }
+                composable("quote/{id}") { e -> state.demands.find {it.id==e.arguments?.getString("id")?.toIntOrNull()}?.let {DriverIntentComposer(it,state,vm,back)} ?: MissingPage(back) }
                 composable("offer/{id}") { e -> state.demands.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { DemandOfferDialog(it, state, vm, back) } ?: MissingPage(back) }
                 composable("ride/{id}") { e -> state.agreements.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { AgreementDetails(it, state, vm, back, open) } ?: MissingPage(back) }
                 composable("roster/{id}") { e -> state.myTrips.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { DriverRoster(it, state, vm, back, open) } ?: MissingPage(back) }
@@ -163,7 +168,7 @@ import cn.hometown.ride.BuildConfig
                             "home" -> if(user.isDriver)DiscoveryResults(state,vm,true,origin,{origin=it},destination,{destination=it},date,{date=it},open)
                                 else JourneyComposer(state,vm,open,mapHolder=homeMap,pageActive=visible,onTaskVisibilityChanged={composerTaskOpen=it})
                             "plans" -> JourneyIndex(state,vm,open,initialTab=-1)
-                            "notices" -> NoticesScreen(state,vm)
+                            "dialogs" -> ConversationListPage(state,vm,open,visible)
                             "me" -> AccountHome(state,vm,open)
                         }
                     }
@@ -224,7 +229,7 @@ import cn.hometown.ride.BuildConfig
                         Text("${d.passenger_name} · ${d.time_window}", color = TextSecondary)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             ActionButton(onClick = { open("offer/${d.id}") }, enabled = !state.busy && state.user?.canDrive == true) { Text("选择行程承接") }
-                            TextButton(onClick = { open("quote/${d.id}") }, enabled = !state.busy && state.user?.canDrive == true) { Text("报价并表示意愿") }
+                            TextButton(onClick = { open("quote/${d.id}") }, modifier=Modifier.semantics {contentDescription="为${d.origin}到${d.destination}报价"}, enabled = !state.busy && state.user?.canDrive == true) { Text("报价并表示意愿") }
                         }
                     }; HorizontalDivider(color = Border)
                 }

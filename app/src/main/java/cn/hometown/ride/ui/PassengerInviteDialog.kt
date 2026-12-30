@@ -15,7 +15,7 @@ import cn.hometown.ride.data.*
         Text("${d.date} · ${d.time_window} · ${d.people}人")
         Text("${d.origin} → ${d.destination}")
         Text("邀请不占座，收到车主报价后再决定。")
-        Row {Checkbox(consent,{consent=it});Text("确认我的号码 ${state.user?.phone.orEmpty()}，向这位车主开放",Modifier.padding(top=12.dp))}
+        Row {Checkbox(consent,{consent=it});Text("向这位车主提供我在设置中选择的联系方式",Modifier.padding(top=12.dp))}
     }},confirmButton={TextButton(onClick={vm.post("trips/${t.id}/push-requests",mapOf("occurrence_id" to d.id,"share_contact" to true),"邀请已发送，当前不占座",close)},enabled=consent && !state.busy) {Text("发送这次邀请")}},dismissButton={TextButton(onClick=close) {Text("返回")}})
 }
 
@@ -29,7 +29,7 @@ import cn.hometown.ride.data.*
             RadioButton(selected==d.id,{selected=d.id})
             Column {Text("${d.date}${if(d.date_flexible)" 至 ${d.date_end}" else ""} · ${d.people}人");Text("${d.origin} → ${d.destination}",color=TextSecondary)}
         }}
-        Row {Checkbox(consent,{consent=it});Text("确认我的号码 ${state.user?.phone.orEmpty()}，向这位车主开放",Modifier.padding(top=12.dp))}
+        Row {Checkbox(consent,{consent=it});Text("向这位车主提供我在设置中选择的联系方式",Modifier.padding(top=12.dp))}
         Text("仅询问，不占座",color=TextSecondary)
     }},confirmButton={ActionButton(onClick={selected?.let {vm.post("drivers/$driverId/inquiries",mapOf("occurrence_id" to it,"share_contact" to true),"已询问未来安排",close)}},enabled=selected!=null && consent && !state.busy) {Text("发送询问")}},dismissButton={TextButton(onClick=close) {Text("返回")}})
 }

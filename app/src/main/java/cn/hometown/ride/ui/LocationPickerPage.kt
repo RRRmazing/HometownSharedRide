@@ -1,8 +1,10 @@
 package cn.hometown.ride.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -36,7 +38,8 @@ import kotlinx.coroutines.launch
     var keyword by rememberSaveable { mutableStateOf("") }
     var city by rememberSaveable { mutableStateOf(near?.city.orEmpty().ifBlank {vm.lastPlaceCity}) }
     var cityOpen by remember { mutableStateOf(false) }
-    var manualOpen by remember { mutableStateOf(false) }
+    var favoritesOpen by rememberSaveable { mutableStateOf(false) }
+    var favoriteTarget by remember { mutableStateOf<Place?>(null) }
     var mapOpen by remember { mutableStateOf(false) }
     var results by remember { mutableStateOf(emptyList<Place>()) }
     var recent by remember { mutableStateOf(emptyList<Place>()) }
@@ -58,6 +61,10 @@ import kotlinx.coroutines.launch
             finally { loading=false }
         }
     }
+    if(favoritesOpen) {
+        FavoritePlacesPage(vm, ::choose) { favoritesOpen=false }
+        return
+    }
     BackHandler(onBack=close)
     Surface(Modifier.fillMaxSize(), color=Canvas) {
         Column(Modifier.fillMaxSize().imePadding()) {
@@ -76,9 +83,18 @@ import kotlinx.coroutines.launch
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically) {
-                TextButton(onClick={keyboard?.hide();manualOpen=true},modifier=Modifier.weight(1f)) {Text("找不到地点？手动填写",style=MaterialTheme.typography.bodyMedium)}
-                if(allowMap)TextButton(onClick={keyboard?.hide();mapOpen=true}) {Icon(Icons.Outlined.Map,null,Modifier.size(20.dp));Spacer(Modifier.width(6.dp));Text("地图选点",style=MaterialTheme.typography.bodyMedium)}
+            Surface(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=6.dp),shape=MaterialTheme.shapes.medium,color=CardSurface) {
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                    TextButton(onClick={keyboard?.hide();favoritesOpen=true},modifier=Modifier.weight(1f).heightIn(min=56.dp)) {
+                        Icon(Icons.Outlined.BookmarkBorder,null,Modifier.size(20.dp));Spacer(Modifier.width(8.dp));Text("常用地址")
+                    }
+                    if(allowMap) {
+                        VerticalDivider(Modifier.height(24.dp))
+                        TextButton(onClick={keyboard?.hide();mapOpen=true},modifier=Modifier.weight(1f).heightIn(min=56.dp)) {
+                            Icon(Icons.Outlined.Map,null,Modifier.size(20.dp));Spacer(Modifier.width(8.dp));Text("地图选点")
+                        }
+                    }
+                }
             }
             if(loading)LinearProgressIndicator(Modifier.fillMaxWidth())
             LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(horizontal=20.dp,vertical=8.dp)) {
@@ -95,7 +111,7 @@ import kotlinx.coroutines.launch
                             TextButton(onClick={scope.launch {vm.clearRecentPlaces();recent=emptyList()}}) {Text("清空")}
                         }
                     }
-                    items(recent) { p -> PlaceResultRow(p,onClick={choose(p)}) }
+                    items(recent) { p -> PlaceResultRow(p,onLongClick={keyboard?.hide();favoriteTarget=p},onClick={choose(p)}) }
                     if(recent.isEmpty() && initial.isBlank()) item {
                         Column(Modifier.fillMaxWidth().padding(vertical=32.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)) {
                             Icon(Icons.Outlined.Search,null,Modifier.size(36.dp),tint=TextSecondary)
@@ -141,24 +157,94 @@ import kotlinx.coroutines.launch
             }
         }
     }
-    if(manualOpen) {
-        var name by rememberSaveable {mutableStateOf(keyword.ifBlank {savedPlaceTitle(initial)})}
-        var address by rememberSaveable {mutableStateOf(savedPlaceAddress(initial))}
-        AlertDialog(onDismissRequest={manualOpen=false},title={Text("填写地点")},text={Column(verticalArrangement=Arrangement.spacedBy(14.dp)) {
-            Field("地点名称或地址",name,{name=it.take(120)})
-            Field("详细地址（选填）",address,{address=it.take(140)})
-        }},confirmButton={TextButton(onClick={manual(name.trim()+if(address.isBlank())"" else "\n${address.trim()}")},enabled=name.isNotBlank()) {Text("使用此地点")}},dismissButton={TextButton(onClick={manualOpen=false}) {Text("取消")}})
+    favoriteTarget?.let { place ->
+        var remark by remember(place) { mutableStateOf("") }
+        var saving by remember { mutableStateOf(false) }
+        var saveError by remember { mutableStateOf("") }
+        AlertDialog(onDismissRequest={if(!saving)favoriteTarget=null},title={Text("设为常用地址")},text={
+            Column(verticalArrangement=Arrangement.spacedBy(16.dp)) {
+                PassengerNote(remark,maxLength=18,placeholder="填写备注") {remark=it}
+                Text(place.title,style=MaterialTheme.typography.titleMedium)
+                if(place.address.isNotBlank())Text(place.address,color=TextSecondary,style=MaterialTheme.typography.bodyMedium)
+                if(saveError.isNotBlank())Text(saveError,color=MaterialTheme.colorScheme.error)
+            }
+        },confirmButton={ActionButton(enabled=remark.isNotBlank() && !saving,onClick={
+            saving=true
+            scope.launch {
+                try {vm.saveFavoritePlace(place,remark);favoriteTarget=null}
+                catch(e:CancellationException) {throw e}
+                catch(_:Exception) {saveError="保存失败，请重试"}
+                finally {saving=false}
+            }
+        }) {Text("确认")}},dismissButton={TextButton(enabled=!saving,onClick={favoriteTarget=null}) {Text("取消")}})
     }
     if(mapOpen)MapPicker(state,vm,initial,{manual(it)}) {mapOpen=false}
 }
 
-@Composable internal fun PlaceResultRow(place: Place, selected: Boolean = false, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick=onClick).padding(vertical=16.dp),verticalAlignment=Alignment.Top,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable internal fun PlaceResultRow(place: Place, selected: Boolean = false, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().combinedClickable(onClick=onClick,onLongClick=onLongClick,onLongClickLabel=if(onLongClick!=null)"设为常用地址" else null).padding(vertical=16.dp),verticalAlignment=Alignment.Top,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
         Icon(if(selected)Icons.Outlined.CheckCircle else Icons.Outlined.LocationOn,null,Modifier.padding(top=3.dp).size(20.dp),tint=if(selected)Brand else TextSecondary)
         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) {
             Text(place.title,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Medium,color=if(selected)Brand else TextPrimary)
             if(place.address.isNotBlank())Text(place.address,style=MaterialTheme.typography.bodySmall,color=TextSecondary)
         }
         place.distanceMeters?.let { distance -> Text(if(distance<1000)"${distance.toInt()}m" else "%.1fkm".format(distance/1000),color=TextSecondary,style=MaterialTheme.typography.bodySmall,modifier=Modifier.padding(top=4.dp)) }
+    }
+}
+
+@Composable internal fun FavoritePlacesPage(vm: RideViewModel, select: (Place) -> Unit, close: () -> Unit) {
+    var favorites by remember { mutableStateOf(emptyList<FavoritePlace>()) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf("") }
+    var deleting by remember { mutableStateOf(false) }
+    var checked by remember { mutableStateOf<FavoritePlace?>(null) }
+    val scope=rememberCoroutineScope()
+    LaunchedEffect(Unit) {
+        try { favorites=vm.favoritePlaces() }
+        catch(e:CancellationException) {throw e}
+        catch(_:Exception) {error="常用地址读取失败，请返回重试"}
+        finally {loading=false}
+    }
+    BackHandler(onBack=close)
+    Surface(Modifier.fillMaxSize(),color=Canvas) {
+        Column(Modifier.fillMaxSize()) {
+            PageBar("常用地址",close)
+            if(loading)LinearProgressIndicator(Modifier.fillMaxWidth())
+            if(error.isNotBlank())Text(error,Modifier.padding(20.dp),color=MaterialTheme.colorScheme.error)
+            LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(20.dp)) {
+                if(!loading && favorites.isEmpty() && error.isBlank())item {
+                    Text("暂无常用地址，长按最近选择中的地点即可添加",Modifier.padding(vertical=24.dp),color=TextSecondary)
+                }
+                items(favorites) { favorite ->
+                    Row(Modifier.fillMaxWidth().padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                        val isChecked=checked==favorite
+                        Surface(modifier=Modifier.weight(1f).selectable(selected=isChecked,role=androidx.compose.ui.semantics.Role.Checkbox,onClick={checked=if(isChecked)null else favorite}),
+                            shape=MaterialTheme.shapes.small,color=CardSurface,
+                            border=androidx.compose.foundation.BorderStroke(1.dp,if(isChecked)Brand else Border)) {
+                            Row(Modifier.padding(end=12.dp,top=12.dp,bottom=12.dp),verticalAlignment=Alignment.CenterVertically) {
+                                Checkbox(checked=isChecked,onCheckedChange={checked=if(it)favorite else null},modifier=Modifier.semantics {contentDescription="勾选${favorite.remark}"})
+                                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                                    Text(favorite.remark,style=MaterialTheme.typography.titleMedium)
+                                    Text(favorite.place.title,style=MaterialTheme.typography.bodyLarge)
+                                    if(favorite.place.address.isNotBlank())Text(favorite.place.address,color=TextSecondary,style=MaterialTheme.typography.bodyMedium)
+                                }
+                            }
+                        }
+                        IconButton(enabled=!deleting,onClick={
+                            deleting=true
+                            scope.launch {
+                                try {vm.deleteFavoritePlace(favorite.place);favorites=vm.favoritePlaces();if(checked==favorite)checked=null;error=""}
+                                catch(e:CancellationException) {throw e}
+                                catch(_:Exception) {error="删除失败，请重试"}
+                                finally {deleting=false}
+                            }
+                        }) {Icon(Icons.Outlined.Delete,"删除${favorite.remark}",tint=Danger)}
+                    }
+                }
+            }
+            ActionButton(onClick={checked?.let {select(it.place)}},enabled=checked!=null && !deleting,
+                modifier=Modifier.fillMaxWidth().navigationBarsPadding().padding(20.dp)) {Text("使用此地址")}
+        }
     }
 }

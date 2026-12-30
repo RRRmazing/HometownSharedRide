@@ -25,7 +25,7 @@ fun quoteCents(value:String):Int? = runCatching {
         Text(description);Text("本次合计 · $people 人",fontWeight=FontWeight.SemiBold)
         Field("本次总价（元）",price,{price=it})
         Text("仅这位乘客和你可见",color=TextSecondary)
-        Row {Checkbox(consent,{consent=it});Text("确认我的联系号码 ${state.user?.phone.orEmpty()}，并向这位乘客开放",Modifier.padding(top=12.dp))}
+        Row {Checkbox(consent,{consent=it});Text("向这位乘客提供我在设置中选择的联系方式",Modifier.padding(top=12.dp))}
         Text("意愿不占座，乘客同意后才约好",color=TextSecondary)
     }},confirmButton={ActionButton(onClick={quoteCents(price)?.let(send)},enabled=!state.busy && consent && quoteCents(price)!=null) {Text("发送报价与意愿")}},dismissButton={TextButton(onClick=close) {Text("返回")}})
 }
@@ -41,12 +41,10 @@ fun quoteCents(value:String):Int? = runCatching {
             Text("查看对方号码，同时向对方开放你的号码。联系不等于约好。")
             Row {Checkbox(consent,{consent=it});Text("确认我的号码 ${state.user?.phone.orEmpty()}，同意双方开放",Modifier.padding(top=12.dp))}
         } else {
-            Text(contact!!.phone,style=MaterialTheme.typography.headlineSmall)
-            Text("可复制后尝试添加微信，对方需允许手机号搜索",color=TextSecondary)
-            TextButton(onClick={val manager=context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager;manager.setPrimaryClip(ClipData.newPlainText("联系电话",contact!!.phone));vm.message("号码已复制")}) {Text("复制号码")}
+            ContactBlock(contact!!.phone,contact!!.wechat)
         }
     }},confirmButton={if(contact==null)TextButton(onClick={vm.contact(kind,id){contact=it}},enabled=consent && !state.busy) {Text("确认开放并查看")}
-        else TextButton(onClick={dial(context,contact!!.phone)}) {Text("拨打电话")}},dismissButton={TextButton(onClick={show=false;contact=null;consent=false}) {Text("关闭")}})
+        else TextButton(onClick={show=false;contact=null}) {Text("完成")}},dismissButton={TextButton(onClick={show=false;contact=null;consent=false}) {Text("关闭")}})
 }
 
 @Composable fun InterestRow(i:Interest,state:RideState,vm:RideViewModel,open:(String)->Unit) {
@@ -56,7 +54,7 @@ fun quoteCents(value:String):Int? = runCatching {
         Text("${i.origin} → ${i.destination}",color=TextSecondary)
         if(i.stale)Text("需求已修改，请重新核对报价",color=Danger)
         if(i.status=="open")WrapRow {
-            if(i.can_inquire)InquiryAction("interest",i.id,state,vm) else Text("等待对方询问开放联系",color=TextSecondary)
+            TextButton(onClick={vm.openConversation(i.id,open)},enabled=!state.busy) {Text("进入对话")}
             if(state.user?.isDriver==true) {
                 if(!i.date_flexible && !i.stale)TextButton(onClick={open("offer/${i.occurrence_id}")}) {Text("选择行程邀请")}
                 TextButton(onClick={open("quote/${i.occurrence_id}")}) {Text("修改报价")}

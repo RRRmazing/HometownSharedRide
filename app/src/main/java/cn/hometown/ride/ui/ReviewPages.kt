@@ -44,7 +44,7 @@ import kotlinx.coroutines.launch
             if (!busy) detectHorizontalDragGestures(onDragStart={settling?.cancel()},onDragCancel={settle(expanded)},onDragEnd={settle(offset < -width*.35f)}) {change,amount ->change.consume();offset=(offset+amount).coerceIn(-width,0f)}
         }) {
             Column(Modifier.padding(16.dp), verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment=Alignment.CenterVertically) { Text("出行动态",Modifier.weight(1f),style=MaterialTheme.typography.labelLarge); if (!n.read) Tag("未读") }
+                Row(verticalAlignment=Alignment.CenterVertically) { Text(if(n.category in listOf("request","change"))"行程提醒" else "系统提醒",Modifier.weight(1f),style=MaterialTheme.typography.labelLarge); if (!n.read) Tag("未读") }
                 Text(n.text)
                 Text(displayTime(n.created_at),color=TextSecondary,style=MaterialTheme.typography.bodySmall)
             }
@@ -86,7 +86,10 @@ import kotlinx.coroutines.launch
 }
 
 @Composable fun MatchPage(d: Demand, state: RideState, vm: RideViewModel, back: () -> Unit, open: (String) -> Unit) {
-    val trips=state.trips.filter { !d.date_flexible && it.date==d.date && it.status=="open" && it.remaining>=d.people }
+    var invitedOnly by androidx.compose.runtime.saveable.rememberSaveable(d.id) {mutableStateOf(false)}
+    fun sent(t:Trip)=state.agreements.any {it.trip_id==t.id && it.occurrence_id==d.id && it.source in listOf("app","phone","passenger_push") && it.status in listOf("pending","confirmed")} || state.interests.any {it.occurrence_id==d.id && it.driver_id==t.driver_id && (it.invited_by_passenger || it.source=="passenger_inquiry")}
+    val trips=state.trips.filter { !d.date_flexible && it.date==d.date && ((it.status=="open" && it.remaining>=d.people) || sent(it)) && (!invitedOnly || sent(it)) }
+    val invitedDrivers=(state.interests.filter {it.occurrence_id==d.id && (it.invited_by_passenger || it.source=="passenger_inquiry")}.map {it.driver_id to it.driver_name} + state.agreements.filter {it.occurrence_id==d.id && it.source in listOf("app","phone","passenger_push") && it.status in listOf("pending","confirmed")}.map {it.driver_id to it.driver_name}).distinctBy {it.first}.filter {driver->trips.none {it.driver_id==driver.first}}
     var invite by remember {mutableStateOf<Trip?>(null)}
     Column(Modifier.fillMaxSize()) {
         PageBar("可邀请的行程",back,containerColor=FixedAreaSurface)
@@ -96,14 +99,24 @@ import kotlinx.coroutines.launch
                 Text(if(d.date_flexible)"日期待定，可先询问车主未来安排" else "同日候选行程，具体路线请与车主核对",color=TextSecondary)
             }
         }
+        Row(Modifier.fillMaxWidth().padding(horizontal=RideSpace.page),verticalAlignment=Alignment.CenterVertically) {Checkbox(invitedOnly,{invitedOnly=it});Text("仅查看已邀请")}
         LazyColumn(Modifier.weight(1f).fillMaxWidth().clipToBounds().background(CardSurface),contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
-            if (trips.isEmpty()) item { EmptyState(if(d.date_flexible)"先收集意向，确定日期后再约好" else "暂无同日且余座足够的行程，可查看车主未来计划") }
+            if (trips.isEmpty() && invitedDrivers.isEmpty()) item { EmptyState(if(d.date_flexible)"先收集意向，确定日期后再约好" else "暂无同日且余座足够的行程，可查看车主未来计划") }
+            items(invitedDrivers,key={"invited-driver-${it.first}"}) {driver ->
+                Column(verticalArrangement=Arrangement.spacedBy(RideSpace.small)) {
+                    Row {Text(driver.second,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium);Text("已发送邀请",color=Brand)}
+                    val intent=state.interests.find {it.occurrence_id==d.id && it.driver_id==driver.first}
+                    if(intent?.total_price_cents!=null)Text("车主报价 ${priceText(intent.total_price_cents)}",color=Brand)
+                    TextButton(onClick={open("driver/${driver.first}")}) {Text("查看车主计划")}
+                    HorizontalDivider(color=Border)
+                }
+            }
             items(trips,key={it.id}) { t -> Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 Text("${t.time_window} · 余 ${t.remaining} 座",style=MaterialTheme.typography.titleMedium)
                 RouteLine(t.origin,t.destination)
                 TextButton(onClick={open("profile/${t.driver_id}")}) {Text(t.driver_name)}
-                val sent=state.agreements.any {it.trip_id==t.id && it.occurrence_id==d.id && it.status in listOf("pending","confirmed")}
-                ActionButton(onClick={invite=t},enabled=!state.busy && !sent && d.status=="open") {Text(if (sent) "已邀请" else "邀请车主接我")}
+                val sent=sent(t)
+                ActionButton(onClick={invite=t},enabled=!state.busy && !sent && d.status=="open") {Text(if (sent) "已发送邀请" else "邀请车主接我")}
                 HorizontalDivider(color=Border)
             } }
         }
