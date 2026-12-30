@@ -340,3 +340,12 @@
 - 原手机设置文件SHA256仍为96c8a4176d4035a2f497eda55a4181862e282d990ea84b69e8c10d4d36dfa190，与交接记录一致。原主包及账号保留；本轮仅覆盖安装测试包。
 - 语音边界：用户选择中文合成示例代替手机采音，并明确允许创建1个私有普通话合成声音。Sound语音生成成功，但原始WAV和DAT均保存失败；按工具文件规则停止恢复，未更换生成器，未将未落地/未试听结果当成可用演示素材。恢复信息留在忽略目录.runtime/handoff-speech-receipt.json，不含下载签名URL。真机音频上传/接收/播放尚未完成；未打开真机麦克风。
 - 原“补充接人安排”“完成乘车”入口是否下线仍待用户产品决定，本轮未擅自删除或扩展。后台厂商推送仍未配置。
+
+## 2026-12-30 服务端与手机历史展示统一
+
+- 用户指出不能仅依赖手机映射。核查确认：原后端新写入事件已为中文，但历史GET接口仍原样返回内部种子标记和旧文案。
+- 已补齐backend/app/history_text.py，历史接口先在服务端过滤内部标记、统一旧文案。保留数据库原始审计记录，不改订单、座位、账号或设置；手机原兼容映射保留，现行云端返回即为最终展示文案。
+- 服务端历史/权限/移除专项3项通过（4.25秒，artifacts/history-server-alignment-tests.log）；既有PostgreSQL并发专项1项通过（2秒，artifacts/history-alignment-concurrency.log）。使用专用test_claude_order_20261230库，未对云库执行pytest。
+- 已部署0d00d4a；发布前只读备份.runtime/cloud-before-history-alignment-20261230-165228.json。公网历史接口实测只返回“车主接单”“车主转移订单给新车主”，不返回seed_order_contact标记。发布前后逐表业务快照一致、原始审计保留（.runtime/history-alignment-verification.json）。
+- 真机PhysicalHistoryApiParityTest直接公网读取同一历史接口，再检查实际页面两条文案及内部标记不出现，测试通过（artifacts/history-phone-parity.log）。不使用USB代理，不改手机网络设置，不写业务或设置。本轮无需变更主APK，原安装包保留，仅更新测试包。
+- 中文合成音频保存阻塞仍未解除，不将音频端到端真机验证记为通过。
