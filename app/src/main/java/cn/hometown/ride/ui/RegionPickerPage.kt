@@ -1,6 +1,7 @@
 package cn.hometown.ride.ui
 
 import android.content.Context
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -69,13 +70,15 @@ fun rememberRegion(context: Context, userId: Int, region: String) {
     var province by remember { mutableStateOf<RegionProvince?>(null) }
     var city by remember { mutableStateOf<RegionCity?>(null) }
     fun pick(value: String) { rememberRegion(context, userId, value); onSelect(value); close() }
+    val stepBack: () -> Unit = { when { city != null -> city = null; province != null -> province = null; else -> close() } }
+    BackHandler(onBack = stepBack)
     Surface(Modifier.fillMaxSize(), color = Canvas) {
         Column(Modifier.fillMaxSize()) {
             PageBar(when {
                 city != null -> "选择区域 · ${province!!.name}" + if (city!!.name == "市辖区" || city!!.name == "县") "" else " · ${city!!.name}"
                 province != null -> "选择城市 · ${province!!.name}"
                 else -> title
-            }, { when { city != null -> city = null; province != null -> province = null; else -> close() } })
+            }, stepBack)
             if (province == null) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = RideSpace.page, vertical = RideSpace.small), verticalArrangement = Arrangement.spacedBy(RideSpace.small)) {
                     if (recent.isNotEmpty()) {
