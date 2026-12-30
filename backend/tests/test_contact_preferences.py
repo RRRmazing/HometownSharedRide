@@ -14,6 +14,10 @@ def test_contact_preferences_and_private_list_removal(setup):
     result=next(x for x in c.get('/agreements',headers=h[1]).json() if x['id']==aid)
     assert result['contact_phone']=='' and result['contact_wechat']=='driver_wechat'
     assert c.delete(f'/agreements/{aid}/list-entry',headers=h[2]).status_code==404
+    assert c.delete(f'/agreements/{aid}/list-entry',headers=h[1]).status_code==400
+    assert aid not in c.get('/me',headers=h[1]).json()['hidden_orders']
+    with s['factory']() as db:
+        row=db.get(Agreement,aid); row.date='2020-01-01'; row.time_window='14:00—16:00'; db.commit()
     assert c.delete(f'/agreements/{aid}/list-entry',headers=h[1]).status_code==200
     assert aid in c.get('/me',headers=h[1]).json()['hidden_orders']
     assert aid not in c.get('/me',headers=h[3]).json()['hidden_orders']

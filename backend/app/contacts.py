@@ -1,4 +1,6 @@
 """Contact release is scoped to one relationship, never public profile data."""
+import re
+from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
@@ -7,6 +9,25 @@ from .models import User, Interest, Occurrence, Agreement, Trip, ContactGrant, n
 from .security import current_user
 from .schemas import ContactConsent
 from .services import get, today
+
+CHINA_TIME = timezone(timedelta(hours=8))
+
+
+def order_expired(item, trip=None, current=None):
+    """Same rule as the client card: exact pickup time wins, otherwise the window end."""
+    current = current or datetime.now(CHINA_TIME)
+    window = item.time_window or (trip.time_window if trip else '') or ''
+    raw = item.pickup_time or window
+    times = re.findall(r'\d{1,2}:\d{2}', raw)
+    day_text = item.date or (trip.date if trip else '') or ''
+    try:
+        day = datetime.strptime(day_text, '%Y-%m-%d').date()
+        clock = datetime.strptime(times[-1].zfill(5), '%H:%M').time() if times else None
+    except ValueError:
+        return False
+    if clock is None:
+        return current.date() > day
+    return current > datetime.combine(day, clock, tzinfo=CHINA_TIME)
 
 router = APIRouter()
 
@@ -95,6 +116,8 @@ def hide_order(record_id: int, u: User = Depends(current_user), db: Session = De
     trip = get(db, Trip, item.trip_id)
     if u.id not in (item.passenger_id, trip.driver_id):
         raise HTTPException(404, '订单不存在')
+    if not order_expired(item, trip):
+        raise HTTPException(400, '仍在有效期内的订单不能移除记录')
     db.execute(select(User).where(User.id == u.id).with_for_update())
     db.refresh(u)
     u.hidden_orders = list(set(u.hidden_orders or []) | {record_id})
