@@ -19,18 +19,16 @@ import java.time.LocalDate
     var name by rememberSaveable { mutableStateOf("") }
     var phone by rememberSaveable { mutableStateOf("") }
     var people by rememberSaveable { mutableStateOf("1") }
-    var pickup by rememberSaveable { mutableStateOf("") }
-    var dropoff by rememberSaveable { mutableStateOf("") }
-    TaskPage(onDismissRequest = close, title = { Text("补记电话 / 微信约车") }, text = {
+    var note by rememberSaveable { mutableStateOf("") }
+    TaskPage(onDismissRequest = close, title = { Text("手动添加乘客") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("你已答应载对方，登记后立即计入座位。手机号用于关联已有申请，同一乘客不会重复扣座。", color = TextSecondary)
+            Text("电话或微信约好的乘客可直接登记，登记后立即计入座位。手机号选填：填写后会自动关联已有申请，避免重复扣座。", color = TextSecondary)
             Field("乘客称呼", name, { name = it })
-            Field("乘客手机号", phone, { phone = it.take(11) }, numeric = true)
             Field("乘坐人数", people, { people = it }, numeric = true)
-            Field("上车地点（可后补）", pickup, { pickup = it })
-            Field("下车地点（可后补）", dropoff, { dropoff = it })
+            Field("备注（选填，只给自己记）", note, { note = it.take(200) }, lines = 2)
+            Field("乘客手机号（选填）", phone, { phone = it.filter { c -> c.isDigit() }.take(11) }, numeric = true)
         }
-    }, confirmButton = { ActionButton(onClick = { vm.post("trips/${trip.id}/offline", mapOf("name" to name, "phone" to phone, "people" to people.toInt(), "pickup" to pickup, "dropoff" to dropoff), "已登记，座位与乘客名单已更新", close) }, enabled = !state.busy && name.isNotBlank() && phone.length == 11 && people.toIntOrNull() in 1..7) { Text("登记已约好") } }, dismissButton = { TextButton(onClick = close) { Text("返回") } })
+    }, confirmButton = { ActionButton(onClick = { vm.post("trips/${trip.id}/offline", mapOf("name" to name.trim(), "phone" to phone, "people" to people.toInt(), "note" to note.trim()), "已登记，座位与乘客名单已更新", close) }, enabled = !state.busy && name.isNotBlank() && (phone.isBlank() || phone.length == 11) && people.toIntOrNull() in 1..7) { Text("登记已约好") } }, dismissButton = { TextButton(onClick = close) { Text("返回") } })
 }
 
 @Composable fun ArrangementDialog(a: Agreement, state: RideState, vm: RideViewModel, close: () -> Unit) {

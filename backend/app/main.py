@@ -137,8 +137,16 @@ def unfavorite_driver(driver_id: int, u: User = Depends(current_user), db: Sessi
 @app.get("/users/{user_id}")
 def profile(user_id: int, u: User = Depends(current_user), db: Session = Depends(session)):
     target = get(db, User, user_id)
-    vouches = db.scalars(select(Vouch).where(Vouch.target_id == user_id)).all()
-    return {**user_view(target, target.id == u.id or u.role == "admin"), "contact_phone": "", "vouches": [{"name": get(db, User, v.source_id).name, "note": v.note} for v in vouches]}
+    rows = db.scalars(select(Vouch).where(Vouch.status == "accepted", or_(Vouch.target_id == user_id, Vouch.source_id == user_id)).order_by(Vouch.id)).all()
+    vouches=[]; seen=set()
+    for v in rows:
+        other_id = v.source_id if v.target_id == user_id else v.target_id
+        other = db.get(User, other_id)
+        if other is None or other_id in seen: continue
+        if v.source_id == user_id and not (other.role == "driver" and other.driver_status == "approved"): continue
+        seen.add(other_id)
+        vouches.append({"id": other.id, "name": other.name, "note": v.note})
+    return {**user_view(target, target.id == u.id or u.role == "admin"), "contact_phone": "", "vouches": vouches}
 
 
 @app.post("/drivers/apply")
@@ -219,10 +227,76 @@ def candidates(u: User = Depends(current_user), db: Session = Depends(session)):
 def vouch(user_id: int, body: TextBody, u: User = Depends(current_user), db: Session = Depends(session)):
     driver(u)
     target = get(db, User, user_id)
-    if target.id == u.id or target.driver_status != "pending":
-        raise HTTPException(400, "只能为其他待审核车主提供认识依据")
-    if not db.scalar(select(Vouch).where(Vouch.source_id == u.id, Vouch.target_id == user_id)):
-        db.add(Vouch(source_id=u.id, target_id=user_id, note=body.text[:200]))
+    if target.id == u.id:
+        raise HTTPException(400, "不能为自己提供认识依据")
+    if target.driver_status == "pending":
+        if not db.scalar(select(Vouch).where(Vouch.source_id == u.id, Vouch.target_id == user_id)):
+            db.add(Vouch(source_id=u.id, target_id=user_id, note=body.text[:200], status="accepted"))
+        db.commit()
+        return {"ok": True, "status": "accepted"}
+    if target.role != "driver" or target.driver_status != "approved" or target.blocked:
+        raise HTTPException(400, "只能申请认识已通过准入的其他车主")
+    reverse = db.scalar(select(Vouch).where(Vouch.status == "accepted", or_(
+        (Vouch.source_id == u.id) & (Vouch.target_id == user_id),
+        (Vouch.source_id == user_id) & (Vouch.target_id == u.id))))
+    if reverse:
+        raise HTTPException(409, "你们已经是熟人")
+    existing = db.scalar(select(Vouch).where(Vouch.source_id == u.id, Vouch.target_id == user_id))
+    if existing:
+        if existing.status == "pending":
+            raise HTTPException(409, "已发送过申请，等待对方处理")
+        existing.status = "pending"; existing.note = body.text[:200]
+    else:
+        db.add(Vouch(source_id=u.id, target_id=user_id, note=body.text[:200], status="pending"))
+    notify(db, target.id, f"{u.name} 想与你进行熟人认证，请在“我的→系统消息”中同意或拒绝。", "other")
+    db.commit()
+    return {"ok": True, "status": "pending"}
+
+
+@app.get("/vouches/pending")
+def pending_vouches(u: User = Depends(current_user), db: Session = Depends(session)):
+    rows = db.scalars(select(Vouch).where(Vouch.target_id == u.id, Vouch.status == "pending").order_by(Vouch.id.desc())).all()
+    return [{"id": v.id, "source_id": v.source_id, "source_name": get(db, User, v.source_id).name, "note": v.note} for v in rows]
+
+
+@app.get("/vouches/acquaintances")
+def acquaintances(u: User = Depends(current_user), db: Session = Depends(session)):
+    result = []
+    for v in db.scalars(select(Vouch).where(or_(Vouch.source_id == u.id, Vouch.target_id == u.id)).order_by(Vouch.id.desc())).all():
+        other_id = v.target_id if v.source_id == u.id else v.source_id
+        other = db.get(User, other_id)
+        if other is None or other.role != "driver" or other.driver_status != "approved": continue
+        if v.status == "accepted":
+            result.append({"id": v.id, "user_id": other.id, "name": other.name, "vehicle": other.vehicle, "note": v.note, "status": "accepted"})
+        elif v.status == "pending" and v.source_id == u.id:
+            result.append({"id": v.id, "user_id": other.id, "name": other.name, "vehicle": other.vehicle, "note": v.note, "status": "sent"})
+        elif v.status == "pending" and v.target_id == u.id:
+            result.append({"id": v.id, "user_id": other.id, "name": other.name, "vehicle": other.vehicle, "note": v.note, "status": "incoming"})
+    return result
+
+
+@app.post("/vouches/{vouch_id}/accept")
+def accept_vouch(vouch_id: int, u: User = Depends(current_user), db: Session = Depends(session)):
+    v = get(db, Vouch, vouch_id)
+    if v.target_id != u.id:
+        raise HTTPException(404, "熟人认证申请不存在")
+    changed = db.execute(update(Vouch).where(Vouch.id == v.id, Vouch.status == "pending").values(status="accepted"))
+    if changed.rowcount != 1:
+        raise HTTPException(409, "申请已处理")
+    notify(db, v.source_id, f"{u.name} 已同意你的熟人认证申请。", "other")
+    db.commit()
+    return {"ok": True}
+
+
+@app.post("/vouches/{vouch_id}/reject")
+def reject_vouch(vouch_id: int, u: User = Depends(current_user), db: Session = Depends(session)):
+    v = get(db, Vouch, vouch_id)
+    if v.target_id != u.id:
+        raise HTTPException(404, "熟人认证申请不存在")
+    changed = db.execute(update(Vouch).where(Vouch.id == v.id, Vouch.status == "pending").values(status="rejected"))
+    if changed.rowcount != 1:
+        raise HTTPException(409, "申请已处理")
+    notify(db, v.source_id, f"{u.name} 未接受你的熟人认证申请。", "other")
     db.commit()
     return {"ok": True}
 
@@ -244,12 +318,36 @@ def trips(date: str = "", origin: str = "", destination: str = "", mine: bool = 
     return [trip_view(db, x) for x in db.scalars(q.order_by(Trip.date, Trip.id))]
 
 
+def validate_return_trip(db, driver_id: int, body: TripCreate, exclude_id: int | None = None):
+    if body.return_of_id is None:
+        return None
+    target = get(db, Trip, body.return_of_id)
+    if target.driver_id != driver_id or target.return_of_id is not None or target.status == "cancelled":
+        raise HTTPException(409, "回程行程不合适")
+    if str(body.date) < target.date:
+        raise HTTPException(409, "回程日期不能早于去程日期")
+    if body.origin != target.destination or body.destination != target.origin:
+        raise HTTPException(409, "回程起终点需与去程互换")
+    duplicate = db.scalar(select(Trip.id).where(Trip.return_of_id == target.id, Trip.id != (exclude_id or 0)).limit(1))
+    if duplicate:
+        raise HTTPException(409, "这趟去程已有回程")
+    return target
+
+
 @app.post("/trips", status_code=201)
 def create_trip(body: TripCreate, u: User = Depends(current_user), db: Session = Depends(session)):
     driver(u)
     future(body.date)
-    t = Trip(driver_id=u.id, **{**body.model_dump(), "date": str(body.date)})
+    target = validate_return_trip(db, u.id, body)
+    t = Trip(driver_id=u.id, **{**body.model_dump(exclude={"return_of_id"}), "date": str(body.date), "return_of_id": body.return_of_id})
     db.add(t)
+    db.flush()
+    if target is not None:
+        if not target.group_id:
+            target.group_id = target.id
+        t.group_id = target.group_id or target.id
+    else:
+        t.group_id = t.id
     db.commit()
     return trip_view(db, t)
 
@@ -270,6 +368,10 @@ def update_trip(trip_id: int, body: TripUpdate, u: User = Depends(current_user),
         raise HTTPException(409, "已有完成记录的行程不能编辑")
     material_changed = (str(body.date) != t.date or body.time_window != t.time_window
                         or body.origin != t.origin or body.destination != t.destination)
+    if material_changed:
+        linked_return = db.scalar(select(Trip.id).where(Trip.return_of_id == t.id, Trip.id != t.id).limit(1))
+        if t.return_of_id is not None or linked_return is not None:
+            raise HTTPException(409, "这趟行程已与去程或回程关联，请先处理关联行程后再修改日期、时间或路线")
     if material_changed and any(a.status in ("pending", "confirmed") for a in agreements):
         raise HTTPException(409, "已有待确认或已确认的约定，请先处理乘客名单后再修改日期、时间或路线")
     if body.capacity < t.reserved:
@@ -295,11 +397,22 @@ def create_trips_batch(body: TripBatchCreate, u: User = Depends(current_user), d
         if identity in seen:
             raise HTTPException(400, "批量行程中有重复行程，请核对日期和方向")
         seen.add(identity)
+        validate_return_trip(db, u.id, item)
     created = []
     for item in body.items:
-        t = Trip(driver_id=u.id, **{**item.model_dump(), "date": str(item.date)})
+        t = Trip(driver_id=u.id, **{**item.model_dump(exclude={"return_of_id"}), "date": str(item.date), "return_of_id": item.return_of_id})
         db.add(t)
         created.append(t)
+    db.flush()
+    first_id = created[0].id
+    for t in created:
+        if t.return_of_id is None:
+            t.group_id = first_id
+        else:
+            target = get(db, Trip, t.return_of_id)
+            if not target.group_id:
+                target.group_id = target.id
+            t.group_id = target.group_id or target.id
     db.commit()
     return [trip_view(db, t) for t in created]
 
@@ -324,6 +437,11 @@ def trip_status(trip_id: int, status: str, u: User = Depends(current_user), db: 
     require_trip_owner(t, u)
     if t.status == "cancelled":
         raise HTTPException(409, "已取消的行程不能重新开放")
+    if status == "cancelled":
+        # Keep the other leg of a linked round trip untouched but independent: only remove the link.
+        if t.return_of_id is not None:
+            t.return_of_id = None
+        db.execute(update(Trip).where(Trip.return_of_id == t.id).values(return_of_id=None))
     # Lock trip against concurrent confirms before cancelling its agreements.
     db.execute(update(Trip).where(Trip.id == t.id).values(status=status, updated_at=now()))
     if status == "cancelled":
@@ -708,6 +826,7 @@ def quote_application(agreement_id: int, body: InterestQuote, u: User = Depends(
     a.total_price_cents = body.total_price_cents
     a.contact_shared = True
     a.source = 'driver_offer'
+    a.driver_ignored = False
     a.updated_at = now()
     notify(db, a.passenger_id, f'{u.name} 已给出本次总报价，请查看并决定是否乘坐。', 'request')
     db.commit()
@@ -749,7 +868,7 @@ def offline(trip_id: int, body: Offline, u: User = Depends(current_user), db: Se
     t = get(db, Trip, trip_id)
     require_trip_owner(t, u)
     future(t.date)
-    passenger = db.scalar(select(User).where(User.phone == body.phone))
+    passenger = db.scalar(select(User).where(User.phone == body.phone)) if body.phone else None
     if passenger:
         lock_account(db, passenger)
         if passenger.role != "passenger":
@@ -782,7 +901,7 @@ def offline(trip_id: int, body: Offline, u: User = Depends(current_user), db: Se
                 confirm(db, a.id, u)
             db.commit()
             return agreement_view(db, a, u)
-    existing = db.scalar(select(Agreement).where(Agreement.trip_id == t.id, Agreement.guest_phone == body.phone, Agreement.status == "confirmed"))
+    existing = db.scalar(select(Agreement).where(Agreement.trip_id == t.id, Agreement.guest_phone == body.phone, Agreement.guest_name == body.name, Agreement.status == "confirmed")) if not body.phone else db.scalar(select(Agreement).where(Agreement.trip_id == t.id, Agreement.guest_phone == body.phone, Agreement.status == "confirmed"))
     if existing:
         if existing.people != body.people:
             raise HTTPException(409, "已登记此乘客，人数不同请先取消原记录")
@@ -793,7 +912,7 @@ def offline(trip_id: int, body: Offline, u: User = Depends(current_user), db: Se
             occurrence = candidates[0]
             if occurrence.people != body.people:
                 raise HTTPException(409, "人数与已有需求不一致")
-    a = Agreement(trip_id=t.id, occurrence_id=occurrence.id if occurrence else None, passenger_id=passenger.id if passenger else None, guest_name=body.name, guest_phone=body.phone, people=body.people, source="phone", ride_mode=occurrence.ride_mode if occurrence else "carpool", pickup=body.pickup, dropoff=body.dropoff, date=t.date, time_window=t.time_window, origin=t.origin, destination=t.destination)
+    a = Agreement(trip_id=t.id, occurrence_id=occurrence.id if occurrence else None, passenger_id=passenger.id if passenger else None, guest_name=body.name, guest_phone=body.phone, people=body.people, source="phone", ride_mode=occurrence.ride_mode if occurrence else "carpool", pickup=body.pickup, dropoff=body.dropoff, note=body.note.strip(), date=t.date, time_window=t.time_window, origin=t.origin, destination=t.destination)
     db.add(a)
     db.flush()
     confirm(db, a.id, u)
@@ -833,6 +952,19 @@ def reject(agreement_id: int, u: User = Depends(current_user), db: Session = Dep
         notify(db, get(db, Trip, a.trip_id).driver_id, "乘客未接受本次承接邀请，未计入座位。", "change")
     else:
         notify(db, a.passenger_id, "车主未能承接本次申请，请继续寻找合适的行程。", "change")
+    db.commit()
+    return {"ok": True}
+
+
+@app.post("/agreements/{agreement_id}/ignore")
+def ignore_request(agreement_id: int, u: User = Depends(current_user), db: Session = Depends(session)):
+    a = get(db, Agreement, agreement_id)
+    require_trip_owner(get(db, Trip, a.trip_id), u)
+    if a.source == "driver_offer":
+        raise HTTPException(409, "自己发出的意向不能忽略")
+    changed = db.execute(update(Agreement).where(Agreement.id == a.id, Agreement.status == "pending", Agreement.source != "driver_offer").values(driver_ignored=True, updated_at=now()))
+    if changed.rowcount != 1:
+        raise HTTPException(409, "申请已处理")
     db.commit()
     return {"ok": True}
 
@@ -945,7 +1077,7 @@ def process_transfer(transfer_id: int, action: str, u: User = Depends(current_us
         if a.occurrence_id and not visible(get(db, Occurrence, a.occurrence_id), u):
             raise HTTPException(403, "接替车主不在该需求可见范围，请乘客先另行安排")
         notify(db, a.passenger_id, f"{target.date} 承接车主变更为 {u.name}，请查看新的联系方式。{tr.note}", "change")
-        audit(db, u, a, "车主转移订单给新车主")
+        audit(db, get(db, User, old.driver_id), a, f"车主转移订单给新车主#{u.id}")
         from .order_messages import event
         event(db,a,'handover_accepted',f"订单已移交给【{u.name}】，请及时联系新车主。",old.driver_id,driver_id=old.driver_id,transfer_id=tr.id)
         event(db,a,'handover_received','已接替这次订单，请及时与乘客联系。',u.id,transfer_id=tr.id)
@@ -1009,7 +1141,7 @@ def post(body: TextBody, u: User = Depends(current_user), db: Session = Depends(
 @app.get("/admin/users")
 def admin_users(u: User = Depends(current_user), db: Session = Depends(session)):
     admin(u)
-    return [{**user_view(x, True), "vouch_count": len(db.scalars(select(Vouch).join(User, Vouch.source_id == User.id).where(Vouch.target_id == x.id, User.blocked == False, User.role == "driver", User.driver_status == "approved")).all())} for x in db.scalars(select(User).order_by(User.id))]
+    return [{**user_view(x, True), "vouch_count": len(db.scalars(select(Vouch).join(User, Vouch.source_id == User.id).where(Vouch.target_id == x.id, Vouch.status == "accepted", User.blocked == False, User.role == "driver", User.driver_status == "approved")).all())} for x in db.scalars(select(User).order_by(User.id))]
 
 
 @app.post("/admin/users/{user_id}/{action}")
@@ -1023,7 +1155,7 @@ def admin_user(user_id: int, action: str, u: User = Depends(current_user), db: S
         passenger(target)
         if target.driver_status != "pending":
             raise HTTPException(409, "没有待审核申请")
-        count = len(db.scalars(select(Vouch).join(User, Vouch.source_id == User.id).where(Vouch.target_id == target.id, User.blocked == False, User.role == "driver", User.driver_status == "approved")).all())
+        count = len(db.scalars(select(Vouch).join(User, Vouch.source_id == User.id).where(Vouch.target_id == target.id, Vouch.status == "accepted", User.blocked == False, User.role == "driver", User.driver_status == "approved")).all())
         if count < int(os.getenv("MIN_DRIVER_VOUCHES", "2")):
             raise HTTPException(409, "认识依据不足，尚不能通过准入")
         outstanding = db.scalar(select(Occurrence.id).where(Occurrence.owner_id == target.id, Occurrence.status.in_(["open", "matched"])).limit(1))
@@ -1059,14 +1191,24 @@ def history(agreement_id: int, u: User = Depends(current_user), db: Session = De
     a = get(db, Agreement, agreement_id)
     t = get(db, Trip, a.trip_id)
     if u.id not in (t.driver_id, a.passenger_id) and u.role != "admin":
-        raise HTTPException(403, "无权查看约定历史")
-    from .history_text import history_text
-    rows=[]
+        former = db.scalar(select(Audit.id).where(Audit.agreement_id == a.id, Audit.actor_id == u.id).limit(1))
+        if not former:
+            raise HTTPException(403, "无权查看约定历史")
+    from .history_text import history_text, transfer_target_id
+    rows=[]; last_confirm_driver=None
     for event in db.scalars(select(Audit).where(Audit.agreement_id==a.id).order_by(Audit.id)):
-        label=history_text(event.action)
+        actor_id=event.actor_id; target_id=transfer_target_id(event.action); target_name=None
+        if target_id is not None:
+            target=db.get(User,target_id); target_name=target.name if target else None
+        elif event.action=='车主转移订单给新车主' and last_confirm_driver and last_confirm_driver!=event.actor_id:
+            # Legacy transfers stored the accepting (new) driver as actor; attribute the handover to the previous driver.
+            actor_id=last_confirm_driver
+            target=db.get(User,event.actor_id); target_name=target.name if target else None
+        if event.action in ('车主接单','车主接单，乘客确认','确认乘车，计入座位'): last_confirm_driver=event.actor_id
+        label=history_text(event.action,target_name)
         if label is None:continue
-        actor=db.get(User,event.actor_id)
-        name='我' if event.actor_id==u.id else actor.name if actor else '原用户'
+        actor=db.get(User,actor_id)
+        name='我' if actor_id==u.id else actor.name if actor else '原用户'
         for prefix in ('车主','乘客'):
             if label.startswith(prefix):label=label[len(prefix):];break
         rows.append({"action":f"【{name}】{label}","created_at":event.created_at})

@@ -22,5 +22,7 @@ class AgreementHistoryTextTest {
         assertEquals("乘客取消订单", agreementHistoryText("乘客取消本次需求"))
         assertEquals("乘客取消订单", agreementHistoryText("乘客删除出行需求"))
         assertEquals("车主转移订单给新车主", agreementHistoryText("接替车主，原行程 3，新行程 8"))
+        assertEquals("【车主甲】接单", agreementHistoryText("【车主甲】接单"))
+        assertEquals("【车主甲】转移订单给【车主乙】", agreementHistoryText("【车主甲】转移订单给【车主乙】"))
     }
 }

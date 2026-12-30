@@ -174,10 +174,10 @@ private fun shortLabel(label: String) = when (label) {
             val schedule = trips.filter { it.driver_id == user.id }
             if (schedule.isEmpty()) Text("暂无公开行程", color = TextSecondary)
             schedule.take(8).forEach { Text("${it.date} · ${it.time_window}\n${it.origin} → ${it.destination} · 余 ${it.remaining} 座", style = MaterialTheme.typography.bodySmall) }
-            Text("熟人认识依据", fontWeight = FontWeight.Bold)
+            Text("认识的车主（${user.vouches.size} 位）", fontWeight = FontWeight.Bold)
             if (user.vouches.isEmpty()) Text("暂无公开认识记录", color = TextSecondary)
             user.vouches.forEach { Text("${it.name}：${it.note}") }
-            Text("认识依据表示熟人关系，车辆准入由管理员审核。", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+            Text("熟人认证在已通过准入的车主之间互相确认，车辆准入由管理员审核。", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
         }
     }, confirmButton = { TextButton(onClick = onDismiss) { Text("关闭") } })
 }

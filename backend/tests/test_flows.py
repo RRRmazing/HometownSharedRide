@@ -193,3 +193,82 @@ def test_arrangement_update_notifies_without_new_confirmation(setup):
     with s["factory"]() as db:
         assert db.get(Trip, t).reserved == 1
     assert any("14:30" in x["text"] for x in c.get("/notices", headers=h[1]).json())
+
+
+def test_driver_silently_ignores_request_and_quote_clears_it(setup):
+    s = setup; c, h = s["client"], s["headers"]
+    t = trip(s); o = demand(s)[0]["id"]; a = apply(s, t, o)
+    passenger_notices = len(c.get("/notices", headers=h[1]).json())
+    driver_notices = len(c.get("/notices", headers=h[3]).json())
+    assert c.post(f"/agreements/{a}/ignore", headers=h[1]).status_code == 403
+    assert c.post(f"/agreements/{a}/ignore", headers=h[4]).status_code == 403
+    r = c.post(f"/agreements/{a}/ignore", headers=h[3])
+    assert r.status_code == 200, r.text
+    driver_row = next(x for x in c.get("/agreements", headers=h[3]).json() if x["id"] == a)
+    assert driver_row["status"] == "pending" and driver_row["driver_ignored"] is True
+    assert len(c.get("/notices", headers=h[1]).json()) == passenger_notices
+    assert len(c.get("/notices", headers=h[3]).json()) == driver_notices
+    passenger_row = next(x for x in c.get("/agreements", headers=h[1]).json() if x["id"] == a)
+    assert passenger_row["status"] == "pending"
+    r = c.put(f"/agreements/{a}/quote", headers=h[3], json={"total_price_cents": 12000, "share_contact": True})
+    assert r.status_code == 200, r.text
+    assert r.json()["source"] == "driver_offer" and r.json()["driver_ignored"] is False
+
+
+def test_offline_guest_without_phone_and_note_updates_seats(setup):
+    s = setup; c, h = s["client"], s["headers"]
+    t = trip(s)
+    r = c.post(f"/trips/{t}/offline", headers=h[3], json={"name": "村口老王", "people": 2, "note": "在镇口上车"})
+    assert r.status_code == 200, r.text
+    row = r.json()
+    assert row["status"] == "confirmed" and row["note"] == "在镇口上车" and row["passenger_name"] == "村口老王"
+    trip_row = next(x for x in c.get("/trips?mine=true", headers=h[3]).json() if x["id"] == t)
+    assert trip_row["reserved"] == 2 and trip_row["remaining"] == 1
+    again = c.post(f"/trips/{t}/offline", headers=h[3], json={"name": "村口老王", "people": 2, "note": "在镇口上车"})
+    assert again.status_code == 409 or again.json()["id"] == row["id"]
+    assert next(x for x in c.get("/trips?mine=true", headers=h[3]).json() if x["id"] == t)["reserved"] == 2
+    assert c.post(f"/trips/{t}/offline", headers=h[3], json={"name": "坏人", "people": 1, "phone": "123"}).status_code == 422
+
+
+def test_trip_batch_return_link_and_validation(setup):
+    s = setup; c, h = s["client"], s["headers"]
+    day = s["date"]
+    r = c.post("/trips/batch", headers=h[3], json={"items": [
+        {"date": day, "time_window": "09:00—11:00", "origin": "广东省 · 河源市 · 东源县", "destination": "广东省 · 广州市 · 天河区", "capacity": 3},
+        {"date": day, "time_window": "09:30—11:30", "origin": "广东省 · 河源市 · 东源县", "destination": "广东省 · 广州市 · 天河区", "capacity": 2},
+    ]})
+    assert r.status_code == 201, r.text
+    out = r.json()
+    assert out[0]["group_id"] == out[0]["id"] == out[1]["group_id"] and out[0]["group_id"] != out[1]["id"]
+    ret = c.post("/trips/batch", headers=h[3], json={"items": [
+        {"date": day, "time_window": "18:00—20:00", "origin": "广东省 · 广州市 · 天河区", "destination": "广东省 · 河源市 · 东源县", "capacity": 3, "return_of_id": out[0]["id"]},
+    ]})
+    assert ret.status_code == 201, ret.text
+    back = ret.json()[0]
+    assert back["return_of_id"] == out[0]["id"] and back["group_id"] == out[0]["group_id"]
+    bad_route = c.post("/trips", headers=h[3], json={"date": day, "time_window": "20:00", "origin": "广东省 · 河源市 · 东源县", "destination": "广东省 · 广州市 · 天河区", "capacity": 3, "return_of_id": out[1]["id"]})
+    assert bad_route.status_code == 409
+    dup = c.post("/trips", headers=h[3], json={"date": day, "time_window": "21:00", "origin": "广东省 · 广州市 · 天河区", "destination": "广东省 · 河源市 · 东源县", "capacity": 3, "return_of_id": out[0]["id"]})
+    assert dup.status_code == 409
+    other = c.post("/trips", headers=h[4], json={"date": day, "time_window": "20:00", "origin": "广东省 · 广州市 · 天河区", "destination": "广东省 · 河源市 · 东源县", "capacity": 3, "return_of_id": out[1]["id"]})
+    assert other.status_code == 409
+
+
+def test_linked_return_blocks_material_edit_but_allows_note_and_capacity(setup):
+    s = setup; c, h = s["client"], s["headers"]
+    day = s["date"]
+    out = c.post("/trips", headers=h[3], json={"date": day, "time_window": "09:00—11:00", "origin": "A区", "destination": "B区", "capacity": 3, "note": "去程"}).json()
+    back = c.post("/trips", headers=h[3], json={"date": day, "time_window": "18:00—20:00", "origin": "B区", "destination": "A区", "capacity": 3, "return_of_id": out["id"]}).json()
+    changed_time = c.put(f"/trips/{out['id']}", headers=h[3], json={"date": day, "time_window": "10:00—12:00", "origin": "A区", "destination": "B区", "capacity": 3, "note": "去程"})
+    assert changed_time.status_code == 409
+    changed_route = c.put(f"/trips/{back['id']}", headers=h[3], json={"date": day, "time_window": "18:00—20:00", "origin": "C区", "destination": "A区", "capacity": 3, "return_of_id": back["id"]})
+    assert changed_route.status_code == 409
+    ok_note = c.put(f"/trips/{out['id']}", headers=h[3], json={"date": day, "time_window": "09:00—11:00", "origin": "A区", "destination": "B区", "capacity": 4, "note": "更新备注"})
+    assert ok_note.status_code == 200 and ok_note.json()["capacity"] == 4 and ok_note.json()["note"] == "更新备注"
+    assert c.post(f"/trips/{back['id']}/status/cancelled", headers=h[4]).status_code == 403
+    assert c.post(f"/trips/{out['id']}/status/cancelled", headers=h[3]).status_code == 200
+    with s["factory"]() as db:
+        assert db.get(Trip, out["id"]).status == "cancelled"
+        kept = db.get(Trip, back["id"])
+        assert kept.status == "open" and kept.return_of_id is None
+    assert c.post(f"/trips/{back['id']}/status/cancelled", headers=h[3]).status_code == 200

@@ -61,7 +61,7 @@ data class ChatRecording(val cancelling:Boolean=false,val seconds:Int=0,val leve
     DisposableEffect(id) {onDispose {ownedFiles.forEach {it.delete()}}}
     fun sendText() {if(text.isNotBlank() && !state.busy)vm.sendChatText(id,text,key) {text="";key=UUID.randomUUID().toString()}}
     Surface(color=ChatInputSurface,shadowElevation=1.dp) {
-        Column {
+        Column(Modifier.navigationBarsPadding()) {
             HorizontalDivider(color=Border)
             Row(Modifier.fillMaxWidth().padding(horizontal=6.dp,vertical=6.dp),verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                 IconButton(onClick={voice=!voice;expanded=false;keyboard?.hide()},enabled=!state.busy) {Icon(if(voice)Icons.Outlined.Keyboard else Icons.Outlined.VolumeUp,if(voice)"切换到键盘模式"else"切换到语音模式",Modifier.size(32.dp).border(1.5.dp,TextPrimary,CircleShape).padding(5.dp))}

@@ -1,6 +1,9 @@
 package cn.hometown.ride.ui
 
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -12,10 +15,20 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cn.hometown.ride.data.*
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.io.File
 import java.util.UUID
 
@@ -38,13 +51,33 @@ import java.util.UUID
         PageBar("对话",action={IconButton(onClick=vm::refreshConversations) {Icon(Icons.Outlined.Refresh,"刷新对话")}})
         LazyColumn(contentPadding=PaddingValues(RideSpace.page),verticalArrangement=Arrangement.spacedBy(RideSpace.gap)) {
             if(state.conversations.isEmpty())item {EmptyState("暂无车主或乘客对话，可从搭载意向进入交流")}
-            items(state.conversations,key={it.id}) {c -> Surface(shape=MaterialTheme.shapes.medium,color=CardSurface,modifier=Modifier.fillMaxWidth().clickable {open("chat/${c.id}")}) {
-                Column(Modifier.padding(RideSpace.card),verticalArrangement=Arrangement.spacedBy(RideSpace.small)) {
-                    Row(verticalAlignment=Alignment.CenterVertically) {Text(c.other_name,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium);if(c.unread>0)Badge {Text(c.unread.toString())}}
-                    Text("${c.date} · ${c.origin} → ${c.destination}",maxLines=2,color=TextSecondary)
-                    Text(c.last_text,maxLines=2)
-                }
-            } }
+            items(state.conversations,key={it.id}) {c -> ConversationRow(c,state.busy,{open("chat/${c.id}")}) {vm.deleteConversation(c.id)} }
+        }
+    }
+}
+
+@Composable private fun ConversationRow(c:Conversation,busy:Boolean,open:()->Unit,delete:()->Unit) {
+    var expanded by remember(c.id) {mutableStateOf(false)}
+    var offset by remember(c.id) {mutableFloatStateOf(0f)}
+    var settling by remember(c.id) {mutableStateOf<Job?>(null)}
+    val scope=rememberCoroutineScope()
+    val width=with(LocalDensity.current){80.dp.toPx()}
+    fun settle(target:Boolean) {
+        expanded=target;settling?.cancel()
+        settling=scope.launch {animate(offset,if(target)-width else 0f,animationSpec=tween(180)) {value,_->offset=value}}
+    }
+    Box(Modifier.fillMaxWidth().clipToBounds()) {
+        TextButton(onClick=delete,enabled=!busy && expanded,modifier=Modifier.align(Alignment.CenterEnd).width(80.dp).heightIn(min=64.dp)) {Text("删除",color=Danger)}
+        Surface(shape=MaterialTheme.shapes.medium,color=CardSurface,modifier=Modifier.fillMaxWidth().graphicsLayer {translationX=offset}.testTag("conversation-${c.id}").semantics {
+            customActions=listOf(CustomAccessibilityAction("删除对话") {if(!busy)delete();!busy})
+        }.pointerInput(c.id,busy,width) {
+            if(!busy)detectHorizontalDragGestures(onDragStart={settling?.cancel()},onDragCancel={settle(expanded)},onDragEnd={settle(offset < -width*.35f)}) {change,amount->change.consume();offset=(offset+amount).coerceIn(-width,0f)}
+        }) {
+            Column(Modifier.clickable(enabled=!expanded,onClick=open).padding(RideSpace.card),verticalArrangement=Arrangement.spacedBy(RideSpace.small)) {
+                Row(verticalAlignment=Alignment.CenterVertically) {Text(c.other_name,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium);if(c.unread>0)Badge {Text(c.unread.toString())}}
+                Text("${c.date} · ${c.origin} → ${c.destination}",maxLines=2,color=TextSecondary)
+                Text(c.last_text,maxLines=2)
+            }
         }
     }
 }

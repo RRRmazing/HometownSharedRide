@@ -91,3 +91,20 @@ def test_order_contact_opens_same_private_conversation(setup):
         db.get(Agreement,aid).occurrence_id=None
         db.commit()
     assert c.post(f'/agreements/{aid}/conversation',headers=h[1]).json()['id']==cid
+
+
+def test_conversation_hide_restore_and_reappear_on_new_message(setup):
+    s=setup;c,h=s['client'],s['headers'];oid,iid=quoted(s,note='',voices=0)
+    cid=c.post(f'/interests/{iid}/conversation',headers=h[3]).json()['id']
+    assert [x['id'] for x in c.get('/conversations',headers=h[3]).json()]==[cid]
+    assert c.delete(f'/conversations/{cid}',headers=h[3]).status_code==200
+    assert c.get('/conversations',headers=h[3]).json()==[]
+    assert [x['id'] for x in c.get('/conversations',headers=h[1]).json()]==[cid]
+    assert c.post(f'/conversations/{cid}/messages',headers=h[1],json={'text':'你好','request_key':'m1'}).status_code==200
+    assert [x['id'] for x in c.get('/conversations',headers=h[3]).json()]==[cid]
+    assert c.delete(f'/conversations/{cid}',headers=h[3]).status_code==200
+    assert c.get('/conversations',headers=h[3]).json()==[]
+    assert c.post(f'/conversations/{cid}/restore',headers=h[3]).status_code==200
+    assert [x['id'] for x in c.get('/conversations',headers=h[3]).json()]==[cid]
+    assert c.delete(f'/conversations/{cid}',headers=h[2]).status_code==404
+    assert c.post(f'/conversations/{cid}/restore',headers=h[2]).status_code==404

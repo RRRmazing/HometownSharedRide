@@ -55,7 +55,7 @@ import kotlinx.coroutines.launch
     LaunchedEffect(consent) {if(consent)requestLocation()}
     BackHandler {close()}
     Surface(Modifier.fillMaxSize()) {
-        Column {
+        Column(Modifier.navigationBarsPadding()) {
             PageBar("共享实时位置",close,action={IconButton(onClick={stop=true},enabled=joined) {Icon(Icons.Outlined.PowerSettingsNew,"退出位置共享")}})
             Row(Modifier.fillMaxWidth().padding(horizontal=RideSpace.page,vertical=RideSpace.small),verticalAlignment=Alignment.CenterVertically) {
                 Text(if(joined && other!=null)"你和对方在共享位置"else if(joined)"你正在共享位置"else if(other!=null)"对方正在共享位置"else"尚未加入共享",Modifier.weight(1f),fontWeight=FontWeight.SemiBold)

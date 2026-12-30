@@ -14,7 +14,7 @@ def user_view(user, own=False):
 
 
 def trip_view(db, trip):
-    return {**{k: getattr(trip, k) for k in ("id", "driver_id", "date", "time_window", "origin", "destination", "capacity", "reserved", "status", "note", "updated_at")}, "remaining": trip.capacity - trip.reserved, "driver_name": db.get(User, trip.driver_id).name}
+    return {**{k: getattr(trip, k) for k in ("id", "driver_id", "date", "time_window", "origin", "destination", "capacity", "reserved", "status", "note", "group_id", "return_of_id", "updated_at")}, "remaining": trip.capacity - trip.reserved, "driver_name": db.get(User, trip.driver_id).name}
 
 
 def occurrence_view(db, item, user):
@@ -28,7 +28,7 @@ def occurrence_view(db, item, user):
 
 def agreement_view(db, a, user):
     trip = db.get(Trip, a.trip_id)
-    data = {k: getattr(a, k) for k in ("id", "trip_id", "occurrence_id", "passenger_id", "people", "status", "source", "updated_at", "note", "ride_mode")}
+    data = {k: getattr(a, k) for k in ("id", "trip_id", "occurrence_id", "passenger_id", "people", "status", "source", "updated_at", "note", "ride_mode", "driver_ignored")}
     data.update(date=a.date or trip.date, origin=a.origin or trip.origin, destination=a.destination or trip.destination,
                 time_window=a.time_window or trip.time_window, driver_name=db.get(User, trip.driver_id).name, driver_id=trip.driver_id)
     passenger = db.get(User, a.passenger_id) if a.passenger_id else None

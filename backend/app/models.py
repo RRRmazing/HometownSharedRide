@@ -43,6 +43,7 @@ class Vouch(Base):
     source_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     target_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     note: Mapped[str] = mapped_column(String(200))
+    status: Mapped[str] = mapped_column(String(20), default="accepted")
     __table_args__ = (UniqueConstraint("source_id", "target_id"),)
 
 
@@ -58,6 +59,8 @@ class Trip(Base):
     reserved: Mapped[int] = mapped_column(Integer, default=0)
     status: Mapped[str] = mapped_column(String(20), default="open")
     note: Mapped[str] = mapped_column(Text, default="")
+    group_id: Mapped[int] = mapped_column(Integer, default=0)
+    return_of_id: Mapped[int | None] = mapped_column(ForeignKey("trips.id"), nullable=True)
     updated_at: Mapped[str] = mapped_column(String(40), default=now)
     __table_args__ = (CheckConstraint("capacity >= 1 AND capacity <= 7"), CheckConstraint("reserved >= 0 AND reserved <= capacity"))
 
@@ -128,6 +131,7 @@ class Agreement(Base):
     updated_at: Mapped[str] = mapped_column(String(40), default=now)
     total_price_cents: Mapped[int | None] = mapped_column(Integer, nullable=True)
     contact_shared: Mapped[bool] = mapped_column(default=False)
+    driver_ignored: Mapped[bool] = mapped_column(default=False)
     __table_args__ = (CheckConstraint("people >= 1 AND people <= 7"),)
 
 
@@ -221,6 +225,8 @@ class Conversation(Base):
     interest_id: Mapped[int | None] = mapped_column(ForeignKey("interests.id",ondelete="SET NULL"),nullable=True)
     driver_read_id: Mapped[int] = mapped_column(default=0)
     passenger_read_id: Mapped[int] = mapped_column(default=0)
+    driver_hidden_id: Mapped[int] = mapped_column(default=-1)
+    passenger_hidden_id: Mapped[int] = mapped_column(default=-1)
     __table_args__ = (UniqueConstraint("driver_id","occurrence_id"),)
 
 

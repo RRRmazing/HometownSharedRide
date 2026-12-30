@@ -96,7 +96,7 @@ import kotlinx.coroutines.launch
         Surface(color=FixedAreaSurface,modifier=Modifier.fillMaxWidth()) {
             Column(Modifier.padding(horizontal=20.dp,vertical=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Text("${d.date}${if(d.date_flexible)" 至 ${d.date_end} · 日期待定" else ""} · ${d.people} 人 · ${rideModeLabel(d.ride_mode)}",style=MaterialTheme.typography.titleMedium)
-                Text(if(d.date_flexible)"日期待定，可先询问车主未来安排" else "同日候选行程，具体路线请与车主核对",color=TextSecondary)
+                Text(if(d.date_flexible)"日期待定，可先询问车主未来安排" else "同日候选行程，车主按起终点区域（圈）接人，具体位置请与车主核对",color=TextSecondary)
             }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal=RideSpace.page),verticalAlignment=Alignment.CenterVertically) {Checkbox(invitedOnly,{invitedOnly=it});Text("仅查看已邀请")}

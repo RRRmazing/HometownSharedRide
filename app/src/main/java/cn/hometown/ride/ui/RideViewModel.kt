@@ -15,7 +15,7 @@ data class RideState(
     val demandPairs: Boolean = false,
     val connectionStatus: String = "",
     val initialized: Boolean = false, val busy: Boolean = false, val user: User? = null,
-    val undoNoticeId: Int? = null, val server: String = "https://hometown-shared-ride-api.onrender.com/", val message: String? = null,
+    val undoNoticeId: Int? = null, val undoConversationId: Int? = null, val server: String = "https://hometown-shared-ride-api.onrender.com/", val message: String? = null,
     val trips: List<Trip> = emptyList(), val demands: List<Demand> = emptyList(),
     val myTrips: List<Trip> = emptyList(), val myDemands: List<Demand> = emptyList(),
     val pastDemands: List<Demand> = emptyList(),
@@ -25,7 +25,7 @@ data class RideState(
     val profile: User? = null, val places: List<Place> = emptyList(),
     val chatLocations:List<SharedChatLocation> = emptyList(),val sharingChatId:Int?=null,
     val conversations:List<Conversation> = emptyList(), val chatId:Int?=null, val chatMessages:List<ChatMessage> = emptyList(),
-    val interests: List<Interest> = emptyList(), val routeSummary: List<RouteSummary> = emptyList(),
+    val interests: List<Interest> = emptyList(), val vouchRequests: List<VouchRequest> = emptyList(), val acquaintances: List<Acquaintance> = emptyList(), val routeSummary: List<RouteSummary> = emptyList(),
     val history: List<HistoryEntry> = emptyList(), val historyId: Int? = null, val routeTripId: Int? = null,
     val discoverDrivers: List<DiscoverDriver> = emptyList(), val driverSchedule: DriverSchedule? = null
 )
@@ -106,6 +106,8 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
             drivers = repository.decode(repository.get("drivers")),
             profile = profileId?.let { repository.decode<User>(repository.get("users/$it")) },
             candidates = if (user.canDrive) repository.decode(repository.get("drivers/candidates")) else emptyList(),
+            vouchRequests = if (user.canDrive) try {repository.decode(repository.get("vouches/pending"))} catch(e:HttpException) {if(e.code()==404)emptyList() else throw e} else emptyList(),
+            acquaintances = if (user.canDrive) try {repository.decode(repository.get("vouches/acquaintances"))} catch(e:HttpException) {if(e.code()==404)emptyList() else throw e} else emptyList(),
             adminUsers = if (user.isAdmin) repository.decode(repository.get("admin/users")) else emptyList())
         mutable.value = next
     }
@@ -129,7 +131,7 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun clearMessage() = mutable.update { it.copy(message = null, undoNoticeId = null) }
+    fun clearMessage() = mutable.update { it.copy(message = null, undoNoticeId = null, undoConversationId = null) }
     suspend fun readDemandForm(key:String):String = mutable.value.user?.id?.let {repository.readDemandForm(it,key)}.orEmpty()
     fun saveDemandForm(key:String,value:String) {
         val id=mutable.value.user?.id ?: return
@@ -248,6 +250,14 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
         task(onSuccess={open("ride/$order")}) {order=repository.post("interests/$id/accept",mapOf("expected_price_cents" to price)).asJsonObject.get("id").asInt}
     }
     fun confirmDemandDate(id:Int,day:String,window:String,done:()->Unit)=task("已通知所有意向车主",onSuccess=done) {repository.post("demands/$id/confirm-date",mapOf("date" to day,"time_window" to window))}
+    fun publishDriverTrips(items:List<Map<String,Any>>,returnTime:String,done:()->Unit)=task(if(returnTime.isNotBlank())"已发布 ${items.size*2} 趟行程" else "已发布 ${items.size} 趟行程",onSuccess=done) {
+        require(items.isNotEmpty())
+        val outbound=if(items.size==1)listOf(repository.decode<Trip>(repository.post("trips",items.first())))else repository.decode<List<Trip>>(repository.post("trips/batch",mapOf("items" to items)))
+        if(returnTime.isNotBlank()) {
+            val returns=outbound.map { t -> mapOf<String,Any>("date" to t.date,"time_window" to returnTime,"origin" to t.destination,"destination" to t.origin,"capacity" to t.capacity,"note" to t.note,"return_of_id" to t.id) }
+            repository.post("trips/batch",mapOf("items" to returns))
+        }
+    }
     fun chatVoiceSource(cid:Int,mid:Int):Pair<String,Map<String,String>> = (repository.baseUrl+"conversations/$cid/messages/$mid/voice") to mapOf("Authorization" to "Bearer ${repository.token}")
     fun sendChatText(id:Int,text:String,key:String,done:()->Unit) = task(refresh=false,onSuccess={loadChat(id);refreshConversations();done()}) {
         repository.post("conversations/$id/messages",mapOf("text" to text,"request_key" to key))
@@ -260,6 +270,8 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteOrderEntry(id: Int) = task("订单已从列表移除") { repository.delete("agreements/$id/list-entry") }
     fun deleteNotice(id: Int) = task("消息已删除", onSuccess = { mutable.update { it.copy(undoNoticeId = id) } }) { repository.delete("notices/$id") }
     fun restoreNotice(id: Int) = post("notices/$id/restore", success = "消息已恢复")
+    fun deleteConversation(id: Int) = task("对话已删除", onSuccess = { mutable.update { it.copy(undoConversationId = id) } }) { repository.delete("conversations/$id") }
+    fun restoreConversation(id: Int) = post("conversations/$id/restore", success = "对话已恢复")
     fun publishDemand(body: Any, finished: (Int) -> Unit) {
         var id = 0
         task("需求已发布", onSuccess = { finished(id) }) {

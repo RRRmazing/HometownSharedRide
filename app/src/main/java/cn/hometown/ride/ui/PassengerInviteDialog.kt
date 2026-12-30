@@ -14,6 +14,7 @@ import cn.hometown.ride.data.*
     AlertDialog(onDismissRequest=close,title={Text("邀请 ${t.driver_name}")},text={Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
         Text("${d.date} · ${d.time_window} · ${d.people}人")
         Text("${d.origin} → ${d.destination}")
+        Text("车主路线区域：${t.origin} → ${t.destination}", color = TextSecondary)
         Text("邀请不占座，收到车主报价后再决定。")
         Row {Checkbox(consent,{consent=it});Text("向这位车主提供我在设置中选择的联系方式",Modifier.padding(top=12.dp))}
     }},confirmButton={TextButton(onClick={vm.post("trips/${t.id}/push-requests",mapOf("occurrence_id" to d.id,"share_contact" to true),"邀请已发送，当前不占座",close)},enabled=consent && !state.busy) {Text("发送这次邀请")}},dismissButton={TextButton(onClick=close) {Text("返回")}})

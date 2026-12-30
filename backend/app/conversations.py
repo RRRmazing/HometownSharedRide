@@ -73,7 +73,27 @@ def agreement_conversation(agreement_id:int,u:User=Depends(current_user),db:Sess
 @router.get('/conversations')
 def conversations(u:User=Depends(current_user),db:Session=Depends(session)):
     rows=db.scalars(select(Conversation).where((Conversation.driver_id==u.id)|(Conversation.passenger_id==u.id)))
-    return sorted([conversation_view(db,c,u) for c in rows],key=lambda c:(c['last_id'],c['id']),reverse=True)
+    result=[]
+    for c in rows:
+        view=conversation_view(db,c,u)
+        hidden=c.driver_hidden_id if u.id==c.driver_id else c.passenger_hidden_id
+        if view['last_id']>hidden:result.append(view)
+    return sorted(result,key=lambda c:(c['last_id'],c['id']),reverse=True)
+
+@router.delete('/conversations/{cid}')
+def hide_conversation(cid:int,u:User=Depends(current_user),db:Session=Depends(session)):
+    c=party(db,cid,u,True)
+    last=db.scalar(select(func.max(ChatMessage.id)).where(ChatMessage.conversation_id==cid)) or 0
+    if u.id==c.driver_id:c.driver_hidden_id=last
+    else:c.passenger_hidden_id=last
+    db.commit();return {'ok':True}
+
+@router.post('/conversations/{cid}/restore')
+def restore_conversation(cid:int,u:User=Depends(current_user),db:Session=Depends(session)):
+    c=party(db,cid,u,True)
+    if u.id==c.driver_id:c.driver_hidden_id=-1
+    else:c.passenger_hidden_id=-1
+    db.commit();return {'ok':True}
 
 @router.get('/conversations/{cid}/messages')
 def messages(cid:int,before_id:int|None=None,u:User=Depends(current_user),db:Session=Depends(session)):

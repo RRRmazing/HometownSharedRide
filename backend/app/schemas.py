@@ -1,4 +1,5 @@
 from datetime import date
+import re
 from typing import Literal
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -24,6 +25,7 @@ class TripCreate(BaseModel):
     destination: str = Field(min_length=1, max_length=100)
     capacity: int = Field(ge=1, le=7)
     note: str = Field(default="", max_length=1000)
+    return_of_id: int | None = None
 
 
 class TripUpdate(TripCreate):
@@ -115,11 +117,20 @@ class ConfirmPrice(BaseModel):
 
 class Offline(BaseModel):
     name: str = Field(min_length=1, max_length=40)
-    phone: str = Field(pattern=r"^1\d{10}$")
+    phone: str = Field(default="", max_length=20)
     people: int = Field(ge=1, le=7)
     occurrence_id: int | None = None
     pickup: str = Field(default="", max_length=300)
     dropoff: str = Field(default="", max_length=300)
+    note: str = Field(default="", max_length=200)
+
+    @field_validator("phone")
+    @classmethod
+    def valid_optional_phone(cls, value: str) -> str:
+        value = value.strip()
+        if value and not re.fullmatch(r"1\d{10}", value):
+            raise ValueError("手机号格式不正确")
+        return value
 
 
 class Arrangement(BaseModel):

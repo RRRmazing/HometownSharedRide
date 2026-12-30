@@ -70,7 +70,7 @@ import cn.hometown.ride.data.savedValue
     }
     androidx.activity.compose.BackHandler(onBack=close)
     Surface(Modifier.fillMaxSize(),color=cn.hometown.ride.ui.Canvas) {
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().navigationBarsPadding()) {
             PageBar("确认上下车位置",close) {TextButton(onClick={searching=true}) {Text("搜索")}}
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if(consent && BuildConfig.AMAP_ANDROID_KEY.isNotBlank()) {

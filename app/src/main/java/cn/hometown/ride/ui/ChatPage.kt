@@ -95,7 +95,7 @@ import kotlinx.coroutines.withContext
             if(place!=null)vm.sendChatPlace(id,place) {mapMode=""}else vm.message("请选择带坐标的地图位置")
         },selectionLabel="发送",close={mapMode=""})}
         locationMessage?.let {m->val point=m.payload
-            Surface(Modifier.fillMaxSize()) {Column {PageBar(point.title.ifBlank {"位置"},{locationMessage=null});Box(Modifier.weight(1f)) {
+            Surface(Modifier.fillMaxSize()) {Column(Modifier.navigationBarsPadding()) {PageBar(point.title.ifBlank {"位置"},{locationMessage=null});Box(Modifier.weight(1f)) {
                 if(cn.hometown.ride.BuildConfig.AMAP_ANDROID_KEY.isNotBlank() && vm.mapConsent.collectAsState().value && point.latitude!=null && point.longitude!=null)NativeMap(Modifier.fillMaxSize(),com.amap.api.maps.model.LatLng(point.latitude,point.longitude),0,true,originLabel=point.title,onPoint={_,_->})
                 else Text("${point.latitude}, ${point.longitude}",Modifier.padding(RideSpace.page))
             };Text(point.address,Modifier.padding(RideSpace.page))}}

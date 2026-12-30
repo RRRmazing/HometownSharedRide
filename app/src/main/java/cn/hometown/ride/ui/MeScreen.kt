@@ -83,6 +83,22 @@ import cn.hometown.ride.data.*
                     }
                 }
                 if (user.canDrive) {
+                    Text("熟人认证", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    val relations = state.acquaintances.associateBy { it.user_id }
+                    val known = state.drivers.filter { it.id != user.id }
+                    if (known.isEmpty()) EmptyState("暂无其他已通过准入的车主。")
+                    known.forEach { other -> Panel {
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column(Modifier.weight(1f)) { Text(other.name, fontWeight = FontWeight.Bold); Text(other.vehicle, color = TextSecondary, style = MaterialTheme.typography.bodySmall) }
+                            when (relations[other.id]?.status) {
+                                "accepted" -> Tag("已认识", Success)
+                                "sent" -> Tag("已申请，等待同意", Attention)
+                                "incoming" -> Tag("待你处理", Attention)
+                                else -> TextButton(onClick = { onVouch(other) }, enabled = !state.busy) { Text("申请认识") }
+                            }
+                        }
+                        relations[other.id]?.note?.takeIf { it.isNotBlank() }?.let { Text(it, color = TextSecondary, style = MaterialTheme.typography.bodySmall) }
+                    } }
                     Text("待加入的车主", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     if (state.candidates.isEmpty()) EmptyState("暂无待审核车主。")
                     state.candidates.forEach { candidate -> Panel {
@@ -109,12 +125,13 @@ import cn.hometown.ride.data.*
 
 @Composable fun VouchPage(target: User, state: RideState, vm: RideViewModel, close: () -> Unit) {
     var note by rememberSaveable { mutableStateOf("") }
-    TaskPage(onDismissRequest = close, title = { Text("认识依据") }, text = {
+    val acquaintance = target.canDrive
+    TaskPage(onDismissRequest = close, title = { Text(if (acquaintance) "申请熟人认证" else "认识依据") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(target.name, style = MaterialTheme.typography.headlineSmall)
             Text(target.vehicle, color = TextSecondary)
-            Field("认识依据", note, { note = it }, lines = 4)
-            Text("说明如何认识对方，例如同村或曾一起出行。", color = TextSecondary)
+            Field(if (acquaintance) "认识说明" else "认识依据", note, { note = it }, lines = 4)
+            Text(if (acquaintance) "发送后对方会在系统消息中同意或拒绝，同意后双方主页会显示认识关系。" else "说明如何认识对方，例如同村或曾一起出行。", color = TextSecondary)
         }
-    }, confirmButton = { ActionButton(onClick = { vm.post("drivers/${target.id}/vouch", mapOf("text" to note), "认识依据已记录", close) }, enabled = !state.busy && note.isNotBlank()) { Text("提交认识依据") } }, dismissButton = { TextButton(onClick = close) { Text("返回") } })
+    }, confirmButton = { ActionButton(onClick = { vm.post("drivers/${target.id}/vouch", mapOf("text" to note), if (acquaintance) "熟人认证申请已发送，等待对方同意" else "认识依据已记录", close) }, enabled = !state.busy && note.isNotBlank()) { Text(if (acquaintance) "发送申请" else "提交认识依据") } }, dismissButton = { TextButton(onClick = close) { Text("返回") } })
 }

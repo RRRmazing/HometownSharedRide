@@ -24,7 +24,7 @@ import java.time.YearMonth
 
 @Composable fun JourneyIndex(state: RideState, vm: RideViewModel, open: (String) -> Unit, initialTab:Int=0, back:(()->Unit)?=null) {
     val driver = state.user?.isDriver == true
-    var tab by rememberSaveable { mutableIntStateOf(initialTab.coerceIn(0,2)) }
+    var tab by rememberSaveable { mutableIntStateOf(initialTab.coerceIn(0, if(driver)3 else 2)) }
     LaunchedEffect(initialTab) { if(initialTab >= 0) tab=initialTab }
     Column(Modifier.fillMaxSize()) {
         val actions:@Composable RowScope.()->Unit = {
@@ -40,27 +40,19 @@ import java.time.YearMonth
                 Row(Modifier.fillMaxWidth().padding(horizontal=RideSpace.page),horizontalArrangement=Arrangement.End,verticalAlignment=Alignment.CenterVertically,content=actions)
             } else PageBar(if(driver)"我的行程"else"我的出行",back=back,action=actions)
         }
-        val tabs=if(driver)listOf("行程","接替","意向")else listOf("有效订单","我的需求","车主意向")
+        val tabs=if(driver)listOf("订单","行程","接替","意向")else listOf("有效订单","我的需求","车主意向")
         if(androidx.compose.ui.platform.LocalDensity.current.fontScale>1.2f) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=RideSpace.page),horizontalArrangement=Arrangement.spacedBy(RideSpace.small)) {
             tabs.forEachIndexed {index,label ->FilterChip(selected=tab==index,onClick={tab=index},label={Text(label,maxLines=1)},modifier=Modifier.heightIn(min=RideSpace.control))}
         } else Choices(tabs,tab) {tab=it}
-        if(!driver && tab==1) MyDemandList(state,vm,open,Modifier.weight(1f)) else LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
+        if(!driver && tab==1) MyDemandList(state,vm,open,Modifier.weight(1f))
+        else if(driver && tab==0) DriverOrdersTab(state,vm,open,Modifier.weight(1f))
+        else if(driver && tab==1) DriverTripsTab(state,vm,open,Modifier.weight(1f))
+        else LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
             if (!driver && tab == 0) {
                 val ordered = state.agreements.filter { it.status in listOf("pending","confirmed","completed") && (it.status != "pending" || it.total_price_cents != null) && it.id !in (state.user?.hidden_orders ?: emptyList()) }.sortedWith(compareBy<Agreement> { it.status !in listOf("pending", "confirmed") }.thenBy { it.date }.thenBy { it.id })
                 if (ordered.isEmpty()) item { EmptyState("还没有约定，去找一趟顺路车吧") }
                 items(ordered, key = { it.id }) { a -> OrderCard(a,state.busy,{ vm.deleteOrderEntry(a.id) }) { open("ride/${a.id}") } }
-            } else if (driver && tab == 0) {
-                if (state.myTrips.isEmpty()) item { EmptyState("先发布一趟行程，再接顺路乘客") }
-                items(state.myTrips.sortedBy { it.date }, key = { it.id }) { t ->
-                    Column(Modifier.fillMaxWidth().clickable { open("roster/${t.id}") }.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row { Text("${t.date} · ${t.time_window}", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium); TripStatusTag(t.status) }
-                        RouteLine(t.origin, t.destination)
-                        Row { Text("已约 ${t.reserved} / ${t.capacity} 人", Modifier.weight(1f)); Text("余 ${t.remaining} 座", color = Brand, fontWeight = FontWeight.Bold) }
-                        val pending = state.agreements.count { it.trip_id == t.id && it.status == "pending" }
-                        if (pending > 0) Text("$pending 位待确认 · 查看乘客名单", color = TextSecondary)
-                    }; HorizontalDivider(color = Border)
-                }
-            } else if (driver && tab == 1) {
+            } else if (driver && tab == 2) {
                 if (state.transfers.isEmpty()) item { EmptyState("暂无接替请求") }
                 items(state.transfers, key = { it.id }) { tr -> MenuRow("${tr.date} · ${tr.people} 人 · ${statusText(tr.status)}", "${tr.origin} → ${tr.destination}") { open("handover/${tr.id}") } }
             } else {
@@ -136,7 +128,7 @@ import java.time.YearMonth
         LightHeading("${t.date} · ${t.time_window}", "已约 ${t.reserved} 人 · 余 ${t.remaining} 座")
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 20.dp)) {
             item { Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { Text("行程 #${t.id}", color = TextSecondary, style = MaterialTheme.typography.labelMedium); RouteLine(t.origin, t.destination); TripStatusTag(t.status); if (t.note.isNotBlank()) Text(t.note) } }
-            val passengers = state.agreements.filter { it.trip_id == t.id }.sortedBy { when (it.status) { "pending" -> 0; "confirmed" -> 1; else -> 2 } }
+            val passengers = state.agreements.filter { it.trip_id == t.id && !(it.status == "pending" && it.driver_ignored) }.sortedBy { when (it.status) { "pending" -> 0; "confirmed" -> 1; else -> 2 } }
             if (passengers.isEmpty()) item { EmptyState("暂无乘客，可承接需求或补记电话约车") }
             items(passengers, key = { it.id }) { a -> AgreementRow(a, true) { open("ride/${a.id}") } }
             if (t.status != "cancelled") item {
@@ -146,7 +138,8 @@ import java.time.YearMonth
         }
         if (t.status != "cancelled") ActionButton(onClick = { open("offline/${t.id}") }, enabled = !state.busy, modifier = Modifier.fillMaxWidth().padding(16.dp)) { Text("补记电话约车") }
     }
-    if (confirm) ConfirmDialog("取消整趟行程", "该行程的待确认申请和已约乘客都会被取消，释放座位并通知乘客。", { confirm = false }) { vm.post("trips/${t.id}/status/cancelled", success = "整趟行程已取消") }
+    val linkedTrip = state.myTrips.any { it.return_of_id == t.id && it.status != "cancelled" } || (t.return_of_id != null && state.myTrips.any { it.id == t.return_of_id && it.status != "cancelled" })
+    if (confirm) ConfirmDialog("取消整趟行程", if (linkedTrip) "这趟行程已与去程或回程关联：取消后另一趟会保留并解除关联，仍可单独使用。本趟的待确认申请和已约乘客会被取消，释放座位并通知乘客。" else "该行程的待确认申请和已约乘客都会被取消，释放座位并通知乘客。", { confirm = false }) { vm.post("trips/${t.id}/status/cancelled", success = "整趟行程已取消") }
 }
 
 @Composable fun HandoverPage(tr: Transfer, state: RideState, vm: RideViewModel, back: () -> Unit) {
@@ -172,6 +165,7 @@ import java.time.YearMonth
 }
 
 @Composable fun PlanCalendar(state: RideState, vm: RideViewModel, back: () -> Unit, open: (String) -> Unit) {
+    if (state.user?.isDriver == true) { DriverTripCalendar(state, vm, back, open); return }
     val groups = state.myDemands.groupBy { it.group_id }.toSortedMap()
     var group by rememberSaveable { mutableStateOf<Int?>(null) }
     val initial = state.myDemands.minByOrNull { it.date }?.date?.let(LocalDate::parse) ?: rideToday()

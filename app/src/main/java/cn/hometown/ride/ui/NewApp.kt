@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -40,10 +41,10 @@ import cn.hometown.ride.BuildConfig
     val state by vm.state.collectAsStateWithLifecycle()
     RideTheme {
         val messages = remember { SnackbarHostState() }
-        LaunchedEffect(state.message) { state.message?.let { val undo = state.undoNoticeId
-                val result = messages.showSnackbar(it, actionLabel = if (undo != null) "撤销" else null)
+        LaunchedEffect(state.message) { state.message?.let { val undoNotice = state.undoNoticeId; val undoConversation = state.undoConversationId
+                val result = messages.showSnackbar(it, actionLabel = if (undoNotice != null || undoConversation != null) "撤销" else null)
                 vm.clearMessage()
-                if (result == SnackbarResult.ActionPerformed && undo != null) vm.restoreNotice(undo) } }
+                if (result == SnackbarResult.ActionPerformed) { if (undoNotice != null) vm.restoreNotice(undoNotice) else if (undoConversation != null) vm.restoreConversation(undoConversation) } } }
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (state.user != null) vm.refresh() }
         if (state.user == null) {
             Scaffold(snackbarHost = { SnackbarHost(messages) }, containerColor = Canvas) { padding ->
@@ -89,12 +90,20 @@ import cn.hometown.ride.BuildConfig
                     restoreState = route != nav.graph.startDestinationRoute
                     launchSingleTop = true
                 } },
-                icon = { if (route=="dialogs" && state.conversations.any {it.unread>0}) BadgedBox(badge = { Badge() }) { Icon(icons[i], null) } else Icon(icons[i], null) },
+                icon = {
+                    val dot = (route=="dialogs" && state.conversations.any {it.unread>0}) || (route=="me" && (state.vouchRequests.isNotEmpty() || state.notices.any {!it.read}))
+                    if (dot) BadgedBox(badge = { Badge() }) { Icon(icons[i], null) } else Icon(icons[i], null)
+                },
                 colors = NavigationBarItemDefaults.colors(indicatorColor = androidx.compose.ui.graphics.Color.Transparent),
                 label = { Text(labels[i], maxLines = 2) }) }
         }
     }) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
+        // Chat composer draws to the screen edge; the composer pads its own content for the system bar.
+        val contentPadding = if (active == "chat/{id}") {
+            val direction = LocalLayoutDirection.current
+            PaddingValues(start = padding.calculateStartPadding(direction), top = padding.calculateTopPadding(), end = padding.calculateEndPadding(direction), bottom = 0.dp)
+        } else padding
+        Column(Modifier.fillMaxSize().padding(contentPadding).consumeWindowInsets(contentPadding)) {
             if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if(state.connectionStatus.isNotBlank())Text(state.connectionStatus,Modifier.fillMaxWidth().padding(12.dp),color=Brand)
             Box(Modifier.weight(1f)) {
@@ -132,7 +141,8 @@ import cn.hometown.ride.BuildConfig
                         vm.post("drivers/apply",mapOf("vehicle" to vehicle,"evidence" to evidence),"申请已提交，请联系管理员核查")
                     } else Column { PageBar("车辆与准入", back); MeScreen(state, vm, 1, true, onVouch = { open("vouch/${it.id}") }) }
                 }
-                composable("vouch/{id}") { e -> state.candidates.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { VouchPage(it, state, vm, back) } ?: MissingPage(back) }
+                composable("vouch/{id}") { e -> val id = e.arguments?.getString("id")?.toIntOrNull(); (state.candidates.find { it.id == id } ?: state.drivers.find { it.id == id })?.let { VouchPage(it, state, vm, back) } ?: MissingPage(back) }
+                composable("messages") { SystemMessagesPage(state, vm, back) }
                 composable("members") { Column { PageBar("成员管理", back); LazyColumn { items(state.adminUsers, key = { it.id }) { member -> MenuRow(member.name, "${member.phone} · ${statusText(member.driver_status)}") { open("member/${member.id}") } } } } }
                 composable("member/{id}") { e ->
                     val member = state.adminUsers.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }
@@ -274,6 +284,7 @@ import cn.hometown.ride.BuildConfig
                 Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
                     Text(user.name,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
                     Text(if(user.isAdmin)"管理员"else if(user.isDriver)"车主 · ${statusText(user.driver_status)}"else"乘客",color=TextSecondary)
+                    if(user.isDriver) Text("认识 ${state.acquaintances.count { it.status == "accepted" }} 位车主", color=TextSecondary, style=MaterialTheme.typography.bodySmall)
                 }
             }
         }
@@ -291,6 +302,8 @@ import cn.hometown.ride.BuildConfig
                 if(user.isPassenger)AccountMenu("社区留言",Icons.Outlined.Forum) {open("community")}
                 if(user.isAdmin)AccountMenu("成员管理",Icons.Outlined.ManageAccounts,"${state.adminUsers.count {it.driver_status=="pending"}} 位待审核") {open("members")}
                 else if(user.isDriver) AccountMenu("车辆与准入",Icons.Outlined.DirectionsCar) {open("admission")}
+                val messageCount = state.vouchRequests.size + state.notices.count { !it.read }
+                AccountMenu("系统消息",Icons.Outlined.Notifications,if(messageCount>0)"$messageCount 条待查看" else "") {open("messages")}
                 AccountMenu("账号",Icons.Outlined.Settings,user.phone) {open("account")}
             }
         }
