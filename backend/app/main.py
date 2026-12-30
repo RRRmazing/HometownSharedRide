@@ -932,7 +932,7 @@ def process_transfer(transfer_id: int, action: str, u: User = Depends(current_us
         if a.occurrence_id and not visible(get(db, Occurrence, a.occurrence_id), u):
             raise HTTPException(403, "接替车主不在该需求可见范围，请乘客先另行安排")
         notify(db, a.passenger_id, f"{target.date} 承接车主变更为 {u.name}，请查看新的联系方式。{tr.note}", "change")
-        audit(db, u, a, f"接替车主，原行程 {old.id}，新行程 {target.id}")
+        audit(db, u, a, "车主转移订单给新车主")
     notify(db, old.driver_id, "接替车主已确认承接。" if action == "accept" else "对方无法接替，原约定继续有效。", "change")
     db.commit()
     return {"ok": True}
