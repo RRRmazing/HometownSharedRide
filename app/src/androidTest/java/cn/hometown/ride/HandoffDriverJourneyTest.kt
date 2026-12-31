@@ -53,7 +53,7 @@ class HandoffDriverJourneyTest : MapUiHarness() {
         check(!button.isEnabled);find("已修改关联行程",partial=true);screenshot("handoff-linked-save-choice")
         click("返回",scroll=false);fill("出发时间范围","08:00—09:00")
         click("保存修改",scroll=true);click("覆盖保存",scroll=false);find("乘客名单")
-        nav("我的");click("系统消息",partial=true,scroll=true);find("乘客已同意报价",partial=true,scroll=true);screenshot("handoff-driver-notice")
+        nav("我的");click("系统消息",partial=true,scroll=true);check(roots().flatMap(::nodes).none {it.isVisibleToUser && it.text?.toString()?.contains("乘客已同意报价")==true});screenshot("handoff-driver-notice")
         val orders=JSONArray(request("agreements",driver))
         check((0 until orders.length()).map {orders.getJSONObject(it)}.single {it.getInt("id")==aid}.getString("status")=="confirmed")
         status("Passed: realistic Dongyuan to Tianhe trip; quote reserves zero; passenger acceptance; driver notice; chat; offline passenger leaves one seat; linked-route overwrite disabled; unchanged-route save succeeds.")

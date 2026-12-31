@@ -13,8 +13,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cn.hometown.ride.data.*
 
-/** System messages: pending acquaintance requests with accept/reject and notices. */
+/** System messages: administrator messages only. Trip reminders belong to journeys/dialogues. */
 @Composable fun SystemMessagesPage(state: RideState, vm: RideViewModel, back: () -> Unit) {
+    val messages = state.notices.filter { it.isAdminMessage() }
     Column(Modifier.fillMaxSize()) {
         PageBar("系统消息", back, action = {
             IconButton(onClick = vm::refresh, enabled = !state.busy) { Icon(Icons.Outlined.Refresh, "刷新消息") }
@@ -22,12 +23,12 @@ import cn.hometown.ride.data.*
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(RideSpace.page), verticalArrangement = Arrangement.spacedBy(RideSpace.gap)) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("消息通知", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    TextButton(onClick = { vm.post("notices/read", emptyMap<String, String>(), "已将全部消息标为已读") }, enabled = !state.busy && state.notices.any { !it.read }) { Text("全部已读") }
+                    Text("管理员消息", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    TextButton(onClick = { vm.post("notices/read", mapOf("category" to "account"), "已将全部管理员消息标为已读") }, enabled = !state.busy && messages.any { !it.read }) { Text("全部已读") }
                 }
             }
-            if (state.notices.isEmpty()) item { EmptyState("暂无系统消息") }
-            items(state.notices, key = { "n-${it.id}" }) { n -> NoticeCard(n, state.busy) { vm.deleteNotice(n.id) } }
+            if (messages.isEmpty()) item { EmptyState("暂无管理员消息") }
+            items(messages, key = { "n-${it.id}" }) { n -> NoticeCard(n, state.busy) { vm.deleteNotice(n.id) } }
         }
     }
 }

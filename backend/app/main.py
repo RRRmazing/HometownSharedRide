@@ -10,7 +10,7 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 from .db import Base, engine, session
 from .models import User, Token, Trip, DemandGroup, Occurrence, Agreement, Transfer, Notice, Vouch, Post, Audit, Interest, DriverFavorite, now, today
-from .schemas import Login, Register, DriverApply, TripCreate, TripUpdate, TripBatchCreate, DemandCreate, DemandUpdate, Apply, Offer, Offline, Arrangement, TransferCreate, TextBody, NoticeRead, PushRequest, InterestQuote, ConfirmPrice
+from .schemas import Login, Register, DriverApply, TripCreate, TripUpdate, TripBatchCreate, DemandCreate, DemandUpdate, Apply, Offer, Offline, Arrangement, TransferCreate, TextBody, VouchBody, NoticeRead, PushRequest, InterestQuote, ConfirmPrice
 from .security import current_user, password_hash, verify, driver, passenger, admin, lock_account
 from .services import get, future, notify, audit, visible, require_trip_owner, confirm, cancel, reserve
 from .presenters import user_view, trip_view, occurrence_view, agreement_view
@@ -218,7 +218,7 @@ def driver_schedule(driver_id: int, u: User = Depends(current_user), db: Session
 
 
 @app.post("/drivers/{user_id}/vouch")
-def vouch(user_id: int, body: TextBody, u: User = Depends(current_user), db: Session = Depends(session)):
+def vouch(user_id: int, body: VouchBody, u: User = Depends(current_user), db: Session = Depends(session)):
     driver(u)
     target = get(db, User, user_id)
     if target.id == u.id:
@@ -243,9 +243,9 @@ def vouch(user_id: int, body: TextBody, u: User = Depends(current_user), db: Ses
     if existing:
         if existing.status == "pending":
             raise HTTPException(409, "已发送过申请，等待对方处理")
-        existing.status = "pending"; existing.note = body.text[:200]
+        existing.status = "pending"; existing.note = body.text
     else:
-        db.add(Vouch(source_id=u.id, target_id=user_id, note=body.text[:200], status="pending"))
+        db.add(Vouch(source_id=u.id, target_id=user_id, note=body.text, status="pending"))
     # Pending familiarity requests are actionable messages in the dialogue inbox.
     db.commit()
     return {"ok": True, "status": "pending"}
@@ -1215,7 +1215,13 @@ def admin_user(user_id: int, action: str, u: User = Depends(current_user), db: S
         target.blocked = action == "block"
     else:
         raise HTTPException(400, "操作不正确")
-    notify(db, target.id, f"账号审核状态已更新：{action}", "account")
+    notice_text = {
+        "approve": "恭喜您成为准入车主",
+        "reject": "车主准入申请未通过，请核对资料后重新提交",
+        "block": "账号已被管理员停用",
+        "unblock": "账号已恢复正常使用",
+    }[action]
+    notify(db, target.id, notice_text, "account")
     audit(db, u, None, f"账号 {target.id}：{action}")
     db.commit()
     return user_view(target, True)

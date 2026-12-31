@@ -66,6 +66,7 @@ object RideSpace {
     val regionListHeight = 260.dp
     val regionSearchHeight = 96.dp
     val transferListHeight = 240.dp
+    val searchResultsHeight = 240.dp
 }
 
 object RideMotion {

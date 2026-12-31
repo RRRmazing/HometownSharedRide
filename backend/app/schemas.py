@@ -156,6 +156,17 @@ class TextBody(BaseModel):
         return value.strip()
 
 
+class VouchBody(BaseModel):
+    text: str = Field(min_length=1, max_length=80)
+
+    @field_validator("text")
+    @classmethod
+    def nonblank(cls, value):
+        if not value.strip():
+            raise ValueError("备注不能为空")
+        return value.strip()
+
+
 class NoticeRead(BaseModel):
     category: Literal["request", "change", "account", "other"] | None = None
 

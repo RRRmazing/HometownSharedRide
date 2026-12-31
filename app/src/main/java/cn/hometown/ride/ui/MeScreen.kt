@@ -1,12 +1,19 @@
 package cn.hometown.ride.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cn.hometown.ride.data.*
@@ -101,22 +108,56 @@ import cn.hometown.ride.data.*
 
 @Composable fun VouchPage(target: User, state: RideState, vm: RideViewModel, close: () -> Unit) {
     var note by rememberSaveable { mutableStateOf("") }
-    TaskPage(onDismissRequest = close, title = { Text("申请熟人认证") }, text = {
+    val limitedNote = limitedCharacters(note, 80)
+    TaskPage(onDismissRequest = close, title = { Text("邀请熟悉车主") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(target.name, style = MaterialTheme.typography.headlineSmall)
             Text(target.vehicle, color = TextSecondary)
-            Field("认识说明", note, { note = it }, lines = 4)
-            Text("申请会出现在对方的对话列表，同意后双方主页会显示认识关系。", color = TextSecondary)
+            Field("备注（最多80字）", limitedNote, { note = limitedCharacters(it, 80) }, lines = 4)
+            Text("${limitedNote.codePointCount(0, limitedNote.length)}/80", color = TextSecondary)
+            Text("邀请会出现在对方的对话列表，同意后双方主页会显示认识关系。", color = TextSecondary)
         }
-    }, confirmButton = { ActionButton(onClick = { vm.post("drivers/${target.id}/vouch", mapOf("text" to note), "熟人认证申请已发送，等待对方同意", close) }, enabled = !state.busy && note.isNotBlank()) { Text("发送申请") } }, dismissButton = { TextButton(onClick = close) { Text("返回") } })
+    }, confirmButton = { ActionButton(onClick = { vm.post("drivers/${target.id}/vouch", mapOf("text" to limitedNote), "熟人认证申请已发送，等待对方同意", close) }, enabled = !state.busy && limitedNote.isNotBlank()) { Text("发送邀请") } }, dismissButton = { TextButton(onClick = close) { Text("返回") } })
 }
 
 
-@Composable fun FamiliarDriversPage(state: RideState, back: () -> Unit, openProfile: (Int) -> Unit) {
+@Composable fun FamiliarDriversPage(state: RideState, back: () -> Unit, openProfile: (Int) -> Unit, openVouch: (Int) -> Unit) {
     val known = state.acquaintances.filter { it.status == "accepted" }.distinctBy { it.user_id }
-    Column(Modifier.fillMaxSize()) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val keyword = query.trim()
+    val results = if (keyword.isBlank()) emptyList() else state.drivers.filter { it.id != state.user?.id && it.name.contains(keyword, ignoreCase = true) }
+    Column(Modifier.fillMaxSize().imePadding()) {
         PageBar("熟人车主列表", back)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(RideSpace.page), verticalArrangement = Arrangement.spacedBy(RideSpace.gap)) {
+            OutlinedTextField(query, { query = it }, label = { Text("搜索车主昵称") }, singleLine = true,
+                leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                modifier = Modifier.fillMaxWidth().testTag("搜索车主昵称"), shape = MaterialTheme.shapes.small,
+                colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = CardSurface, focusedContainerColor = CardSurface, unfocusedBorderColor = Border))
+            if (keyword.isNotBlank()) {
+                Surface(shape = MaterialTheme.shapes.medium, color = CardSurface, modifier = Modifier.fillMaxWidth()) {
+                    if (results.isEmpty()) Text("没有找到匹配的车主", Modifier.padding(RideSpace.card), color = TextSecondary)
+                    else LazyColumn(Modifier.fillMaxWidth().heightIn(max = RideSpace.searchResultsHeight), verticalArrangement = Arrangement.spacedBy(RideSpace.small)) {
+                        items(results, key = { it.id }) { other ->
+                            val related = state.acquaintances.firstOrNull { it.user_id == other.id }
+                            val eligible = related == null
+                            Row(Modifier.fillMaxWidth().clickable(enabled = eligible) { openVouch(other.id) }.padding(vertical = 10.dp),
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RideSpace.small)) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(other.name, style = MaterialTheme.typography.titleMedium)
+                                    if (other.vehicle.isNotBlank()) Text(other.vehicle, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                                }
+                                if (!eligible) Text(when (related?.status) {
+                                    "accepted" -> "已是熟人"
+                                    "sent" -> "已发送邀请"
+                                    else -> "待你处理申请"
+                                }, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                                else Icon(Icons.Outlined.ChevronRight, null, tint = TextSecondary)
+                            }
+                        }
+                    }
+                }
+            }
+            Text("已认证的熟人车主", style = MaterialTheme.typography.titleMedium)
             if (known.isEmpty()) EmptyState("暂无已认证的熟悉车主")
             known.forEach { other ->
                 MenuRow("【${other.name}】", other.vehicle) { openProfile(other.user_id) }

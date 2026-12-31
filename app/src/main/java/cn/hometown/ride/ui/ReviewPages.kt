@@ -44,7 +44,7 @@ import kotlinx.coroutines.launch
             if (!busy) detectHorizontalDragGestures(onDragStart={settling?.cancel()},onDragCancel={settle(expanded)},onDragEnd={settle(offset < -width*.35f)}) {change,amount ->change.consume();offset=(offset+amount).coerceIn(-width,0f)}
         }) {
             Column(Modifier.padding(16.dp), verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment=Alignment.CenterVertically) { Text(if(n.category in listOf("request","change"))"行程提醒" else "系统提醒",Modifier.weight(1f),style=MaterialTheme.typography.labelLarge); if (!n.read) Tag("未读") }
+                Row(verticalAlignment=Alignment.CenterVertically) { Text(if(n.category in listOf("request","change"))"行程提醒" else if(n.isAdminMessage())"管理员消息" else "系统提醒",Modifier.weight(1f),style=MaterialTheme.typography.labelLarge); if (!n.read) Tag("未读") }
                 Text(n.text)
                 Text(displayTime(n.created_at),color=TextSecondary,style=MaterialTheme.typography.bodySmall)
             }

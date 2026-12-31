@@ -91,7 +91,7 @@ import cn.hometown.ride.BuildConfig
                     launchSingleTop = true
                 } },
                 icon = {
-                    val dot = (route=="dialogs" && (state.conversations.any {it.unread>0} || state.vouchRequests.isNotEmpty() || state.transfers.any {it.status=="pending" && it.target_driver_id==user.id})) || (route=="me" && state.notices.any {!it.read})
+                    val dot = (route=="dialogs" && (state.conversations.any {it.unread>0} || state.vouchRequests.isNotEmpty() || state.transfers.any {it.status=="pending" && it.target_driver_id==user.id})) || (route=="me" && state.notices.any {it.isAdminMessage() && !it.read})
                     if (dot) BadgedBox(badge = { Badge() }) { Icon(icons[i], null) } else Icon(icons[i], null)
                 },
                 colors = NavigationBarItemDefaults.colors(indicatorColor = androidx.compose.ui.graphics.Color.Transparent),
@@ -141,7 +141,7 @@ import cn.hometown.ride.BuildConfig
                         vm.post("drivers/apply",mapOf("vehicle" to vehicle,"evidence" to evidence),"申请已提交，请联系管理员核查")
                     } else Column { PageBar("车辆与准入", back); MeScreen(state, vm, 1, true, onVouch = { open("vouch/${it.id}") }) }
                 }
-                composable("familiar-drivers") { FamiliarDriversPage(state, back) { open("profile/$it") } }
+                composable("familiar-drivers") { FamiliarDriversPage(state, back, { open("profile/$it") }, { open("vouch/$it") }) }
                 composable("vouch/{id}") { e -> val id = e.arguments?.getString("id")?.toIntOrNull(); state.drivers.find { it.id == id }?.let { VouchPage(it, state, vm, back) } ?: MissingPage(back) }
                 composable("messages") { SystemMessagesPage(state, vm, back) }
                 composable("members") { Column { PageBar("成员管理", back); LazyColumn { items(state.adminUsers, key = { it.id }) { member -> MenuRow(member.name, "${member.phone} · ${statusText(member.driver_status)}") { open("member/${member.id}") } } } } }
@@ -304,7 +304,7 @@ import cn.hometown.ride.BuildConfig
                 if(user.isAdmin)AccountMenu("成员管理",Icons.Outlined.ManageAccounts,"${state.adminUsers.count {it.driver_status=="pending"}} 位待审核") {open("members")}
                 else if(user.isDriver) AccountMenu("车辆与准入",Icons.Outlined.DirectionsCar) {open("admission")}
                 if(user.isDriver) AccountMenu("熟人车主列表",Icons.Outlined.People) {open("familiar-drivers")}
-                val messageCount = state.vouchRequests.size + state.notices.count { !it.read }
+                val messageCount = state.notices.count { it.isAdminMessage() && !it.read }
                 AccountMenu("系统消息",Icons.Outlined.Notifications,if(messageCount>0)"$messageCount 条待查看" else "") {open("messages")}
                 AccountMenu("账号",Icons.Outlined.Settings,user.phone) {open("account")}
             }

@@ -29,6 +29,7 @@ data class Agreement(val id: Int, val trip_id: Int, val driver_id: Int, val pass
         people = 0, status = "", source = "")
 }
 data class Notice(val id: Int, val text: String, val read: Boolean, val created_at: String, val category: String = "other")
+fun Notice.isAdminMessage() = category == "account"
 data class Post(val id: Int, val name: String, val text: String, val created_at: String)
 data class Transfer(val id: Int, val agreement_id: Int, val target_trip_id: Int, val target_driver_id: Int, val date: String, val people: Int, val status: String, val note: String, val origin: String, val destination: String, val passenger_name:String?=null,val source_driver_name:String?=null)
 data class Place(val title: String, val address: String, val latitude: Double, val longitude: Double,

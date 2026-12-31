@@ -50,6 +50,23 @@ class DriverRefinementJourneyTest:MapUiHarness() {
         check(node.isEditable)
         return Rect().also {node.getBoundsInScreen(it)}
     }
+    @Test fun familiarSearchInviteNoteLimit() {
+        check(backendUrl.startsWith("http://127.0.0.1:"))
+        check(shell("getprop ro.kernel.qemu")=="1" || arguments.getString("allowBackedUpDevice")=="true")
+        val other=apiToken("13800000011")
+        startApp();login("13800000003",true)
+        nav("我的");click("熟人车主列表",scroll=true)
+        find("搜索车主昵称");fill("搜索车主昵称","周")
+        find("周明远");click("周明远",scroll=false)
+        find("邀请熟悉车主");find("备注（最多80字）")
+        fill("备注（最多80字）","字".repeat(90));find("80/80",scroll=true)
+        screenshot("familiar-vouch-search")
+        click("发送邀请",scroll=false)
+        val pending=JSONArray(request("vouches/pending",other))
+        check((0 until pending.length()).map {pending.getJSONObject(it)}.any {it.getString("note").length==80})
+        status("Passed: familiar driver search results open invite page; note limited to 80 characters and sent.")
+    }
+
     @Test fun familiarDetailActionsAndIndependentMenu() {
         check(backendUrl.startsWith("http://127.0.0.1:"))
         check(shell("getprop ro.kernel.qemu")=="1" || arguments.getString("allowBackedUpDevice")=="true")
