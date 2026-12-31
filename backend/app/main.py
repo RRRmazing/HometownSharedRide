@@ -836,6 +836,9 @@ def application(trip_id: int, body: Apply, u: User = Depends(current_user), db: 
     lock_account(db, u)
     passenger(u)
     t, o = get(db, Trip, trip_id), get(db, Occurrence, body.occurrence_id)
+    owner = get(db, User, t.driver_id)
+    if owner.blocked or owner.role != "driver" or owner.driver_status != "approved":
+        raise HTTPException(409, "目标车主账号暂不可承接")
     db.execute(select(Trip).where(Trip.id == t.id).with_for_update())
     db.refresh(t)
     if o.owner_id != u.id:
@@ -944,12 +947,19 @@ def offline(trip_id: int, body: Offline, u: User = Depends(current_user), db: Se
         if occurrence.people != body.people:
             raise HTTPException(400, "人数与原需求不一致，请先沟通")
     # Auto-link exactly matching registered requests to avoid duplicate seat deductions.
-    if passenger and not occurrence:
-        pending = db.scalars(select(Agreement).where(Agreement.trip_id == t.id, Agreement.passenger_id == passenger.id, Agreement.status.in_(["pending", "confirmed"]))).all()
+    if passenger:
+        query = select(Agreement).where(Agreement.trip_id == t.id, Agreement.passenger_id == passenger.id, Agreement.status.in_(["pending", "confirmed"]))
+        if occurrence:
+            # Explicit demand selection must reuse its original request too.
+            # Legacy unlinked registrations must be resolved before adding seats.
+            query = query.where(or_(Agreement.occurrence_id == occurrence.id, Agreement.occurrence_id.is_(None)))
+        pending = db.scalars(query).all()
         if len(pending) > 1:
             raise HTTPException(409, "存在多份申请，请选择具体需求补记")
         if pending:
             a = pending[0]
+            if occurrence and a.occurrence_id is None:
+                raise HTTPException(409, "该乘客已有未关联需求的补记，请先核对原记录，避免重复占座")
             if a.people != body.people:
                 raise HTTPException(409, "人数与已有申请不一致")
             if a.source == "driver_offer" and a.status == "pending":
@@ -1237,7 +1247,7 @@ def admin_user(user_id: int, action: str, body: AdminReason | None = None, u: Us
     target = get(db, User, user_id)
     lock_account(db, target)
     if target.id == u.id:
-        raise HTTPException(400, "不能审核或停用自己")
+        raise HTTPException(400, "不能审核自己")
     reject_reason = ""
     if action == "approve":
         passenger(target)
@@ -1256,15 +1266,11 @@ def admin_user(user_id: int, action: str, body: AdminReason | None = None, u: Us
             raise HTTPException(409, "只能退回待审核的车主申请，不能将车主转回乘客")
         reject_reason = (body.reason if body else "").strip() or "申请资料未通过核查"
         target.driver_status = "rejected"
-    elif action in ("block", "unblock"):
-        target.blocked = action == "block"
     else:
         raise HTTPException(400, "操作不正确")
     notice_text = {
         "approve": "恭喜您成为准入车主",
         "reject": f"你的车主申请已被驳回，原因：{reject_reason}",
-        "block": "账号已被管理员停用",
-        "unblock": "账号已恢复正常使用",
     }[action]
     notify(db, target.id, notice_text, "account")
     audit(db, u, None, f"账号 {target.id}：{action}")

@@ -41,14 +41,13 @@ import cn.hometown.ride.data.*
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(vertical = 8.dp)) {
             if (visible.isEmpty()) item { EmptyState(if (keyword.isBlank()) "暂无车主" else "没有找到匹配的车主") }
             items(visible, key = { it.id }) { member ->
-                MenuRow(member.name, member.phone + if (member.blocked) " · 已停用" else "") { open("member/${member.id}") }
+                MenuRow(member.name, member.phone) { open("member/${member.id}") }
             }
         }
     }
 }
 
 @Composable fun AdminMemberDetail(member: User, state: RideState, vm: RideViewModel, back: () -> Unit) {
-    var confirmation by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     Column(Modifier.fillMaxSize()) {
         PageBar("车主信息", back)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(RideSpace.page), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -60,19 +59,9 @@ import cn.hometown.ride.data.*
                 }
             }
             StatusTag(member.driver_status)
-            if (member.blocked) Tag("已停用", Danger)
             ApplicationMaterials(member, vm)
-            if (member.id != state.user?.id) {
-                SecondaryButton(onClick = {
-                    val action = if (member.blocked) "unblock" else "block"
-                    confirmation = "${if (member.blocked) "恢复" else "停用"} ${member.name} 的账号？" to {
-                        vm.post("admin/users/${member.id}/$action", success = "账号状态已更新")
-                    }
-                }, enabled = !state.busy) { Text(if (member.blocked) "恢复账号" else "停用账号") }
-            }
         }
     }
-    confirmation?.let { (text, action) -> ConfirmDialog("确认操作", text, { confirmation = null }, action) }
 }
 
 @Composable fun AdminApplicationsPage(state: RideState, vm: RideViewModel, open: (String) -> Unit) {

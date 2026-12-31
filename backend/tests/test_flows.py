@@ -171,8 +171,9 @@ def test_admin_admission_and_permissions(setup):
     assert c.post("/trips", headers=h[1], json={"date": s["date"], "time_window": "下午", "origin": "河源", "destination": "广州", "capacity": 3}).status_code == 403
     assert c.post("/drivers/apply", headers=h[1], json=driver_application("白色七座车，证件与车辆照片已提交。")).status_code == 200
     assert c.post("/admin/users/1/approve", headers=h[5]).status_code == 200
-    assert c.post("/admin/users/2/block", headers=h[5]).status_code == 200
-    assert c.get("/trips", headers=h[2]).status_code == 403
+    for action in ("block", "unblock"):
+        assert c.post(f"/admin/users/3/{action}", headers=h[5]).status_code == 400
+    assert c.get("/me", headers=h[3]).status_code == 200
 
 
 def test_other_user_cannot_read_or_mutate_agreement(setup):

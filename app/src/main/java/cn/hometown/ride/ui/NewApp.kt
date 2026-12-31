@@ -139,7 +139,7 @@ import cn.hometown.ride.BuildConfig
                 composable("notices") {LaunchedEffect(Unit){open("dialogs")}}
                 composable("me") {}
                 composable("order-contact-settings") { OrderContactSettingsPage(state,vm,back) }
-                composable("account") { Column { PageBar("账号", back); MeScreen(state, vm, 2, true, openContact={open("order-contact-settings")}) } }
+                composable("account") { Column { PageBar("账号", back); MeScreen(state, vm, 2, true) } }
                 composable("community") { Column { PageBar("社区留言", back); MeScreen(state, vm, 0, true) } }
                 composable("admission") {
                     if(user.isPassenger) DriverAdmissionPage(user,state.busy,back,onError={vm.message(it)}) { note, photos ->
@@ -297,6 +297,7 @@ import cn.hometown.ride.BuildConfig
                     AccountMenu("社区留言",Icons.Outlined.Forum) {open("community")}
                     val messageCount = state.notices.count { it.isAdminMessage() && !it.read }
                     AccountMenu("系统消息",Icons.Outlined.Notifications,if(messageCount>0)"$messageCount 条待查看" else "") {open("messages")}
+                    AccountMenu("在订单中提供联系方式",Icons.Outlined.Call) {open("order-contact-settings")}
                     AccountMenu("账号",Icons.Outlined.Settings,user.phone) {open("account")}
                 }
             }
@@ -334,6 +335,7 @@ import cn.hometown.ride.BuildConfig
                 if(user.isDriver) AccountMenu("熟人车主列表",Icons.Outlined.People) {open("familiar-drivers")}
                 val messageCount = state.notices.count { it.isAdminMessage() && !it.read }
                 AccountMenu("系统消息",Icons.Outlined.Notifications,if(messageCount>0)"$messageCount 条待查看" else "") {open("messages")}
+                AccountMenu("在订单中提供联系方式",Icons.Outlined.Call) {open("order-contact-settings")}
                 AccountMenu("账号",Icons.Outlined.Settings,user.phone) {open("account")}
             }
         }

@@ -26,7 +26,7 @@ class PhysicalOrderContactTest:PhysicalConversationNetwork() {
         val originalOrders=runBlocking {repo.get("agreements").toString()}
         fun restore() {runBlocking {repo.put("me/contact-settings",mapOf("phone" to original.order_phone,"wechat" to original.wechat,"show_phone" to original.show_phone,"show_wechat" to original.show_wechat))};instrumentation.runOnMainSync {vm.refresh()};Thread.sleep(1800)}
         try {
-            nav("我的");click("账号",scroll=true);click("在订单中提供联系方式",scroll=true)
+            nav("我的");click("在订单中提供联系方式",scroll=true)
             find("联系电话");find("微信号");find("展示电话");find("展示微信号")
             screenshot("order-contact-settings-phone")
             fill("联系电话",original.order_phone)

@@ -39,6 +39,15 @@ class AdminManagementTest : MapUiHarness() {
         val membersRow = Rect().also { find("成员管理", scroll = false).getBoundsInScreen(it) }
         val communityRow = Rect().also { find("社区留言", scroll = false).getBoundsInScreen(it) }
         check(membersRow.top < communityRow.top) { "社区留言 should be below 成员管理" }
+        find("在订单中提供联系方式", scroll = false)
+        click("在订单中提供联系方式", scroll = false)
+        find("联系电话", scroll = true)
+        back()
+        click("账号", scroll = false)
+        find("退出登录", scroll = true)
+        check(texts().none { it == "在订单中提供联系方式" }) { "Order contact settings should no longer sit inside 账号" }
+        back()
+        find("成员管理", scroll = false)
         screenshot("admin-home")
 
         // Pending applications live in 申请, not 成员管理; seed demo includes photos and note.
@@ -89,6 +98,10 @@ class AdminManagementTest : MapUiHarness() {
         val xin = Rect().also { find("新车主甲", scroll = false).getBoundsInScreen(it) }
         check(liu.top < sheng.top && sheng.top < xin.top) { "Member order should be L, S, X" }
         screenshot("admin-members")
+        click("盛开的花", scroll = false)
+        find("车主信息", scroll = false)
+        check(texts().none { it == "停用账号" || it == "恢复账号" }) { "Removed account actions remain" }
+        back()
 
         click("刘建国")
         find("车主信息", scroll = false)

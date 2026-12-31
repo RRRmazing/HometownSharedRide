@@ -18,7 +18,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cn.hometown.ride.data.*
 
-@Composable fun MeScreen(state: RideState, vm: RideViewModel, selectedPage: Int = 0, hideHeader: Boolean = false, onVouch: (User) -> Unit = {}, openContact: () -> Unit = {}) {
+@Composable fun MeScreen(state: RideState, vm: RideViewModel, selectedPage: Int = 0, hideHeader: Boolean = false, onVouch: (User) -> Unit = {}) {
     val user = state.user ?: return
     var post by rememberSaveable { mutableStateOf("") }
     var page by rememberSaveable(selectedPage) { mutableIntStateOf(selectedPage) }
@@ -66,7 +66,6 @@ import cn.hometown.ride.data.*
                 }
             }
             else -> {
-                MenuRow("在订单中提供联系方式") { openContact() }
                 Panel {
                     Text("当前服务", fontWeight = FontWeight.Bold)
                     Text(state.server, color = TextSecondary)

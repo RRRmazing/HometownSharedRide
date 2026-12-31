@@ -16,6 +16,7 @@
 - 云端状态：后端和新迁移已部署；云端演示库已追加待审核演示申请“返乡小杨”（13800000010，passenger/pending，备注与 4 类照片齐全，账号总数 17，管理员照片接口返回 PNG 200）。
 - 已验证（真机覆盖安装）：包含本次改动的 `deviceCheck` APK（SHA-256 `ad2b16f3b85504fa777d14b13eb9668f3f6be17d008100bb83ecfa86a905bb8a`）已覆盖安装到 3de622fb，首次安装时间仍为 2026-12-26，原应用数据保留。
 - 已部署：提交 `d7c0a7c` 已推送 main，Render 自动部署；公网 OpenAPI 已出现 `GET /admin/users/{user_id}/photos/{photo_id}`，管理员登录后 `/admin/users` 含 `photos` 字段，确认 Neon 已升级到新迁移；待审核演示申请已追加，云端账号 17 个。
+- 2026-12-31 设置项调整：乘客端、车主端和管理员端首页均将“在订单中提供联系方式”从“账号”页独立为设置列表独立一行（位于“系统消息”与“账号”之间），账号页只保留当前服务、版本和退出登录。已验证：Android 构建/lint/单元测试通过；独立模拟器 `AdminManagementTest`、`DriverAdmissionTest` 共 3 项通过（含独立入口进入联系方式页、账号页不再包含该入口）；最新 `deviceCheck` APK 已覆盖安装真机。
 
 2026-12-31 车主页面调整：核心交互已通过真机测试并恢复原应用数据，人数筛选限定 1–10；找乘客第二条演示数据已改为专车。实际结果及云端部署边界见 [车主页面调整验收](ACCEPTANCE_DRIVER_REFINEMENT_2026-12-31.md)。
 
@@ -440,3 +441,13 @@ Android合并构建通过；真机原账号对话/草稿专项23.179秒通过（
 按 `HANDOFF_CURRENT.md` 完成剩余交付：真机 `3de622fb` 补跑追加版短用例 `DriverRefinementJourneyTest#familiarDetailActionsAndIndependentMenu`，`OK (1 test)`，45.206 秒；完整备份原应用 783 个持久文件，覆盖安装最新 `deviceCheck` APK 并完成隔离测试后恢复，逐文件校验零差异。APK SHA-256 `7f29e058851286c831c16759d6c7b8f36551b8d25e356b1638f97b7b9589b9a1`。
 
 本地提交 `817b52b`、`6d7bda7`、`c27ef68` 已推送至私有仓库 main，Render 自动部署完成（Neon 迁移仍为 `e409_vouch_requests`，无新迁移）。公网只读核对：`/health` 200、`/features` 含 `driver_workspace_v2: true`、OpenAPI 含 `POST /vouches/{vouch_id}/ignore`；云端数据行程 78 / 需求 59 / 约定 41 / 账号 16，座位总账差异 0，地点修复剩余 0，受保护原坐标 6 组，待处理熟人申请仍为 1 条未处理。真机保持原账号及原 HTTPS 地址成功读取新版订单页与对话列表（显示云端熟人认证申请），未点击处理、未向云端写入业务数据。详见 [车主页面调整验收](ACCEPTANCE_DRIVER_REFINEMENT_2026-12-31.md)。
+
+## 2026-12-31 三端角色交互检查与收尾
+
+按用户“交作业、减少复杂度”的最新要求，移除管理员停用 / 恢复车主的界面入口和服务端操作；保留成员查看、申请审核、驳回原因与通知。修复明确关联需求补记时绕开原申请的问题，复用已有约定、保留原报价、重复提交只计一次座位；对旧行程申请补充有效车主检查。不新增管理员私聊。
+
+PostgreSQL完整回归119通过、1失败（264.07秒）；唯一失败为本轮尝试加入的主动推送限制与原设计冲突，已撤回。最终相关9项全部通过（28.63秒），含补记并发和原有主动分享；首轮不记为完整全绿。Android最终assembleDebug、lintDebug、testDebugUnitTest及assembleDebugAndroidTest通过（3分57秒），36项单元测试无失败或错误。独立模拟器AdminManagementTest通过（58.405秒），覆盖审核、驳回、成员管理及停用入口移除；320dp/1.5倍字体另行查看管理员首页、成员列表与车主详情，截图已核查，未见横向截断，模拟器设置已恢复。
+
+交付APK：artifacts/HometownSharedRide-role-audit-debug.apk，SHA256 7BED2099ABD0F6CA8946687A093E04C90EA299047E61482B6084ADB46F5B539C。没有发布云端、没有安装真实手机或修改真实业务数据；服务端改动需部署本轮源码后才在云端生效。地图Key仍沿用原配置，本轮未重新验收真实拍照、采音和双方移动定位。
+
+完整改动、证据与答辩展示建议见 [三端交互检查说明](ROLE_INTERACTION_AUDIT_2026-12-31.md)。保留本轮开始前工作区已有修改，没有自动提交或上传仓库。
