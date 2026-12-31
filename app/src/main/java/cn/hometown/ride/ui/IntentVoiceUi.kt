@@ -124,6 +124,9 @@ private object VoicePlaybackSession {var owner:Any?=null;var stop:(()->Unit)?=nu
 
 @Composable fun DriverIntentComposer(d:Demand,state:RideState,vm:RideViewModel,back:()->Unit,open:(String)->Unit={}) {
     val existing=state.interests.find {it.occurrence_id==d.id && it.driver_id==state.user?.id}
+    val detail=state.demandDetail?.takeIf {it.id==d.id}
+    var detailRequested by remember(d.id) {mutableStateOf(false)}
+    LaunchedEffect(d.id,state.busy) { if(!state.busy && !detailRequested) { detailRequested=true; vm.demandDetail(d.id) } }
     val trips=if(d.date_flexible)emptyList()else state.myTrips.filter {it.date==d.date && it.status=="open" && it.remaining>=d.people && routeDirectionMatches(d.origin,d.destination,it.origin,it.destination)}
     var tripId by remember(d.id) {mutableStateOf(existing?.trip_id ?: trips.singleOrNull()?.id)}
     LaunchedEffect(trips.map {it.id}) {
@@ -141,7 +144,16 @@ private object VoicePlaybackSession {var owner:Any?=null;var stop:(()->Unit)?=nu
     Column(Modifier.fillMaxSize().imePadding()) {
         PageBar("发送搭载意向",back)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(RideSpace.page),verticalArrangement=Arrangement.spacedBy(RideSpace.gap)) {
-            Panel {Text("${d.date} · ${d.time_window} · ${d.people} 人",fontWeight=FontWeight.Bold);RouteLine(d.origin,d.destination)}
+            Panel {
+                Text("${d.date} · ${d.time_window} · ${d.people} 人",fontWeight=FontWeight.Bold)
+                if(detail!=null) {
+                    PreciseOrderPlace("上车点",detail.pickup,detail.origin)
+                    PreciseOrderPlace("下车点",detail.dropoff,detail.destination)
+                } else {
+                    RouteLine(d.origin,d.destination)
+                    Text("正在读取乘客设置的精确地点…",color=TextSecondary,style=MaterialTheme.typography.bodySmall)
+                }
+            }
             if(!d.date_flexible) {
                 Text("将乘客加入我的行程计划中的：",style=MaterialTheme.typography.titleMedium)
                 trips.forEach {t->Row(verticalAlignment=Alignment.CenterVertically) {RadioButton(selected=tripId==t.id,onClick={tripId=t.id});Text("${t.time_window} · ${t.origin} → ${t.destination}",Modifier.weight(1f))}}

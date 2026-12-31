@@ -493,6 +493,18 @@ def demands(mine: bool = False, date: str = "", origin: str = "", destination: s
     return [occurrence_view(db, x, u) for x in db.scalars(q.order_by(Occurrence.date, Occurrence.id)) if visible(x, u)]
 
 
+@app.get("/demands/{occurrence_id}")
+def demand_detail(occurrence_id: int, u: User = Depends(current_user), db: Session = Depends(session)):
+    """Single-demand detail: visible drivers may see the passenger's precise points."""
+    o = get(db, Occurrence, occurrence_id)
+    if not visible(o, u) or (o.removed and u.id != o.owner_id):
+        raise HTTPException(404, "需求不存在")
+    data = occurrence_view(db, o, u)
+    if u.id == o.owner_id or (u.role == "driver" and u.driver_status == "approved"):
+        data.update(pickup=o.pickup, dropoff=o.dropoff)
+    return data
+
+
 @app.post("/demands/{occurrence_id}/interest")
 def interest(occurrence_id: int, body: InterestQuote, u: User = Depends(current_user), db: Session = Depends(session)):
     driver(u)

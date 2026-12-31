@@ -53,3 +53,20 @@ def test_new_demand_requires_actual_place_or_legacy_region(setup):
     response=c.post('/demands',headers=h[1],json={'items':[{'date':setup['date'],'time_window':'下午','people':1}]})
     assert response.status_code==400
     assert c.get('/demands?mine=true',headers=h[1]).json()==[]
+
+
+def test_demand_detail_exposes_precise_points_only_to_visible_driver(setup):
+    s = setup; c, h = s['client'], s['headers']
+    item = {'date': s['date'], 'time_window': '下午', 'people': 1,
+            'pickup': '私密村口 (23.7,114.7)', 'dropoff': '学校南门 (23.0,113.4)'}
+    oid = c.post('/demands', headers=h[1], json={'visibility': 'drivers', 'items': [item]}).json()[0]['id']
+    public = next(x for x in c.get('/demands', headers=h[3]).json() if x['id'] == oid)
+    assert 'pickup' not in public and 'dropoff' not in public
+    detail = c.get(f'/demands/{oid}', headers=h[3])
+    assert detail.status_code == 200
+    assert detail.json()['pickup'] == item['pickup'] and detail.json()['dropoff'] == item['dropoff']
+    assert 'contact_phone' not in detail.json()
+    assert c.get(f'/demands/{oid}', headers=h[2]).status_code == 404
+    selected = c.post('/demands', headers=h[1], json={'visibility': 'selected', 'selected_drivers': [4], 'items': [{**item, 'time_window': '上午'}]}).json()[0]['id']
+    assert c.get(f'/demands/{selected}', headers=h[4]).status_code == 200
+    assert c.get(f'/demands/{selected}', headers=h[3]).status_code == 404

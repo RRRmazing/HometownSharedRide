@@ -128,7 +128,7 @@ import java.time.YearMonth
     if(quote)QuoteDialog("本次搭载报价","${a.date} · ${a.origin} → ${a.destination}",a.people,state,a.total_price_cents,{price->vm.put("agreements/${a.id}/quote",mapOf("total_price_cents" to price,"share_contact" to true),"报价已发送，等待乘客确认") {quote=false}}) {quote=false}
 }
 
-@Composable private fun PreciseOrderPlace(label:String,value:String,region:String) {
+@Composable fun PreciseOrderPlace(label:String,value:String,region:String) {
     Column(verticalArrangement=Arrangement.spacedBy(RideSpace.small)) {
         Text(label,color=TextSecondary,style=MaterialTheme.typography.labelLarge)
         if(value.isBlank()) {Text("尚未填写具体地点",color=TextSecondary);Text(region,color=TextSecondary)}

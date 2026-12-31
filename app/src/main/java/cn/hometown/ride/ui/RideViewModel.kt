@@ -27,6 +27,7 @@ data class RideState(
     val conversations:List<Conversation> = emptyList(), val chatId:Int?=null, val chatMessages:List<ChatMessage> = emptyList(),
     val interests: List<Interest> = emptyList(), val vouchRequests: List<VouchRequest> = emptyList(), val acquaintances: List<Acquaintance> = emptyList(), val routeSummary: List<RouteSummary> = emptyList(),
     val history: List<HistoryEntry> = emptyList(), val historyId: Int? = null, val routeTripId: Int? = null,
+    val demandDetail: Demand? = null,
     val discoverDrivers: List<DiscoverDriver> = emptyList(), val driverSchedule: DriverSchedule? = null
 )
 
@@ -293,6 +294,7 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
     fun profile(id: Int) = task(refresh = false) { mutable.update { it.copy(profile = repository.decode(repository.get("users/$id"))) } }
+    fun demandDetail(id: Int) = task(refresh = false) { mutable.update { it.copy(demandDetail = repository.decode(repository.get("demands/$id"))) } }
     fun closeProfile() = mutable.update { it.copy(profile = null) }
     fun searchPlaces(keyword: String) = task(refresh = false) {
         val places = repository.decode<List<Place>>(repository.get("places", mapOf("keyword" to keyword)))
