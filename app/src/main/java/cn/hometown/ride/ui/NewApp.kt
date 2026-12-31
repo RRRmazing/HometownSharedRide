@@ -292,7 +292,7 @@ import cn.hometown.ride.BuildConfig
         }
         Row(Modifier.padding(16.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
             AccountShortcut("查看我的公开主页","看看对外展示的资料",Icons.Outlined.PersonOutline,SkyMist,Modifier.weight(1f)) {open("profile/${user.id}")}
-            if(!user.isAdmin)AccountShortcut("历史行程",if(user.isDriver)"已完成与已取消 · 再发一趟" else "再来一单 · 一键返程",Icons.Outlined.History,LavenderSoft,Modifier.weight(1f)) {open("past")}
+            if(!user.isAdmin)AccountShortcut("历史行程",if(user.isDriver)"已完成与已取消" else "再来一单 · 一键返程",Icons.Outlined.History,LavenderSoft,Modifier.weight(1f)) {open("past")}
             else AccountShortcut("社区留言","家乡圈里的消息",Icons.Outlined.Forum,MintSoft,Modifier.weight(1f)) {open("community")}
         }
         if(user.isPassenger) {
