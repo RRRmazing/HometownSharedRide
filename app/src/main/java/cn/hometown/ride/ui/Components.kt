@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
@@ -20,6 +21,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.style.TextAlign
@@ -30,6 +37,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import cn.hometown.ride.data.*
 import java.time.LocalDate
 
@@ -39,6 +47,51 @@ import java.time.LocalDate
             Row(Modifier.heightIn(min=RideSpace.toolbarVisual).padding(horizontal=10.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically) {
                 if(icon!=null) {icon();Spacer(Modifier.width(4.dp))}
                 Text(text,maxLines=1,style=MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
+}
+
+/** WordArt-style bold plus used for publishing a driver trip from the header. */
+@Composable fun WordArtPlus(label: String, enabled: Boolean = true, onClick: () -> Unit) {
+    Box(Modifier.size(RideSpace.control).semantics { contentDescription = label; role = Role.Button }
+        .clickable(enabled = enabled, role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(width = 34.dp, height = 40.dp)) {
+            val alpha = if (enabled) 1f else .4f
+            val textSize = 40.sp.toPx()
+            val typeface = android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.BOLD)
+            val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                this.typeface = typeface
+                this.textSize = textSize
+                textAlign = android.graphics.Paint.Align.CENTER
+                shader = android.graphics.LinearGradient(0f, 0f, size.width, size.height,
+                    intArrayOf(Color(0xFF4F72AA).toArgb(), Color(0xFF2F94A0).toArgb(), Color(0xFF658D7A).toArgb()),
+                    null, android.graphics.Shader.TileMode.CLAMP)
+                this.alpha = (255 * alpha).toInt()
+            }
+            val outline = android.graphics.Paint(fill).apply {
+                shader = null
+                style = android.graphics.Paint.Style.STROKE
+                strokeWidth = 2.2.dp.toPx()
+                strokeJoin = android.graphics.Paint.Join.ROUND
+                color = Color(0xFF283449).toArgb()
+                this.alpha = (255 * alpha).toInt()
+            }
+            val shadow = android.graphics.Paint(fill).apply {
+                shader = null
+                style = android.graphics.Paint.Style.STROKE
+                strokeWidth = 2.4.dp.toPx()
+                strokeJoin = android.graphics.Paint.Join.ROUND
+                color = Color(0xFF283449).toArgb()
+                this.alpha = (.22f * alpha * 255).toInt()
+            }
+            val baseline = size.height / 2f - (fill.fontMetrics.ascent + fill.fontMetrics.descent) / 2f
+            val centerX = size.width / 2f
+            drawIntoCanvas { canvas ->
+                val native = canvas.nativeCanvas
+                native.drawText("+", centerX + 1.4.dp.toPx(), baseline + 1.8.dp.toPx(), shadow)
+                native.drawText("+", centerX, baseline, outline)
+                native.drawText("+", centerX, baseline, fill)
             }
         }
     }

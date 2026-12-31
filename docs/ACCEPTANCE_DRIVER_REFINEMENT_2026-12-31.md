@@ -54,3 +54,9 @@
 - 系统消息页移除正文中的“管理员消息”标题行；“全部已读”移到右上角刷新按钮右侧，刷新与“全部已读”均为带边框的小框按钮（`ToolbarAction`），只标记管理员消息已读。
 - 经用户明确批准，云端演示库删除刘建国/盛开的花与山间清风/林晓霞/故乡的风之间 6 条 accepted 熟人关系；两位演示车主保留周明远、一路向南、黄志远 3 位熟人，刘建国→盛开的花仍为 pending，盛开的花可搜索并邀请未认证车主。
 - `assembleDebug`、`lintDebug`、`testDebugUnitTest`、`assembleDeviceCheck`、`assembleDeviceCheckAndroidTest`、`lintDeviceCheck` 通过。最新 `deviceCheck` APK SHA-256 `9501776f86b132fc60d95e9522844b850b016eb3fc94a990a791f6bcf2bdae15` 已覆盖安装真机 `3de622fb`，并在真机核对新的搜索框文案、3 位熟人列表及系统消息顶栏两个小框按钮。
+
+### 补充：出行计划发布加号移到顶行艺术字（2026-12-31）
+
+- 车主“行程 → 出行计划”原来的列表内“+”按钮移除，改到顶栏“出行日历”按钮右侧，两者间隔 14dp；按钮仍保留 48dp 点击范围与“发布新行程”无障碍描述。
+- 加号为加粗艺术字样式：蓝青渐变填充、深色描边和轻微投影，尺寸 40sp，禁用时降低透明度。
+- `assembleDebug`、`lintDebug`、`testDebugUnitTest`、`assembleDeviceCheck`、`assembleDeviceCheckAndroidTest`、`lintDeviceCheck` 通过。最新 `deviceCheck` APK SHA-256 `e98553e22e5ef5791f11c2ee2ff7636167175914d99bb95734a9c0ce43caea92` 已覆盖安装到真机 `3de622fb`；真机截图核对顶栏位置、与日历间距、艺术字样式，并点击确认可进入“发布行程”页。

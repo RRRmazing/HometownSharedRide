@@ -28,9 +28,16 @@ import java.time.YearMonth
     LaunchedEffect(initialTab) { if(initialTab >= 0) tab=initialTab }
     Column(Modifier.fillMaxSize()) {
         val actions:@Composable RowScope.()->Unit = {
-            Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment=Alignment.CenterVertically) {
                 ToolbarAction("出行日历",onClick={open("calendar")})
-                if(!driver)ToolbarAction("刷新",enabled=!state.busy,onClick=vm::refresh,icon={Icon(Icons.Outlined.Refresh,null,Modifier.size(18.dp))})
+                if(driver && tab==1) {
+                    Spacer(Modifier.width(14.dp))
+                    WordArtPlus("发布新行程", enabled=!state.busy) { open("publish") }
+                }
+                if(!driver) {
+                    Spacer(Modifier.width(6.dp))
+                    ToolbarAction("刷新",enabled=!state.busy,onClick=vm::refresh,icon={Icon(Icons.Outlined.Refresh,null,Modifier.size(18.dp))})
+                }
             }
 
         }
