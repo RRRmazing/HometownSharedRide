@@ -129,9 +129,9 @@ import cn.hometown.ride.data.*
     Column(Modifier.fillMaxSize().imePadding()) {
         PageBar("熟人车主列表", back)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(RideSpace.page), verticalArrangement = Arrangement.spacedBy(RideSpace.gap)) {
-            OutlinedTextField(query, { query = it }, label = { Text("搜索车主昵称") }, singleLine = true,
+            OutlinedTextField(query, { query = it }, label = { Text("从全体车主中搜索熟人进行认证") }, singleLine = true,
                 leadingIcon = { Icon(Icons.Outlined.Search, null) },
-                modifier = Modifier.fillMaxWidth().testTag("搜索车主昵称"), shape = MaterialTheme.shapes.small,
+                modifier = Modifier.fillMaxWidth().testTag("从全体车主中搜索熟人进行认证"), shape = MaterialTheme.shapes.small,
                 colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = CardSurface, focusedContainerColor = CardSurface, unfocusedBorderColor = Border))
             if (keyword.isNotBlank()) {
                 Surface(shape = MaterialTheme.shapes.medium, color = CardSurface, modifier = Modifier.fillMaxWidth()) {

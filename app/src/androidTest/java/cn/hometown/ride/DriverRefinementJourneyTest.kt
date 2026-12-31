@@ -56,7 +56,7 @@ class DriverRefinementJourneyTest:MapUiHarness() {
         val other=apiToken("13800000011")
         startApp();login("13800000003",true)
         nav("我的");click("熟人车主列表",scroll=true)
-        find("搜索车主昵称");fill("搜索车主昵称","周")
+        find("从全体车主中搜索熟人进行认证");fill("从全体车主中搜索熟人进行认证","周")
         find("周明远");click("周明远",scroll=false)
         find("邀请熟悉车主");find("备注（最多80字）")
         fill("备注（最多80字）","字".repeat(90));find("80/80",scroll=true)

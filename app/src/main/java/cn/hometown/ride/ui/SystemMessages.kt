@@ -18,15 +18,12 @@ import cn.hometown.ride.data.*
     val messages = state.notices.filter { it.isAdminMessage() }
     Column(Modifier.fillMaxSize()) {
         PageBar("系统消息", back, action = {
-            IconButton(onClick = vm::refresh, enabled = !state.busy) { Icon(Icons.Outlined.Refresh, "刷新消息") }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                ToolbarAction("刷新", enabled = !state.busy, onClick = vm::refresh, icon = { Icon(Icons.Outlined.Refresh, null, Modifier.size(18.dp)) })
+                ToolbarAction("全部已读", enabled = !state.busy && messages.any { !it.read }, onClick = { vm.post("notices/read", mapOf("category" to "account"), "已将全部管理员消息标为已读") })
+            }
         })
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(RideSpace.page), verticalArrangement = Arrangement.spacedBy(RideSpace.gap)) {
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("管理员消息", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    TextButton(onClick = { vm.post("notices/read", mapOf("category" to "account"), "已将全部管理员消息标为已读") }, enabled = !state.busy && messages.any { !it.read }) { Text("全部已读") }
-                }
-            }
             if (messages.isEmpty()) item { EmptyState("暂无管理员消息") }
             items(messages, key = { "n-${it.id}" }) { n -> NoticeCard(n, state.busy) { vm.deleteNotice(n.id) } }
         }

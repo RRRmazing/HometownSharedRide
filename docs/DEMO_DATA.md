@@ -85,3 +85,7 @@
 ## 2026-12-31 管理员消息演示
 
 云端演示车主盛开的花（13800000003）新增一条 `category=account` 的管理员消息“恭喜您成为准入车主”（`.runtime/apply_admin_notice_demo.py`）。系统消息页面只展示管理员消息，原有行程提醒类通知保留在库中但不再出现在该页面。
+
+## 2026-12-31 熟人关系演示调整
+
+经用户批准，云端删除刘建国、盛开的花分别指向山间清风、林晓霞、故乡的风的 6 条 accepted 熟人认证，避免两位主要演示车主与全部车主都是熟人，便于演示“熟人车主列表”搜索与新邀请。剩余 accepted：两位主要演示车主各自与周明远、一路向南、黄志远；刘建国→盛开的花仍为 pending。回滚记录与结果见 `.runtime/demo-vouch-candidate-rollback-20261231.json`、`artifacts/demo-vouch-candidates-result.json`。
