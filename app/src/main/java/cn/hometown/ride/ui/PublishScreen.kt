@@ -25,19 +25,21 @@ import cn.hometown.ride.BuildConfig
 import cn.hometown.ride.data.*
 
 @Composable fun PublishScreen(state: RideState, vm: RideViewModel, close: () -> Unit = {}, editTrip: Trip? = null, editDemand: Demand? = null,
-    reuse: Agreement? = null, returning: Boolean = false, initialPickup: String = "", initialDropoff: String = "", initialDate: String? = null, initialPeople: Int = 1, onPublished: ((Int) -> Unit)? = null) {
+    reuse: Agreement? = null, reuseTrip: Trip? = null, reuseReverse: Boolean = false, returning: Boolean = false, initialPickup: String = "", initialDropoff: String = "", initialDate: String? = null, initialPeople: Int = 1, onPublished: ((Int) -> Unit)? = null) {
     val user=state.user ?: return
     val driver=user.isDriver
     val editing=editTrip!=null || editDemand!=null
+    val reuseOrigin = reuseTrip?.let { if (reuseReverse) it.destination else it.origin }
+    val reuseDestination = reuseTrip?.let { if (reuseReverse) it.origin else it.destination }
     var step by rememberSaveable {mutableIntStateOf(0)}
     var date by rememberSaveable {mutableStateOf(editTrip?.date ?: editDemand?.date ?: initialDate ?: rideToday().plusDays(1).toString())}
-    var time by rememberSaveable {mutableStateOf(editTrip?.time_window ?: editDemand?.time_window ?: reuse?.time_window?.ifBlank { "下午" } ?: "下午")}
-    var origin by rememberSaveable {mutableStateOf(editTrip?.origin ?: "")}
-    var destination by rememberSaveable {mutableStateOf(editTrip?.destination ?: "")}
+    var time by rememberSaveable {mutableStateOf(editTrip?.time_window ?: editDemand?.time_window ?: reuse?.time_window?.ifBlank { "下午" } ?: reuseTrip?.time_window ?: "下午")}
+    var origin by rememberSaveable {mutableStateOf(editTrip?.origin ?: reuseOrigin ?: "")}
+    var destination by rememberSaveable {mutableStateOf(editTrip?.destination ?: reuseDestination ?: "")}
     var pickup by rememberSaveable {mutableStateOf(editDemand?.pickup?.ifBlank {editDemand.origin} ?: (if (returning) reuse?.dropoff?.ifBlank {reuse.destination} else reuse?.pickup?.ifBlank {reuse.origin}) ?: initialPickup)}
     var dropoff by rememberSaveable {mutableStateOf(editDemand?.dropoff?.ifBlank {editDemand.destination} ?: (if (returning) reuse?.pickup?.ifBlank {reuse.origin} else reuse?.dropoff?.ifBlank {reuse.destination}) ?: initialDropoff)}
-    var people by rememberSaveable {mutableStateOf((editTrip?.capacity ?: editDemand?.people ?: reuse?.people ?: if(driver)3 else initialPeople).toString())}
-    var note by rememberSaveable {mutableStateOf(editTrip?.note ?: "")}
+    var people by rememberSaveable {mutableStateOf((editTrip?.capacity ?: editDemand?.people ?: reuse?.people ?: reuseTrip?.capacity ?: if(driver)3 else initialPeople).toString())}
+    var note by rememberSaveable {mutableStateOf(editTrip?.note ?: reuseTrip?.note ?: "")}
     var weeks by rememberSaveable {mutableStateOf("1")}
     var roundTrip by rememberSaveable {mutableStateOf(false)}
     var returnDate by rememberSaveable {mutableStateOf(rideToday().plusDays(2).toString())}
@@ -56,7 +58,7 @@ import cn.hometown.ride.data.*
     val back:()->Unit={if(step>0)step-- else close()}
     BackHandler(onBack=back)
     Column(Modifier.fillMaxSize().imePadding()) {
-        PageBar(when { editTrip!=null->"编辑行程";editDemand!=null->"编辑需求";reuse!=null->if(returning)"返程需求" else "再来一单";driver->"发布行程";else->"发布需求" },back)
+        PageBar(when { editTrip!=null->"编辑行程";editDemand!=null->"编辑需求";reuse!=null->if(returning)"返程需求" else "再来一单";reuseTrip!=null->if(reuseReverse)"发布返程" else "再发一趟";driver->"发布行程";else->"发布需求" },back)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal=RideSpace.page).padding(bottom=RideSpace.page),verticalArrangement=Arrangement.spacedBy(16.dp)) {
         if(!driver)Text(if (step==1) "往返安排" else "路线与时间",style=MaterialTheme.typography.headlineMedium)
         if (user.isAdmin || (driver && !user.canDrive)) EmptyState("通过车主准入后可发布行程")

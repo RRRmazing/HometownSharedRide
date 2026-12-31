@@ -29,11 +29,11 @@ import java.time.YearMonth
     Column(Modifier.fillMaxSize()) {
         val actions:@Composable RowScope.()->Unit = {
             Row(verticalAlignment=Alignment.CenterVertically) {
-                ToolbarAction("出行日历",onClick={open("calendar")})
                 if(driver && tab==1) {
-                    Spacer(Modifier.width(14.dp))
                     WordArtPlus("发布新行程", enabled=!state.busy) { open("publish") }
+                    Spacer(Modifier.width(14.dp))
                 }
+                ToolbarAction("出行日历",onClick={open("calendar")})
                 if(!driver) {
                     Spacer(Modifier.width(6.dp))
                     ToolbarAction("刷新",enabled=!state.busy,onClick=vm::refresh,icon={Icon(Icons.Outlined.Refresh,null,Modifier.size(18.dp))})

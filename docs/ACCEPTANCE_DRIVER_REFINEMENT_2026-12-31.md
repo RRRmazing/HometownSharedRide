@@ -67,3 +67,10 @@
 - 调整后云端行程日期范围 2027-01-03 至 2027-02-09；活跃需求日期 2027-01-31 至 2027-02-11；活跃约定日期 2027-01-31 至 2027-02-04；均不早于 2027-01-03。行程 78 / 需求 59 / 约定 41 数量不变，座位总账差异 0，状态和占座人数不变，历史记录与账号未改动。本机演示库 `hometown_demo` 按同一规则同步更新。
 - 回滚快照：`.runtime/demo-date-shift-cloud-rollback-20261231.json`、`.runtime/demo-date-shift-local-rollback-20261231.json`；结果：`artifacts/demo-date-shift-cloud-result.json`、`artifacts/demo-date-shift-local-result.json`。
 - 真机 `3de622fb` 重新打开应用后已读取云端新日期：车主“找乘客”列表需求日期为 2027-02-01 等，“出行计划”首张行程为 2027-01-03、其余为 2027-01-24 等，均不早于 2027-01-03；原账号与数据保留，截图为 `artifacts/phone-date-shift-home.png`、`artifacts/phone-date-shift-plans.png`。
+
+### 补充：顶栏加号互换、社区留言入列与车主历史行程（2026-12-31）
+
+- 车主“行程 → 出行计划”顶栏顺序调整：艺术字“+”在左，“出行日历”在右，中间保持 14dp 间距；真机截图已核对。
+- 车主“我的”顶部快捷卡片由“社区留言”改为“历史行程”（已完成与已取消 · 再发一趟），原顶部“社区留言”移到下方菜单列表第一行；乘客端保持原历史行程入口，管理员端保持原样。
+- 新增车主“历史行程”页面（`DriverPastJourneys`）：列出该车主已完成/已取消的乘客订单（日期、时段、状态、区域路线、乘客、人数、车型、本次总价），可“查看订单”进入约定详情；另列出没有关联乘客订单的已取消整趟行程。每条记录提供“再发一趟”和“发布返程”，进入发布行程页并预填路线、时段、座位数和备注，不复制原日期，由车主重新选择出发日期后发布；不占座、不修改历史。
+- `assembleDebug`、`lintDebug`、`testDebugUnitTest`、`assembleDeviceCheck`、`assembleDeviceCheckAndroidTest`、`lintDeviceCheck` 通过。最新 `deviceCheck` APK SHA-256 `13852d4e5e89233e627fc5017c0790c6fe28ec92a88598256fa1c5a7477edd21` 已覆盖安装真机 `3de622fb`；真机核对“我的”新入口、历史行程列表、“再发一趟”预填发布页及顶栏按钮互换。

@@ -121,7 +121,8 @@ import cn.hometown.ride.BuildConfig
                 composable("publish") { if(user.isDriver)PublishScreen(state, vm, back) else LaunchedEffect(Unit) { nav.popBackStack("home",false) } }
                 composable("matches/{id}") { e -> state.myDemands.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { MatchPage(it, state, vm, back, open) } ?: MissingPage(back) }
                 composable("plan/{id}") { e -> PlanDetails(e.arguments?.getString("id")?.toIntOrNull() ?: 0, state, back, open) }
-                composable("past") { PastJourneys(state, back, open) }
+                composable("past") { if(user.isDriver) DriverPastJourneys(state, back, open) else PastJourneys(state, back, open) }
+                composable("reuse-trip/{id}/{reverse}") { e -> state.myTrips.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { old -> PublishScreen(state, vm, back, reuseTrip = old, reuseReverse = e.arguments?.getString("reverse") == "true") } ?: MissingPage(back) }
                 composable("reuse/{id}/{reverse}") { e -> state.agreements.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { old -> val reverse=e.arguments?.getString("reverse")=="true"; JourneyComposer(state,vm,open,back,seed=JourneyDraft(pickup=(if(reverse)old.dropoff else old.pickup).ifBlank {if(reverse)old.destination else old.origin},dropoff=(if(reverse)old.pickup else old.dropoff).ifBlank {if(reverse)old.origin else old.destination},people=old.people),source=if(reverse)"由 ${old.date} 出行填写回程" else "沿用 ${old.date} 的地点") } ?: MissingPage(back) }
                 composable("reuse-demand/{id}/{reverse}") { e -> state.myDemands.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { old -> DemandInformationPage(old,state,vm,back,open,adding=true,reverse=e.arguments?.getString("reverse")=="true") } ?: MissingPage(back) }
                 composable("reuse-past-demand/{id}/{reverse}") {e -> state.pastDemands.find {it.id==e.arguments?.getString("id")?.toIntOrNull()}?.let {old -> val reverse=e.arguments?.getString("reverse")=="true";JourneyComposer(state,vm,open,back,seed=JourneyDraft(pickup=(if(reverse)old.dropoff else old.pickup).ifBlank {if(reverse)old.destination else old.origin},dropoff=(if(reverse)old.pickup else old.dropoff).ifBlank {if(reverse)old.origin else old.destination},people=old.people,rideMode=old.ride_mode))} ?: MissingPage(back)}
@@ -291,7 +292,7 @@ import cn.hometown.ride.BuildConfig
         }
         Row(Modifier.padding(16.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
             AccountShortcut("查看我的公开主页","看看对外展示的资料",Icons.Outlined.PersonOutline,SkyMist,Modifier.weight(1f)) {open("profile/${user.id}")}
-            if(user.isPassenger)AccountShortcut("历史行程","再来一单 · 一键返程",Icons.Outlined.History,LavenderSoft,Modifier.weight(1f)) {open("past")}
+            if(!user.isAdmin)AccountShortcut("历史行程",if(user.isDriver)"已完成与已取消 · 再发一趟" else "再来一单 · 一键返程",Icons.Outlined.History,LavenderSoft,Modifier.weight(1f)) {open("past")}
             else AccountShortcut("社区留言","家乡圈里的消息",Icons.Outlined.Forum,MintSoft,Modifier.weight(1f)) {open("community")}
         }
         if(user.isPassenger) {
@@ -300,7 +301,7 @@ import cn.hometown.ride.BuildConfig
         }
         Surface(shape=androidx.compose.foundation.shape.RoundedCornerShape(RideShape.sheet),color=CardSurface,modifier=Modifier.padding(horizontal=16.dp)) {
             Column(Modifier.padding(vertical=8.dp)) {
-                if(user.isPassenger)AccountMenu("社区留言",Icons.Outlined.Forum) {open("community")}
+                if(!user.isAdmin)AccountMenu("社区留言",Icons.Outlined.Forum) {open("community")}
                 if(user.isAdmin)AccountMenu("成员管理",Icons.Outlined.ManageAccounts,"${state.adminUsers.count {it.driver_status=="pending"}} 位待审核") {open("members")}
                 else if(user.isDriver) AccountMenu("车辆与准入",Icons.Outlined.DirectionsCar) {open("admission")}
                 if(user.isDriver) AccountMenu("熟人车主列表",Icons.Outlined.People) {open("familiar-drivers")}

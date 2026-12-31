@@ -61,6 +61,41 @@ import kotlinx.coroutines.launch
     }
 }
 
+@Composable fun DriverPastJourneys(state: RideState, back: () -> Unit, open: (String) -> Unit) {
+    val driverId = state.user?.id
+    val rides = state.agreements.filter { it.driver_id == driverId && it.status in listOf("completed", "cancelled") }.sortedByDescending { it.date + it.time_window }
+    val linkedTrips = rides.map { it.trip_id }.toSet()
+    val cancelledTrips = state.myTrips.filter { it.status == "cancelled" && it.id !in linkedTrips }.sortedByDescending { it.date + it.time_window }
+    Column(Modifier.fillMaxSize()) {
+        PageBar("历史行程", back)
+        LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            if (rides.isEmpty() && cancelledTrips.isEmpty()) item { EmptyState("暂无已完成或已取消的行程") }
+            items(rides, key = {"da${it.id}"}) { a -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("${a.date} · ${a.time_window} · ${statusText(a.status)}", color = TextSecondary)
+                RouteLine(a.origin, a.destination)
+                Text("乘客 ${a.passenger_name} · ${a.people} 人 · ${rideModeLabel(a.ride_mode)}", color = TextSecondary)
+                a.total_price_cents?.let { Text("${priceText(it)} · 本次总价", color = Brand, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) }
+                WrapRow {
+                    SecondaryButton(onClick = { open("ride/${a.id}") }) { Text("查看订单") }
+                    TextButton(onClick = { open("reuse-trip/${a.trip_id}/false") }) { Text("再发一趟") }
+                    TextButton(onClick = { open("reuse-trip/${a.trip_id}/true") }) { Text("发布返程") }
+                }
+                HorizontalDivider(color = Border)
+            } }
+            items(cancelledTrips, key = {"dt${it.id}"}) { t -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("${t.date} · ${t.time_window} · ${statusText(t.status)}", color = TextSecondary)
+                RouteLine(t.origin, t.destination)
+                Text("整趟行程已取消", color = TextSecondary)
+                WrapRow {
+                    SecondaryButton(onClick = { open("reuse-trip/${t.id}/false") }) { Text("再发一趟") }
+                    TextButton(onClick = { open("reuse-trip/${t.id}/true") }) { Text("发布返程") }
+                }
+                HorizontalDivider(color = Border)
+            } }
+        }
+    }
+}
+
 @Composable fun PastJourneys(state: RideState, back: () -> Unit, open: (String) -> Unit) {
     val rides=state.agreements.filter { it.passenger_id==state.user?.id && it.status in listOf("completed","cancelled") }.sortedByDescending { it.date }
     val linked=rides.mapNotNull { it.occurrence_id }.toSet()
