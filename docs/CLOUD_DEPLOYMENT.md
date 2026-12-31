@@ -1,6 +1,6 @@
 # Render + Neon 测试部署
 
-2026-12-31 管理员端整理与申请材料升级：提交 `d7c0a7c` 已推送 main，Render 自动部署并执行 Neon 迁移 `e410_application_photos`；公网 OpenAPI 已含 `GET /admin/users/{user_id}/photos/{photo_id}`，管理员 `/admin/users` 返回 `photos` 字段，云端账号仍为 16 个。待审核演示申请“返乡小杨”（13800000010）通过 `.runtime/add_cloud_pending_application.py` 经公网注册和提交申请追加；本次自动模式拦截该外网写入，尚未在云端执行，需用户批准后运行。最新真机 `deviceCheck` APK 已覆盖安装（SHA-256 `ad2b16f3b85504fa777d14b13eb9668f3f6be17d008100bb83ecfa86a905bb8a`）。
+2026-12-31 管理员端整理与申请材料升级：提交 `d7c0a7c` 已推送 main，Render 自动部署并执行 Neon 迁移 `e410_application_photos`；公网 OpenAPI 已含 `GET /admin/users/{user_id}/photos/{photo_id}`，管理员 `/admin/users` 返回 `photos` 字段。待审核演示申请“返乡小杨”（13800000010）已通过 `.runtime/add_cloud_pending_application.py` 经公网注册并提交申请追加：云端账号 17 个，状态 passenger/pending，备注与身份证、驾驶证、行驶证、车辆照片 4 类照片齐全，管理员照片接口返回 PNG 200。最新真机 `deviceCheck` APK 已覆盖安装（SHA-256 `ad2b16f3b85504fa777d14b13eb9668f3f6be17d008100bb83ecfa86a905bb8a`）。
 
 2026-12-31 车主历史演示数据：云端演示库车主盛开的花历史行程保留 3 条、每条 3 人拼车，同步修正需求/已占座并删除另外 2 条旧历史，座位差异 0；真机刷新已核对 3 张“已接 3 人”卡片。
 
