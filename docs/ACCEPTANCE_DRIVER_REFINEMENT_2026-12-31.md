@@ -91,3 +91,9 @@
 - 车主“历史行程”改为车主端自己的行程视角，不再照搬乘客端按订单/需求的列表：按历史行程聚合为卡片，显示日期时段、区域路线、已完成/已取消状态、“已接 N 人 · 合计 ¥X”和“查看乘客记录”；没有乘客订单的已取消整趟行程也作为行程卡片显示“整趟行程已取消”。
 - 点击历史行程卡片进入“历史·乘客名单”页：显示本趟日期、状态、路线、合计金额和乘客记录（乘客、人数、状态、车型、金额）；点击乘客“查看订单”进入订单详情，顶栏返回文案为“历史·乘客行程”，已完成订单标题显示“已完成”而非“正在生效”；“再发一趟 / 发布返程”放在历史乘客名单页底部，预填该行程路线、时间和座位数。
 - `assembleDebug`、`lintDebug`、`testDebugUnitTest`、`assembleDeviceCheck`、`assembleDeviceCheckAndroidTest`、`lintDeviceCheck` 通过。最新 `deviceCheck` APK SHA-256 `e75209f655786a94d28810dd730b4fc3ebdc92bec140af10f8e6c37aa15755e8` 已覆盖安装真机 `3de622fb`；真机核对行程卡片列表、历史·乘客名单、历史·乘客行程详情及“已完成”文案（`artifacts/phone-history-trip-list.png`、`artifacts/phone-history-trip-passengers.png`、`artifacts/hist-step2.png`）。
+
+### 补充：车主历史行程演示数据改为 3 条三人拼车（2026-12-31）
+
+- 按用户要求，演示车主盛开的花的已完成历史记录保留最近 3 条（2026-12-26、12-25、12-24，小林/阿敏/小文），每条人数由 1 人改为 3 人拼车；同步将对应需求人数改为 3、行程已占座改为 3。删除较早的 2 条历史记录（12-23 阿东、12-22 小叶）及其对应的已完成需求、历史行程和内部完成审计，保持座位总账差异 0。
+- 云端演示库当前合计 76 行程 / 57 需求 / 39 约定，已占座合计 45；本机 `hometown_demo` 同步为 76 行程 / 50 需求 / 39 约定，座位差异 0。回滚记录：`.runtime/driver-history-demo-rollback-20261231.json`、`.runtime/driver-history-demo-local-rollback-20261231.json`。
+- 真机刷新核对：车主历史行程恰好 3 张卡片，均显示“已接 3 人”（`artifacts/phone-history-3people.png`）。
