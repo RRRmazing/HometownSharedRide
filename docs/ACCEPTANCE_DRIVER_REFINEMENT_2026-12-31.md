@@ -85,3 +85,9 @@
 - 原因：此前“找乘客”列表和报价页只使用需求列表返回的区域字段 `origin/destination`，精确上下车点 `pickup/dropoff` 只在约定后或详情接口中提供，报价页没有请求详情；不是后端断线或未刷新。
 - 后端新增 `GET /demands/{occurrence_id}` 详情接口：普通 `/demands` 列表继续只返回区域、不返回精确点和手机号；仅需求本人或对该需求可见的已通过准入车主可读取精确 `pickup/dropoff`，其他账号返回 404。已补充隐私测试并通过（`test_review_privacy.py` 5 项）。
 - Android“发送搭载意向”页打开后请求该详情接口，读取成功后显示乘客设置的“上车点 / 下车点”精确标题与地址；读取中显示提示，失败保留区域兜底。最新 `deviceCheck` APK SHA-256 `43fb9f0c6e5e2a47c5dd09d28ed577eb33b26a1dc364c8929975b08f63939197` 已覆盖安装真机 `3de622fb`；云端 `/openapi.json` 已包含 GET 详情接口，真机实际打开小谢需求报价页已显示“东源县国有资产监督管理局附近 / 大学城中环东路382号”及完整地址（`artifacts/phone-quote-precise-detail.png`）。
+
+### 修正：车主历史行程按行程聚合 + 历史订单详情文案（2026-12-31）
+
+- 车主“历史行程”改为车主端自己的行程视角，不再照搬乘客端按订单/需求的列表：按历史行程聚合为卡片，显示日期时段、区域路线、已完成/已取消状态、“已接 N 人 · 合计 ¥X”和“查看乘客记录”；没有乘客订单的已取消整趟行程也作为行程卡片显示“整趟行程已取消”。
+- 点击历史行程卡片进入“历史·乘客名单”页：显示本趟日期、状态、路线、合计金额和乘客记录（乘客、人数、状态、车型、金额）；点击乘客“查看订单”进入订单详情，顶栏返回文案为“历史·乘客行程”，已完成订单标题显示“已完成”而非“正在生效”；“再发一趟 / 发布返程”放在历史乘客名单页底部，预填该行程路线、时间和座位数。
+- `assembleDebug`、`lintDebug`、`testDebugUnitTest`、`assembleDeviceCheck`、`assembleDeviceCheckAndroidTest`、`lintDeviceCheck` 通过。最新 `deviceCheck` APK SHA-256 `e75209f655786a94d28810dd730b4fc3ebdc92bec140af10f8e6c37aa15755e8` 已覆盖安装真机 `3de622fb`；真机核对行程卡片列表、历史·乘客名单、历史·乘客行程详情及“已完成”文案（`artifacts/phone-history-trip-list.png`、`artifacts/phone-history-trip-passengers.png`、`artifacts/hist-step2.png`）。

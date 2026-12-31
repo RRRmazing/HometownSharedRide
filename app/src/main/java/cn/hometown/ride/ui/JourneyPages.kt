@@ -93,8 +93,8 @@ import java.time.YearMonth
     var quote by remember {mutableStateOf(false)}
     var confirm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     Column(Modifier.fillMaxSize()) {
-        PageBar(if(owner)"乘客行程"else"有效订单", back)
-        LightHeading("${a.date} · ${if(a.status in listOf("confirmed","completed")) "正在生效" else statusText(a.status)}", "${if (a.status == "confirmed") a.pickup_time.ifBlank { a.time_window } else a.time_window} · ${a.people} 人")
+        PageBar(if(owner && a.status in listOf("completed","cancelled")) "历史·乘客行程" else if(owner) "乘客行程" else "有效订单", back)
+        LightHeading("${a.date} · ${when(a.status) { "confirmed" -> "正在生效"; else -> statusText(a.status) }}", "${if (a.status == "confirmed") a.pickup_time.ifBlank { a.time_window } else a.time_window} · ${a.people} 人")
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             if(a.status in listOf("confirmed","completed") || !owner) {
                 PreciseOrderPlace("上车点",a.pickup,a.origin)

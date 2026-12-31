@@ -3,11 +3,14 @@ package cn.hometown.ride.ui
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.draw.clipToBounds
@@ -61,37 +64,90 @@ import kotlinx.coroutines.launch
     }
 }
 
+private data class DriverHistoryGroup(
+    val tripId: Int, val date: String, val timeWindow: String, val origin: String, val destination: String,
+    val completed: Boolean, val agreements: List<Agreement>, val cancelledTripOnly: Boolean = false
+)
+
+private fun driverHistoryGroups(state: RideState): List<DriverHistoryGroup> {
+    val driverId = state.user?.id ?: return emptyList()
+    val history = state.agreements.filter { it.driver_id == driverId && it.status in listOf("completed", "cancelled") }
+    val groups = history.groupBy { it.trip_id }.map { (tripId, list) ->
+        val primary = list.sortedWith(compareByDescending<Agreement> { it.date }.thenByDescending { it.time_window }.thenByDescending { it.id }).first()
+        DriverHistoryGroup(tripId, primary.date, primary.time_window, primary.origin, primary.destination,
+            list.any { it.status == "completed" }, list.sortedBy { it.id })
+    }
+    val linked = history.map { it.trip_id }.toSet()
+    val cancelledTrips = state.myTrips.filter { it.status == "cancelled" && it.id !in linked }.map {
+        DriverHistoryGroup(it.id, it.date, it.time_window, it.origin, it.destination, false, emptyList(), true)
+    }
+    return (groups + cancelledTrips).sortedWith(compareByDescending<DriverHistoryGroup> { it.date }.thenByDescending { it.timeWindow })
+}
+
 @Composable fun DriverPastJourneys(state: RideState, back: () -> Unit, open: (String) -> Unit) {
-    val driverId = state.user?.id
-    val rides = state.agreements.filter { it.driver_id == driverId && it.status in listOf("completed", "cancelled") }.sortedByDescending { it.date + it.time_window }
-    val linkedTrips = rides.map { it.trip_id }.toSet()
-    val cancelledTrips = state.myTrips.filter { it.status == "cancelled" && it.id !in linkedTrips }.sortedByDescending { it.date + it.time_window }
+    val groups = driverHistoryGroups(state)
     Column(Modifier.fillMaxSize()) {
         PageBar("历史行程", back)
-        LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            if (rides.isEmpty() && cancelledTrips.isEmpty()) item { EmptyState("暂无已完成或已取消的行程") }
-            items(rides, key = {"da${it.id}"}) { a -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("${a.date} · ${a.time_window} · ${statusText(a.status)}", color = TextSecondary)
-                RouteLine(a.origin, a.destination)
-                Text("乘客 ${a.passenger_name} · ${a.people} 人 · ${rideModeLabel(a.ride_mode)}", color = TextSecondary)
-                a.total_price_cents?.let { Text("${priceText(it)} · 本次总价", color = Brand, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) }
-                WrapRow {
-                    SecondaryButton(onClick = { open("ride/${a.id}") }) { Text("查看订单") }
-                    TextButton(onClick = { open("reuse-trip/${a.trip_id}/false") }) { Text("再发一趟") }
-                    TextButton(onClick = { open("reuse-trip/${a.trip_id}/true") }) { Text("发布返程") }
+        LazyColumn(contentPadding = PaddingValues(RideSpace.page), verticalArrangement = Arrangement.spacedBy(RideSpace.gap)) {
+            if (groups.isEmpty()) item { EmptyState("暂无已完成或已取消的行程") }
+            items(groups, key = { "dh${it.tripId}" }) { g ->
+                val people = g.agreements.sumOf { it.people }
+                val total = g.agreements.sumOf { it.total_price_cents ?: 0 }.takeIf { it > 0 }
+                Surface(shape = MaterialTheme.shapes.medium, color = CardSurface,
+                    modifier = Modifier.fillMaxWidth().clickable { open("history-trip/${g.tripId}") }) {
+                    Column(Modifier.padding(RideSpace.card), verticalArrangement = Arrangement.spacedBy(RideSpace.gap)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RideSpace.small)) {
+                            Text("${g.date} · ${g.timeWindow}", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                            Tag(if (g.completed) "已完成" else "已取消", if (g.completed) Success else TextSecondary)
+                        }
+                        RouteLine(g.origin, g.destination)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(if (g.agreements.isEmpty()) "整趟行程已取消" else "已接 ${people} 人" + (total?.let { " · 合计 ${priceText(it)}" } ?: ""),
+                                Modifier.weight(1f), color = TextSecondary)
+                            Text("查看乘客记录", color = Brand)
+                            Icon(Icons.Outlined.ChevronRight, null, tint = Brand)
+                        }
+                    }
                 }
-                HorizontalDivider(color = Border)
-            } }
-            items(cancelledTrips, key = {"dt${it.id}"}) { t -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("${t.date} · ${t.time_window} · ${statusText(t.status)}", color = TextSecondary)
-                RouteLine(t.origin, t.destination)
-                Text("整趟行程已取消", color = TextSecondary)
-                WrapRow {
-                    SecondaryButton(onClick = { open("reuse-trip/${t.id}/false") }) { Text("再发一趟") }
-                    TextButton(onClick = { open("reuse-trip/${t.id}/true") }) { Text("发布返程") }
+            }
+        }
+    }
+}
+
+@Composable fun DriverHistoryTripPage(state: RideState, tripId: Int, back: () -> Unit, open: (String) -> Unit) {
+    val group = driverHistoryGroups(state).firstOrNull { it.tripId == tripId }
+    if (group == null) {
+        Column(Modifier.fillMaxSize()) { PageBar("历史·乘客名单", back); EmptyState("行程记录暂不可见，请返回后刷新") }
+        return
+    }
+    val people = group.agreements.sumOf { it.people }
+    val total = group.agreements.sumOf { it.total_price_cents ?: 0 }.takeIf { it > 0 }
+    Column(Modifier.fillMaxSize()) {
+        PageBar("历史·乘客名单", back)
+        LightHeading("${group.date} · ${group.timeWindow}", "${if (group.completed) "已完成" else "已取消"} · ${people} 人")
+        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(RideSpace.page), verticalArrangement = Arrangement.spacedBy(RideSpace.gap)) {
+            item { RouteLine(group.origin, group.destination) }
+            if (total != null) item { Text("合计 ${priceText(total)}", color = Brand, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) }
+            if (group.agreements.isEmpty()) item { EmptyState("这趟行程没有关联的乘客订单") }
+            items(group.agreements, key = { "dha${it.id}" }) { a ->
+                Surface(shape = MaterialTheme.shapes.small, color = PassengerSurfaces[a.id % PassengerSurfaces.size],
+                    modifier = Modifier.fillMaxWidth().clickable { open("ride/${a.id}") }) {
+                    Row(Modifier.padding(RideSpace.card), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RideSpace.small)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("${a.passenger_name} · ${a.people} 人", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                            Text("${statusText(a.status)} · ${rideModeLabel(a.ride_mode)}" + (a.total_price_cents?.let { " · ${priceText(it)}" } ?: ""), color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text("查看订单", color = Brand, style = MaterialTheme.typography.bodySmall)
+                        Icon(Icons.Outlined.ChevronRight, null, tint = Brand)
+                    }
                 }
-                HorizontalDivider(color = Border)
-            } }
+            }
+            item {
+                WrapRow {
+                    SecondaryButton(onClick = { open("reuse-trip/${group.tripId}/false") }) { Text("再发一趟") }
+                    TextButton(onClick = { open("reuse-trip/${group.tripId}/true") }) { Text("发布返程") }
+                }
+            }
         }
     }
 }
