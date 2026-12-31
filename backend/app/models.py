@@ -30,6 +30,16 @@ class User(Base):
     blocked: Mapped[bool] = mapped_column(default=False)
 
 
+class DriverApplicationPhoto(Base):
+    __tablename__ = "driver_application_photos"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(30))
+    data: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
+    created_at: Mapped[str] = mapped_column(String(40), default=now)
+    __table_args__ = (UniqueConstraint("user_id", "kind"),)
+
+
 class Token(Base):
     __tablename__ = "tokens"
     digest: Mapped[str] = mapped_column(String(64), primary_key=True)

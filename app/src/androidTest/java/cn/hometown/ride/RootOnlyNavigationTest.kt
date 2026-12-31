@@ -43,7 +43,7 @@ class RootOnlyNavigationTest:MapUiHarness() {
         login("13800000009");navigation(true)
         click("成员管理");find("成员管理");navigation(false)
         back();find("管理");navigation(true)
-        nav("消息");navigation(true);nav("管理");navigation(true)
+        nav("申请");navigation(true);nav("管理");navigation(true)
         screenshot("root-only-navigation-admin")
         status("Passenger embedded picker/manual input, calendar, edit and account; driver publish/calendar; admin members all hide bottom navigation, and back restores root navigation")
     }

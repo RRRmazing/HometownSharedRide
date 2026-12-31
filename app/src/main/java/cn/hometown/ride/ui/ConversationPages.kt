@@ -45,6 +45,11 @@ import java.util.UUID
 }
 
 @Composable fun ConversationListPage(state:RideState,vm:RideViewModel,open:(String)->Unit,active:Boolean) {
+    if (state.user?.isAdmin == true) {
+        LaunchedEffect(active) { if (active) vm.refresh() }
+        AdminApplicationsPage(state, vm, open)
+        return
+    }
     val foreground=conversationForeground()
     LaunchedEffect(active,foreground) {while(active && foreground) {vm.refreshConversations();delay(5000)}}
     Column(Modifier.fillMaxSize()) {

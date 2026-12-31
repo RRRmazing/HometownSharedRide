@@ -1,5 +1,21 @@
 # 家乡顺风车验收指南
 
+2026-12-31 管理员端整理：
+- 已实现：“管理”首页删除顶行标题，头像显示“管”、名称显示“管理员”并与刷新放在顶部；移除“查看公开主页”；“社区留言”移到“成员管理”下一行的设置项（无小字解释）。底部导航交换为“申请”“管理”。
+- 已实现：“成员管理”只列已通过准入的车主（不含管理员和普通乘客），无“尚未申请”状态；新增昵称搜索框；默认按昵称首字拼音首字母排序，特殊字符排最后，同字母内新账号在前。车主详情顶部标题为“车主信息”，移除“·#x”和“成员与车主审核”。待审核车主申请显示在“申请”列表，点击进入申请信息页，底部提供“通过”和“驳回”；驳回必须填写原因，服务端在驳回时给申请人发送系统消息（含驳回原因）。
+- 已验证：`backend` 全量测试 `109 passed, 3 skipped`（SQLite，默认）；`gradlew.bat :app:assembleDebug :app:lintDebug :app:testDebugUnitTest :app:assembleDeviceCheck` 通过，含新增 `MemberSortTest`。独立模拟器 PostgreSQL 集成测试 `AdminManagementTest` 通过（1 项）：覆盖管理首页、导航顺序、成员过滤/排序/搜索、车主详情标题、申请列表、驳回原因系统消息、通过后角色转换；证据见 `artifacts/admin-emulator/20261231_103530/`（截图已人工查看）。
+- 已验证（真机覆盖安装）：`deviceCheck` 新 APK（SHA-256 `d3fecafbf0dfaa6686f2731d91264c2ec0120215d05ec9a2cfa477297f3787c1`）已 `adb install -r` 覆盖安装到 3de622fb，保留首次安装时间与原应用数据；未在真机重复跑交互测试。
+- 需部署/尚未验证：云端 Render 服务仍是上一版本后端；驳回原因写入系统消息需要部署本次后端改动后才在云端生效。未做云端部署。
+
+2026-12-31 管理员端补充（车主申请材料与演示申请）：
+- 已实现：申请成为车主改为填写备注（2–200 字）+ 上传 4 张照片，参考顺风车平台常见材料：身份证、驾驶证、行驶证、车辆照片；每张应用内压缩为 ≤1MB JPEG，可选取相册或拍摄；提交前必须 4 张齐全并勾选真实性确认。服务端校验备注、4 类照片齐全及 JPEG/PNG 格式，重复申请覆盖旧材料。
+- 已实现：新增 `driver_application_photos` 表及 Alembic 迁移 `e410_application_photos`；照片仅管理员通过 `/admin/users/{id}/photos/{photo_id}` 读取，响应 `Cache-Control: private, no-store`，普通列表、公开主页和本人 `/me` 不返回；管理员申请详情页显示申请备注和四类证明材料缩略图。
+- 已实现：基础种子 `python -m app.seed` 增加待审核演示申请“返乡小杨”（13800000010，乘客身份、待审核、备注与 4 张合成占位材料图）；已有本机演示库可显式运行 `python -m app.seed_driver_application --apply`（未在云端执行）。
+- 已验证：后端全量测试 `112 passed, 3 skipped`；新增材料校验、管理员私有照片读取/越权拒绝、重复申请覆盖及演示占位图测试。`gradlew.bat :app:assembleDebug :app:lintDebug :app:testDebugUnitTest :app:assembleDebugAndroidTest :app:assembleDeviceCheck` 通过。
+- 已验证：独立模拟器 + PostgreSQL 集成测试 `AdminManagementTest`、`DriverAdmissionTest` 共 3 项通过（使用最新 APK 重装）；覆盖种子演示申请详情与占位照片显示、申请审批、照片材料展示、申请表单基础校验。截图 `artifacts/admin-emulator/20261231_105725/phone-files/admin-demo-application.png` 已查看，4 类材料缩略图正常显示。
+- 需部署/尚未验证：云端后端和云端演示库尚未更新/追加该待审核演示申请；部署新迁移 `e410_application_photos` 前，真机新申请表单无法在旧云端后端提交，管理员“申请”列表也暂时没有云端演示数据。未做云端写入或部署。
+- 已验证（真机覆盖安装）：包含本次改动的 `deviceCheck` APK（SHA-256 `ad2b16f3b85504fa777d14b13eb9668f3f6be17d008100bb83ecfa86a905bb8a`）已覆盖安装到 3de622fb，首次安装时间仍为 2026-12-26，原应用数据保留。
+
 2026-12-31 车主页面调整：核心交互已通过真机测试并恢复原应用数据，人数筛选限定 1–10；找乘客第二条演示数据已改为专车。实际结果及云端部署边界见 [车主页面调整验收](ACCEPTANCE_DRIVER_REFINEMENT_2026-12-31.md)。
 
 2026-12-31 续接：完成交接问题修复与针对性真机验收，最新 APK 已覆盖原 `deviceCheck` 应用，687 个持久文件恢复核对零差异。本轮实际结果、测试范围与未部署项见 [当前交接](HANDOFF_CURRENT.md)。车主阶段 A–D 的前序交付记录见 [当前交接](HANDOFF_CURRENT.md)。

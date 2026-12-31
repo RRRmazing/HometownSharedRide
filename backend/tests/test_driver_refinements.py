@@ -1,7 +1,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from sqlalchemy import select, func
 from app.models import Agreement, Trip, Transfer
-from conftest import trip, demand, apply, familiar
+from conftest import trip, demand, apply, familiar, driver_application
 
 
 def test_familiar_request_swipe_ignore_is_silent_and_reverse_request_is_not_duplicated(setup):
@@ -56,5 +56,5 @@ def test_transfer_requires_familiar_driver_and_is_atomic_under_duplicate_send(se
 
 def test_admin_decides_admission_without_familiarity_count(setup,monkeypatch):
     s=setup;c,h=s['client'],s['headers'];monkeypatch.setenv('MIN_DRIVER_VOUCHES','99')
-    assert c.post('/drivers/apply',headers=h[1],json={'vehicle':'白色五座轿车','evidence':'已向管理员出示车辆资料'}).status_code==200
+    assert c.post('/drivers/apply',headers=h[1],json=driver_application('白色五座轿车，已上传证件和车辆照片。')).status_code==200
     assert c.post('/admin/users/1/approve',headers=h[5]).status_code==200

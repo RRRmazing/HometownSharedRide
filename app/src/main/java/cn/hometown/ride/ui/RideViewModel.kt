@@ -150,6 +150,15 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
         finally { mutableDraft.value = ""; draftAccount = null; mutable.value = RideState(initialized = true, server = repository.baseUrl) }
     }
     fun post(path: String, body: Any = emptyMap<String, String>(), success: String = "已保存", onSuccess: () -> Unit = {}) = task(success, onSuccess = onSuccess) { repository.post(path, body) }
+    fun applyDriver(note: String, photos: Map<String, ByteArray>) = post("drivers/apply", mapOf(
+        "note" to note,
+        "photos" to applicationPhotoKinds.map { kind ->
+            mapOf("kind" to kind, "data_base64" to android.util.Base64.encodeToString(requireNotNull(photos[kind]), android.util.Base64.NO_WRAP))
+        }
+    ), "申请已提交，请联系管理员核查")
+    suspend fun adminPhoto(userId: Int, photoId: Int): ByteArray? = try {
+        repository.media("admin/users/$userId/photos/$photoId")
+    } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
     fun put(path: String, body: Any, success: String = "已更新并通知乘客", onSuccess: () -> Unit = {}) = task(success, onSuccess = onSuccess) { repository.put(path, body) }
     fun interestVoiceSource(interestId:Int,voiceId:Int):Pair<String,Map<String,String>> = (repository.baseUrl+"interests/$interestId/voices/$voiceId") to mapOf("Authorization" to "Bearer ${repository.token}")
     fun sendDriverIntent(id:Int,price:Int,note:String,clips:List<IntentDraftVoice>,requestKey:String,done:()->Unit,tripId:Int?=null) = task("搭载意向已发送",onSuccess=done) {

@@ -79,3 +79,11 @@ def familiar(s, first=3, second=4):
     with s['factory'].begin() as db:
         if not db.scalar(select(Vouch.id).where(Vouch.source_id==first,Vouch.target_id==second)):
             db.add(Vouch(source_id=first,target_id=second,note="同村认识多年，已双方认证",status="accepted"))
+
+
+PNG_1X1 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+
+
+def driver_application(note="本人白色轿车，周末往返河源和广州，可带一个行李箱。"):
+    return {"note": note, "photos": [{"kind": kind, "data_base64": PNG_1X1}
+                                     for kind in ("id_card", "driving_license", "vehicle_license", "vehicle")]}

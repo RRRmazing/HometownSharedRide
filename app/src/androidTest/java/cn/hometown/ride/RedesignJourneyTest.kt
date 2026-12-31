@@ -86,8 +86,8 @@ class RedesignJourneyTest : NativeUiHarness() {
             fill("认识依据", "Same hometown for years"); click("提交认识依据")
             find("认识依据已记录", partial = true); logout()
         }
-        login("13800000009"); click("成员管理"); click("PhoneDriver")
-        click("通过准入"); click("确认", scroll = false); find("已通过车主准入", partial = true); screenshot("15-admin-approved"); logout(admin = true)
+        login("13800000009"); click("申请", scroll = false); click("PhoneDriver")
+        click("通过", scroll = false); click("确认", scroll = false); find("已通过车主准入", partial = true); screenshot("15-admin-approved"); logout(admin = true)
         login("13900000111"); click("发布车主行程")
         fill("出发地（大致地点）", "NewTown"); fill("目的地（大致地点）", "NewCity")
         fill("备注（选填）", "Small bags welcome"); click("发布车主行程")

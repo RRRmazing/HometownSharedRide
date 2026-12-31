@@ -5,7 +5,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-data class User(val id: Int = 0, val name: String = "", val phone: String = "", val role: String = "passenger", val driver_status: String = "none", val vehicle: String = "", val vehicle_evidence: String = "", val blocked: Boolean = false, val vouch_count: Int = 0, val vouches: List<Vouch> = emptyList(), val contact_phone: String = "", val order_phone: String = "", val wechat: String = "", val show_phone: Boolean = true, val show_wechat: Boolean = false, val hidden_orders: List<Int> = emptyList()) {
+data class ApplicationPhotoRef(val id: Int = 0, val kind: String = "")
+data class User(val id: Int = 0, val name: String = "", val phone: String = "", val role: String = "passenger", val driver_status: String = "none", val vehicle: String = "", val vehicle_evidence: String = "", val blocked: Boolean = false, val vouch_count: Int = 0, val vouches: List<Vouch> = emptyList(), val photos: List<ApplicationPhotoRef> = emptyList(), val contact_phone: String = "", val order_phone: String = "", val wechat: String = "", val show_phone: Boolean = true, val show_wechat: Boolean = false, val hidden_orders: List<Int> = emptyList()) {
     val isDriver get() = role == "driver"
     val canDrive get() = isDriver && driver_status == "approved"
     val isPassenger get() = role == "passenger"
@@ -62,6 +63,15 @@ fun statusText(status: String) = when (status) {
 }
 
 fun rideModeLabel(mode:String) = if(mode=="charter") "包整车" else "拼车"
+
+val applicationPhotoKinds = listOf("id_card", "driving_license", "vehicle_license", "vehicle")
+fun applicationPhotoLabel(kind: String) = when (kind) {
+    "id_card" -> "身份证"
+    "driving_license" -> "驾驶证"
+    "vehicle_license" -> "行驶证"
+    "vehicle" -> "车辆照片"
+    else -> "证明材料"
+}
 
 data class IntentVoice(val id:Int=0,val duration_ms:Int=0)
 

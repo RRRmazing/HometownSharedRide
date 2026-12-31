@@ -13,9 +13,26 @@ class Register(Login):
     name: str = Field(min_length=1, max_length=40)
 
 
+class ApplicationPhotoInput(BaseModel):
+    kind: Literal["id_card", "driving_license", "vehicle_license", "vehicle"]
+    data_base64: str = Field(min_length=16, max_length=1400000)
+
+
 class DriverApply(BaseModel):
-    vehicle: str = Field(min_length=2, max_length=100)
-    evidence: str = Field(min_length=5, max_length=1000)
+    note: str = Field(max_length=200)
+    photos: list[ApplicationPhotoInput] = Field(min_length=4, max_length=4)
+
+    @field_validator("note")
+    @classmethod
+    def nonblank(cls, value):
+        value = value.strip()
+        if len(value) < 2:
+            raise ValueError("请填写备注（车型、颜色、车牌等）")
+        return value
+
+
+class AdminReason(BaseModel):
+    reason: str = Field(default="", max_length=300)
 
 
 class TripCreate(BaseModel):

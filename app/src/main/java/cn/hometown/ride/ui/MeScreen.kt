@@ -20,8 +20,6 @@ import cn.hometown.ride.data.*
 
 @Composable fun MeScreen(state: RideState, vm: RideViewModel, selectedPage: Int = 0, hideHeader: Boolean = false, onVouch: (User) -> Unit = {}, openContact: () -> Unit = {}) {
     val user = state.user ?: return
-    var vehicle by rememberSaveable { mutableStateOf("") }
-    var evidence by rememberSaveable { mutableStateOf("") }
     var post by rememberSaveable { mutableStateOf("") }
     var page by rememberSaveable(selectedPage) { mutableIntStateOf(selectedPage) }
     var confirmation by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
@@ -56,40 +54,16 @@ import cn.hometown.ride.data.*
                     if (user.isAdmin) TextButton(onClick = { confirmation = "隐藏这条留言？" to { vm.post("admin/posts/${p.id}/hide", success = "留言已隐藏") } }, enabled = !state.busy) { Text("隐藏留言") }
                 } }
             }
-            1 -> if (user.isAdmin) {
-                Text("成员与车主审核", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-
-                state.adminUsers.forEach { member -> Panel {
-                    Text("${member.name} · #${member.id}", fontWeight = FontWeight.Bold)
-                    Text(member.phone)
-                    StatusTag(member.driver_status)
-                    if (member.vehicle.isNotBlank()) Text(member.vehicle)
-                    if (member.vehicle_evidence.isNotBlank()) Text("车辆核查说明：${member.vehicle_evidence}")
-                    if (member.id != user.id) {
-                        if (member.driver_status == "pending") WrapRow {
-                            ActionButton(onClick = { confirmation = "确认你已核查车辆资料，通过 ${member.name} 的车主准入？" to { vm.post("admin/users/${member.id}/approve", success = "已通过车主准入") } }, enabled = !state.busy) { Text("通过准入") }
-                            TextButton(onClick = { vm.post("admin/users/${member.id}/reject", success = "已退回申请") }, enabled = !state.busy) { Text("退回申请") }
-                        }
-                        TextButton(onClick = { val action = if (member.blocked) "unblock" else "block"; confirmation = "${if (member.blocked) "恢复" else "停用"} ${member.name} 的账号？" to { vm.post("admin/users/${member.id}/$action", success = "账号状态已更新") } }, enabled = !state.busy) { Text(if (member.blocked) "恢复账号" else "停用账号") }
-                    }
-                } }
-            } else {
+            1 -> {
                 Panel {
-                    Text("车主准入", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text("车辆与准入", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     StatusTag(user.driver_status)
-                    if (user.isPassenger) {
-                        Field("车辆说明（车型、颜色、车牌部分信息）", vehicle, { vehicle = it })
-                        Field("车辆核查说明（如何向管理员出示人车关系资料）", evidence, { evidence = it }, lines = 3)
-
-                        Text("审核通过后使用车主身份；先处理完活动乘客安排。", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-                        ActionButton(onClick = { vm.post("drivers/apply", mapOf("vehicle" to vehicle, "evidence" to evidence), "申请已提交，请联系管理员核查") }, enabled = !state.busy && vehicle.length >= 2 && evidence.length >= 5) { Text("提交准入申请") }
-                    } else {
-                        Text(user.vehicle.ifBlank { "暂无车辆资料" })
-                        Text(user.vehicle_evidence.ifBlank { "暂无车辆核查说明" })
-                        Text(if (user.canDrive) "你已可以发布出行计划和承接需求。" else "当前准入不可用，请联系管理员；账号仍为车主身份。")
-                    }
+                    Text("车辆说明", style = MaterialTheme.typography.titleMedium)
+                    Text(user.vehicle.ifBlank { "暂无车辆资料" })
+                    Text("申请备注", style = MaterialTheme.typography.titleMedium)
+                    Text(user.vehicle_evidence.ifBlank { "暂无申请备注" })
+                    Text(if (user.canDrive) "你已可以发布出行计划和承接需求。" else "当前准入不可用，请联系管理员；账号仍为车主身份。")
                 }
-
             }
             else -> {
                 MenuRow("在订单中提供联系方式") { openContact() }

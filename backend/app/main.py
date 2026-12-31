@@ -1,19 +1,21 @@
+import base64
 import hashlib
 import os
 import secrets
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone, date as calendar_date
 from fastapi import FastAPI, Depends, HTTPException
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from sqlalchemy import select, update, or_, delete
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 from .db import Base, engine, session
-from .models import User, Token, Trip, DemandGroup, Occurrence, Agreement, Transfer, Notice, Vouch, Post, Audit, Interest, DriverFavorite, now, today
-from .schemas import Login, Register, DriverApply, TripCreate, TripUpdate, TripBatchCreate, DemandCreate, DemandUpdate, Apply, Offer, Offline, Arrangement, TransferCreate, TextBody, VouchBody, NoticeRead, PushRequest, InterestQuote, ConfirmPrice
+from .models import User, DriverApplicationPhoto, Token, Trip, DemandGroup, Occurrence, Agreement, Transfer, Notice, Vouch, Post, Audit, Interest, DriverFavorite, now, today
+from .schemas import Login, Register, DriverApply, AdminReason, TripCreate, TripUpdate, TripBatchCreate, DemandCreate, DemandUpdate, Apply, Offer, Offline, Arrangement, TransferCreate, TextBody, VouchBody, NoticeRead, PushRequest, InterestQuote, ConfirmPrice
 from .security import current_user, password_hash, verify, driver, passenger, admin, lock_account
 from .services import get, future, notify, audit, visible, require_trip_owner, confirm, cancel, reserve
 from .presenters import user_view, trip_view, occurrence_view, agreement_view
+from .application_materials import PHOTO_KINDS, valid_photo
 
 
 @asynccontextmanager
@@ -155,7 +157,23 @@ def apply_driver(body: DriverApply, u: User = Depends(current_user), db: Session
     passenger(u)
     if u.driver_status == "approved":
         raise HTTPException(409, "已通过准入，请联系管理员变更车辆资料")
-    u.vehicle, u.vehicle_evidence, u.driver_status = body.vehicle, body.evidence, "pending"
+    if {p.kind for p in body.photos} != set(PHOTO_KINDS) or len(body.photos) != len(PHOTO_KINDS):
+        raise HTTPException(400, "请提交身份证、驾驶证、行驶证和车辆照片")
+    decoded = {}
+    for photo in body.photos:
+        try:
+            data = base64.b64decode(photo.data_base64, validate=True)
+        except Exception:
+            raise HTTPException(400, "照片格式不正确")
+        if not valid_photo(data):
+            raise HTTPException(400, "请上传小于 1MB 的 JPEG 或 PNG 照片")
+        decoded[photo.kind] = data
+    u.vehicle = body.note[:100]
+    u.vehicle_evidence = body.note
+    u.driver_status = "pending"
+    db.execute(delete(DriverApplicationPhoto).where(DriverApplicationPhoto.user_id == u.id))
+    for kind in PHOTO_KINDS:
+        db.add(DriverApplicationPhoto(user_id=u.id, kind=kind, data=decoded[kind]))
     db.commit()
     return user_view(u, True)
 
@@ -1197,16 +1215,30 @@ def post(body: TextBody, u: User = Depends(current_user), db: Session = Depends(
 @app.get("/admin/users")
 def admin_users(u: User = Depends(current_user), db: Session = Depends(session)):
     admin(u)
-    return [{**user_view(x, True), "vouch_count": len(db.scalars(select(Vouch).join(User, Vouch.source_id == User.id).where(Vouch.target_id == x.id, Vouch.status == "accepted", User.blocked == False, User.role == "driver", User.driver_status == "approved")).all())} for x in db.scalars(select(User).order_by(User.id))]
+    photos_by_user = {}
+    for photo in db.scalars(select(DriverApplicationPhoto).order_by(DriverApplicationPhoto.id)):
+        photos_by_user.setdefault(photo.user_id, []).append({"id": photo.id, "kind": photo.kind})
+    return [{**user_view(x, True), "photos": photos_by_user.get(x.id, []), "vouch_count": len(db.scalars(select(Vouch).join(User, Vouch.source_id == User.id).where(Vouch.target_id == x.id, Vouch.status == "accepted", User.blocked == False, User.role == "driver", User.driver_status == "approved")).all())} for x in db.scalars(select(User).order_by(User.id))]
+
+
+@app.get("/admin/users/{user_id}/photos/{photo_id}")
+def admin_user_photo(user_id: int, photo_id: int, u: User = Depends(current_user), db: Session = Depends(session)):
+    admin(u)
+    photo = get(db, DriverApplicationPhoto, photo_id)
+    if photo.user_id != user_id:
+        raise HTTPException(404, "照片不存在")
+    media_type = "image/png" if photo.data.startswith(b"\x89PNG\r\n\x1a\n") else "image/jpeg"
+    return Response(photo.data, media_type=media_type, headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
 
 
 @app.post("/admin/users/{user_id}/{action}")
-def admin_user(user_id: int, action: str, u: User = Depends(current_user), db: Session = Depends(session)):
+def admin_user(user_id: int, action: str, body: AdminReason | None = None, u: User = Depends(current_user), db: Session = Depends(session)):
     admin(u)
     target = get(db, User, user_id)
     lock_account(db, target)
     if target.id == u.id:
         raise HTTPException(400, "不能审核或停用自己")
+    reject_reason = ""
     if action == "approve":
         passenger(target)
         if target.driver_status != "pending":
@@ -1222,6 +1254,7 @@ def admin_user(user_id: int, action: str, u: User = Depends(current_user), db: S
     elif action == "reject":
         if target.role != "passenger" or target.driver_status != "pending":
             raise HTTPException(409, "只能退回待审核的车主申请，不能将车主转回乘客")
+        reject_reason = (body.reason if body else "").strip() or "申请资料未通过核查"
         target.driver_status = "rejected"
     elif action in ("block", "unblock"):
         target.blocked = action == "block"
@@ -1229,7 +1262,7 @@ def admin_user(user_id: int, action: str, u: User = Depends(current_user), db: S
         raise HTTPException(400, "操作不正确")
     notice_text = {
         "approve": "恭喜您成为准入车主",
-        "reject": "车主准入申请未通过，请核对资料后重新提交",
+        "reject": f"你的车主申请已被驳回，原因：{reject_reason}",
         "block": "账号已被管理员停用",
         "unblock": "账号已恢复正常使用",
     }[action]

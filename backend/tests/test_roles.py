@@ -7,12 +7,12 @@ from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from sqlalchemy import select
 from app.models import User, Occurrence, Agreement
-from conftest import trip, demand, apply
+from conftest import trip, demand, apply, driver_application
 
 
 def candidate(s):
     c, h = s['client'], s['headers']
-    assert c.post('/drivers/apply', headers=h[1], json={'vehicle': '白色商务车', 'evidence': '线下核查人与车辆资料'}).status_code == 200
+    assert c.post('/drivers/apply', headers=h[1], json=driver_application('白色商务车，人与车辆资料已上传。')).status_code == 200
 
 
 def test_conversion_is_exclusive_and_old_session_gets_new_role(setup):
@@ -25,7 +25,7 @@ def test_conversion_is_exclusive_and_old_session_gets_new_role(setup):
     t = trip(s, 1)
     assert t > 0
     assert c.post('/demands', headers=h[1], json={'items':[{'date':s['date'], 'time_window':'下午','origin':'河源','destination':'广州','people':1}]}).status_code == 403
-    assert c.post('/drivers/apply', headers=h[1], json={'vehicle':'白色车','evidence':'新的核查说明'}).status_code == 403
+    assert c.post('/drivers/apply', headers=h[1], json=driver_application('白色车，新的申请备注。')).status_code == 403
     assert c.post('/admin/users/1/reject', headers=h[5]).status_code == 409
 
 
@@ -57,9 +57,20 @@ def test_active_passenger_work_blocks_conversion_without_cancelling(setup, state
 def test_rejection_stays_passenger_and_admin_cannot_become_driver(setup):
     s = setup; c, h = s['client'], s['headers']
     candidate(s)
-    assert c.post('/admin/users/1/reject', headers=h[5]).json()['role'] == 'passenger'
+    r = c.post('/admin/users/1/reject', headers=h[5], json={'reason': '车辆资料不清晰'})
+    assert r.status_code == 200 and r.json()['role'] == 'passenger'
+    notices = c.get('/notices', headers=h[1]).json()
+    assert any('被驳回' in n['text'] and '车辆资料不清晰' in n['text'] for n in notices)
     assert demand(s)
-    assert c.post('/drivers/apply', headers=h[5], json={'vehicle':'白色车','evidence':'线下核查说明'}).status_code == 403
+    assert c.post('/drivers/apply', headers=h[5], json=driver_application('白色车，管理员申请应被拒绝。')).status_code == 403
+
+
+def test_rejection_without_reason_keeps_default_notice(setup):
+    s = setup; c, h = s['client'], s['headers']
+    candidate(s)
+    assert c.post('/admin/users/1/reject', headers=h[5]).status_code == 200
+    notices = c.get('/notices', headers=h[1]).json()
+    assert any('被驳回' in n['text'] and '申请资料未通过核查' in n['text'] for n in notices)
 
 
 def test_driver_cannot_apply_or_be_registered_as_passenger(setup):

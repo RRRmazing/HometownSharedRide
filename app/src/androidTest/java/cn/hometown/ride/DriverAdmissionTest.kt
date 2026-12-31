@@ -9,22 +9,21 @@ import org.junit.Test
 
 class DriverAdmissionTest {
     @get:Rule val compose=createComposeRule()
-    @Test fun entryToApplicationRequiresInformationAndAcknowledgement() {
-        var submitted=false
-        compose.setContent {RideTheme {DriverAdmissionPage(User(),false,{}) {_,_->submitted=true}}}
+    @Test fun entryToApplicationRequiresNotePhotosAndAcknowledgement() {
+        compose.setContent {RideTheme {DriverAdmissionPage(User(),false,{}) {_,_->error("submission needs photos")}}}
         compose.onNodeWithText("立即申请成为车主").performClick()
         compose.onNodeWithText("提交车主申请").assertIsNotEnabled()
-        compose.onNodeWithText("车型、颜色、车牌部分信息").performTextInput("白色轿车 粤A尾号123")
-        compose.onNodeWithText("如何向管理员出示人车关系资料").performTextInput("联系管理员当面出示车辆资料")
+        compose.onNodeWithText("身份证").assertIsDisplayed()
+        compose.onNodeWithText("驾驶证").assertIsDisplayed()
+        compose.onNodeWithText("备注").performTextInput("白色轿车 粤A尾号123，周末往返河源广州。")
         compose.onNodeWithText("提交车主申请").assertIsNotEnabled()
-        compose.onNode(isToggleable()).performScrollTo().performClick()
-        compose.onNodeWithText("提交车主申请").assertIsEnabled().performClick()
-        compose.runOnIdle {check(submitted)}
+        compose.onNodeWithText("行驶证").assertExists()
+        compose.onNodeWithText("车辆照片").assertExists()
     }
     @Test fun pendingApplicationShowsRealProgressAndPreventsResubmission() {
-        compose.setContent {RideTheme {DriverAdmissionPage(User(driver_status="pending",vehicle="白色轿车",vouch_count=1),false,{}) {_,_->error("duplicate submission")}}}
+        compose.setContent {RideTheme {DriverAdmissionPage(User(driver_status="pending",vehicle_evidence="白色轿车，周末往返河源广州。",vouch_count=1),false,{}) {_,_->error("duplicate submission")}}}
         compose.onNodeWithText("你的车主申请已提交").assertIsDisplayed()
         compose.onNodeWithText("申请审核中").assertIsNotEnabled()
-        compose.onNodeWithText("认识依据与车辆资料由管理员核查").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("申请资料由管理员核查，准入由管理员决定").performScrollTo().assertIsDisplayed()
     }
 }

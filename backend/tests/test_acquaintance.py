@@ -1,4 +1,4 @@
-from conftest import trip, demand, apply
+from conftest import trip, demand, apply, driver_application
 
 
 def test_approved_drivers_request_accept_and_show_on_profiles(setup):
@@ -40,7 +40,7 @@ def test_acquaintance_reject_can_be_requested_again(setup):
 
 def test_familiarity_is_only_between_approved_drivers_and_admin_decides_admission(setup):
     s = setup; c, h = s["client"], s["headers"]
-    r = c.post("/drivers/apply", headers=h[1], json={"vehicle": "粤P 12345 白色轿车", "evidence": "行驶证与本人身份证"})
+    r = c.post("/drivers/apply", headers=h[1], json=driver_application("粤P 12345 白色轿车，行驶证与本人身份证已上传。"))
     assert r.status_code == 200, r.text
     assert c.post("/drivers/3/vouch", headers=h[2], json={"text": "不是车主不能给依据"}).status_code == 403
     assert c.post("/drivers/1/vouch", headers=h[3], json={"text": "同村，认识多年"}).status_code == 400

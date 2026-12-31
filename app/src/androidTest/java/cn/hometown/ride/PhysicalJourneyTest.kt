@@ -284,8 +284,9 @@ class PhysicalJourneyTest {
             logout()
         }
         login("13800000009")
-        click("成员管理")
-        click("通过准入")
+        click("申请", scroll = false)
+        click("PhoneDriver")
+        click("通过", scroll = false)
         click("确认", scroll = false)
         find("已通过车主准入", partial = true)
         screenshot("12-admin-approved")

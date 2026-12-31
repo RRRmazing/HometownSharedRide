@@ -190,8 +190,9 @@ class RideJourneyTest {
         }
         login("13800000009", false)
         compose.onNodeWithText("出行", substring = false).assertDoesNotExist()
-        compose.onNodeWithText("成员管理").performClick()
-        compose.onNodeWithText("通过准入").performScrollTo().performClick()
+        compose.onNodeWithText("申请", substring = false).performClick()
+        compose.onNodeWithText("PhoneDriver").performClick()
+        compose.onNodeWithText("通过", substring = false).performClick()
         compose.onNodeWithText("确认", substring = false).performClick()
         waitFor("已通过车主准入")
         screenshot("11-admin-approval")

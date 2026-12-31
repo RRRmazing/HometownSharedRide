@@ -1,6 +1,10 @@
 package cn.hometown.ride.ui
 
+import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -13,10 +17,24 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import cn.hometown.ride.data.User
+import cn.hometown.ride.data.applicationPhotoKinds
+import cn.hometown.ride.data.applicationPhotoLabel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.io.File
 
 @Composable fun DriverJoinEntry(user:User, open:()->Unit) {
     Surface(onClick=open,color=BrandSoft,shape=RoundedCornerShape(RideShape.field),modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp)) {
@@ -31,11 +49,41 @@ import cn.hometown.ride.data.User
     }
 }
 
-@Composable fun DriverAdmissionPage(user:User,busy:Boolean,back:()->Unit,submit:(String,String)->Unit) {
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable fun DriverAdmissionPage(user:User,busy:Boolean,back:()->Unit,onError:(String)->Unit={},submit:(String,Map<String,ByteArray>)->Unit) {
     var editing by rememberSaveable {mutableStateOf(false)}
-    var vehicle by rememberSaveable(user.id) {mutableStateOf(user.vehicle)}
-    var evidence by rememberSaveable(user.id) {mutableStateOf(user.vehicle_evidence)}
+    val savedNote = user.vehicle_evidence.ifBlank { user.vehicle }
+    var note by rememberSaveable(user.id) {mutableStateOf(savedNote)}
     var acknowledged by rememberSaveable {mutableStateOf(false)}
+    val photos = remember(user.id) { mutableStateMapOf<String, ByteArray>() }
+    var chooseKind by remember { mutableStateOf<String?>(null) }
+    var pendingKind by remember { mutableStateOf<String?>(null) }
+    var cameraKind by remember { mutableStateOf<String?>(null) }
+    var cameraUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    fun acceptPhoto(kind:String, uri:android.net.Uri) {
+        scope.launch {
+            try { photos[kind] = readApplicationPhoto(context, uri) }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { onError(e.message ?: "无法读取这张图片") }
+        }
+    }
+    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        val kind = pendingKind; pendingKind = null
+        if (uri != null && kind != null) acceptPhoto(kind, uri)
+    }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val kind = cameraKind; val uri = cameraUri; cameraKind = null; cameraUri = null
+        if (ok && kind != null && uri != null) acceptPhoto(kind, uri)
+    }
+    fun capture(kind:String) {
+        val dir = File(context.cacheDir,"chat-camera").apply { mkdirs() }
+        val file = File.createTempFile("driver-application-",".jpg",dir)
+        val uri = FileProvider.getUriForFile(context,context.packageName+".chatfiles",file)
+        cameraKind = kind; cameraUri = uri
+        runCatching { camera.launch(uri) }.onFailure { cameraKind = null; cameraUri = null; onError("当前设备没有可用相机") }
+    }
     BackHandler(enabled=editing) {editing=false}
     val pending=user.driver_status=="pending"
     LaunchedEffect(pending) {if(pending)editing=false}
@@ -57,23 +105,29 @@ import cn.hometown.ride.data.User
                 }
                 Column(Modifier.padding(horizontal=24.dp),verticalArrangement=Arrangement.spacedBy(20.dp)) {
                     Text(if(pending)"申请进度" else "申请成为车主",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
-                    AdmissionStep("01","填写车辆资料",if(pending)"已提交车辆与核查说明" else "车型、颜色及车辆核查方式",pending)
-                    AdmissionStep("02","管理员核查","管理员核查车辆资料后决定准入",false)
+                    AdmissionStep("01","填写备注并上传照片",if(pending)"已提交备注与 4 张证明材料" else "备注、身份证、驾驶证、行驶证和车辆照片",pending)
+                    AdmissionStep("02","管理员核查","管理员核查申请资料后决定准入",false)
                     if(pending) {
                         HorizontalDivider(color=Border)
-                        Text(user.vehicle,style=MaterialTheme.typography.bodyLarge)
-                        Text("车辆资料由管理员核查，准入由管理员决定",color=TextSecondary)
+                        Text(savedNote.ifBlank { "已提交申请备注和证明材料" },style=MaterialTheme.typography.bodyLarge)
+                        Text("申请资料由管理员核查，准入由管理员决定",color=TextSecondary)
                     }
                     if(user.driver_status=="rejected") Text("上次申请未通过，请核对资料后重新提交。",color=MaterialTheme.colorScheme.error)
                 }
             } else {
                 Column(Modifier.padding(horizontal=24.dp),verticalArrangement=Arrangement.spacedBy(20.dp)) {
                     Text("先认识你的爱车",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
-                    Text("车辆资料",style=MaterialTheme.typography.titleMedium)
-                    Field("车型、颜色、车牌部分信息",vehicle,{vehicle=it.take(200)},lines=2)
-                    Text("车辆核查",style=MaterialTheme.typography.titleMedium)
-                    Field("如何向管理员出示人车关系资料",evidence,{evidence=it.take(1000)},lines=4)
-                    Text("请与管理员约定出示方式，勿在此填写完整证件号码。",style=MaterialTheme.typography.bodyMedium,color=TextSecondary)
+                    Text("申请备注",style=MaterialTheme.typography.titleMedium)
+                    Field("备注",note,{note=it.take(200)},lines=3)
+                    Text("证明材料",style=MaterialTheme.typography.titleMedium)
+                    Text("参照顺风车平台常见要求，请提交身份证、驾驶证、行驶证和车辆照片 4 张照片，单张不超过 1MB。",style=MaterialTheme.typography.bodyMedium,color=TextSecondary)
+                    applicationPhotoKinds.chunked(2).forEach { rowKinds ->
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                            rowKinds.forEach { kind ->
+                                ApplicationPhotoCard(kind,photos[kind],Modifier.weight(1f)) { chooseKind = kind }
+                            }
+                        }
+                    }
                     Row(verticalAlignment=Alignment.Top) {
                         Checkbox(checked=acknowledged,onCheckedChange={acknowledged=it})
                         Text("我确认资料真实。审核通过后账号转为车主，提交前需先处理完活动乘客需求和乘车安排。",Modifier.padding(top=12.dp),style=MaterialTheme.typography.bodyMedium,color=TextSecondary)
@@ -83,13 +137,55 @@ import cn.hometown.ride.data.User
             Spacer(Modifier.height(8.dp))
         }
         Surface(color=CardSurface) {
-            ActionButton(onClick={if(editing)submit(vehicle.trim(),evidence.trim())else editing=true},
-                enabled=!busy && !pending && (!editing || (vehicle.trim().length>=2 && evidence.trim().length>=5 && acknowledged)),
+            ActionButton(onClick={if(editing)submit(note.trim(),photos.toMap())else editing=true},
+                enabled=!busy && !pending && (!editing || (note.trim().length>=2 && applicationPhotoKinds.all { photos[it] != null } && acknowledged)),
                 modifier=Modifier.fillMaxWidth().padding(20.dp).heightIn(min=52.dp)) {
                 Text(if(pending)"申请审核中" else if(editing)"提交车主申请" else if(user.driver_status=="rejected")"修改资料，重新申请" else "立即申请成为车主")
             }
         }
     }
+    chooseKind?.let { kind ->
+        ModalBottomSheet(onDismissRequest={chooseKind=null},dragHandle=null) {
+            val label = applicationPhotoLabel(kind)
+            TextButton(onClick={chooseKind=null;pendingKind=kind;gallery.launch("image/*")},Modifier.fillMaxWidth().height(64.dp)) {Text("从相册选择$label",style=MaterialTheme.typography.titleLarge)}
+            HorizontalDivider(color=Border)
+            TextButton(onClick={chooseKind=null;capture(kind)},Modifier.fillMaxWidth().height(64.dp)) {Text("拍摄$label",style=MaterialTheme.typography.titleLarge)}
+            HorizontalDivider(Modifier.height(8.dp),color=ChatInputSurface)
+            TextButton(onClick={chooseKind=null},Modifier.fillMaxWidth().height(64.dp)) {Text("取消",style=MaterialTheme.typography.titleLarge)}
+        }
+    }
+}
+
+@Composable private fun ApplicationPhotoCard(kind:String,bytes:ByteArray?,modifier:Modifier,onClick:()->Unit) {
+    val label = applicationPhotoLabel(kind)
+    Surface(onClick=onClick,shape=MaterialTheme.shapes.medium,color=CardSurface,modifier=modifier.testTag("photo-$kind")) {
+        Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            Text(label,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
+            val image = remember(bytes) { bytes?.let { BitmapFactory.decodeByteArray(it,0,it.size) } }
+            if (image != null) {
+                Image(image.asImageBitmap(),contentDescription="${label}照片",modifier=Modifier.fillMaxWidth().height(108.dp).clip(MaterialTheme.shapes.small),contentScale=ContentScale.Crop)
+                Text("点击更换",color=Brand,style=MaterialTheme.typography.bodySmall)
+            } else {
+                Box(Modifier.fillMaxWidth().height(108.dp).background(BrandSoft,MaterialTheme.shapes.small),contentAlignment=Alignment.Center) {
+                    Icon(Icons.Outlined.PhotoCamera,contentDescription="添加${label}照片",tint=Brand,modifier=Modifier.size(32.dp))
+                }
+                Text("添加照片",color=Brand,style=MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+private suspend fun readApplicationPhoto(context:android.content.Context,uri:android.net.Uri):ByteArray = withContext(Dispatchers.IO) {
+    val resolver = context.contentResolver
+    val bounds = BitmapFactory.Options().apply {inJustDecodeBounds=true}
+    resolver.openInputStream(uri)?.use {BitmapFactory.decodeStream(it,null,bounds)}
+    require(bounds.outWidth>0 && bounds.outHeight>0) {"无法读取这张图片"}
+    var sample=1
+    while (maxOf(bounds.outWidth,bounds.outHeight)/sample>1600) sample*=2
+    val bitmap = resolver.openInputStream(uri)?.use {BitmapFactory.decodeStream(it,null,BitmapFactory.Options().apply {inSampleSize=sample})} ?: error("无法读取图片")
+    try {
+        ByteArrayOutputStream().use {out->bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG,75,out);out.toByteArray().also {check(it.size<=1000000) {"图片过大，请选择较小图片"}}}
+    } finally {bitmap.recycle()}
 }
 
 @Composable private fun JoinBenefit(text:String,icon:androidx.compose.ui.graphics.vector.ImageVector) {
@@ -107,4 +203,3 @@ import cn.hometown.ride.data.User
         }
     }
 }
-

@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -70,9 +71,9 @@ import cn.hometown.ride.BuildConfig
     var destination by rememberSaveable { mutableStateOf("") }
     var date by rememberSaveable { mutableStateOf(rideToday().plusDays(1).toString()) }
     var people by rememberSaveable { mutableIntStateOf(1) }
-    val roots = if (user.isAdmin) listOf("me", "dialogs") else listOf("home", "plans", "dialogs", "me")
-    val labels = if (user.isAdmin) listOf("管理", "对话") else listOf(if (user.isDriver) "找乘客" else "找车", "行程", "对话", "我的")
-    val icons = if (user.isAdmin) listOf(Icons.Outlined.ManageAccounts, Icons.Outlined.ChatBubbleOutline)
+    val roots = if (user.isAdmin) listOf("dialogs", "me") else listOf("home", "plans", "dialogs", "me")
+    val labels = if (user.isAdmin) listOf("申请", "管理") else listOf(if (user.isDriver) "找乘客" else "找车", "行程", "对话", "我的")
+    val icons = if (user.isAdmin) listOf(Icons.AutoMirrored.Outlined.Assignment, Icons.Outlined.ManageAccounts)
                 else listOf(Icons.Outlined.Route, Icons.Outlined.CalendarMonth, Icons.Outlined.ChatBubbleOutline, Icons.Outlined.PersonOutline)
     val visited = remember { mutableStateListOf<String>() }
     LaunchedEffect(active) { if(active in roots && active !in visited)visited.add(active) }
@@ -91,7 +92,9 @@ import cn.hometown.ride.BuildConfig
                     launchSingleTop = true
                 } },
                 icon = {
-                    val dot = (route=="dialogs" && (state.conversations.any {it.unread>0} || state.vouchRequests.isNotEmpty() || state.transfers.any {it.status=="pending" && it.target_driver_id==user.id})) || (route=="me" && state.notices.any {it.isAdminMessage() && !it.read})
+                    val dot = (route=="dialogs" && (if (user.isAdmin) pendingDriverApplications(state.adminUsers).isNotEmpty()
+                            else state.conversations.any {it.unread>0} || state.vouchRequests.isNotEmpty() || state.transfers.any {it.status=="pending" && it.target_driver_id==user.id}))
+                        || (route=="me" && state.notices.any {it.isAdminMessage() && !it.read})
                     if (dot) BadgedBox(badge = { Badge() }) { Icon(icons[i], null) } else Icon(icons[i], null)
                 },
                 colors = NavigationBarItemDefaults.colors(indicatorColor = androidx.compose.ui.graphics.Color.Transparent),
@@ -139,17 +142,21 @@ import cn.hometown.ride.BuildConfig
                 composable("account") { Column { PageBar("账号", back); MeScreen(state, vm, 2, true, openContact={open("order-contact-settings")}) } }
                 composable("community") { Column { PageBar("社区留言", back); MeScreen(state, vm, 0, true) } }
                 composable("admission") {
-                    if(user.isPassenger) DriverAdmissionPage(user,state.busy,back) {vehicle,evidence ->
-                        vm.post("drivers/apply",mapOf("vehicle" to vehicle,"evidence" to evidence),"申请已提交，请联系管理员核查")
+                    if(user.isPassenger) DriverAdmissionPage(user,state.busy,back,onError={vm.message(it)}) { note, photos ->
+                        vm.applyDriver(note, photos)
                     } else Column { PageBar("车辆与准入", back); MeScreen(state, vm, 1, true, onVouch = { open("vouch/${it.id}") }) }
                 }
                 composable("familiar-drivers") { FamiliarDriversPage(state, back, { open("profile/$it") }, { open("vouch/$it") }) }
                 composable("vouch/{id}") { e -> val id = e.arguments?.getString("id")?.toIntOrNull(); state.drivers.find { it.id == id }?.let { VouchPage(it, state, vm, back) } ?: MissingPage(back) }
                 composable("messages") { SystemMessagesPage(state, vm, back) }
-                composable("members") { Column { PageBar("成员管理", back); LazyColumn { items(state.adminUsers, key = { it.id }) { member -> MenuRow(member.name, "${member.phone} · ${statusText(member.driver_status)}") { open("member/${member.id}") } } } } }
+                composable("members") { AdminMembersPage(state, back, open) }
                 composable("member/{id}") { e ->
                     val member = state.adminUsers.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }
-                    Column { PageBar(member?.name ?: "成员资料", back); if (member != null) MeScreen(state.copy(adminUsers = listOf(member)), vm, 1, true) }
+                    if (member != null) AdminMemberDetail(member, state, vm, back) else MissingPage(back)
+                }
+                composable("application/{id}") { e ->
+                    val member = state.adminUsers.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }
+                    if (member != null) AdminApplicationPage(member, state, vm, back) else MissingPage(back)
                 }
                 composable("profile/{id}") { e -> ProfilePage(e.arguments?.getString("id")?.toIntOrNull() ?: 0, state, vm, back, open) }
                 composable("trip/{id}") { e -> state.trips.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { TripDetails(it, state, vm, back, open) } ?: MissingPage(back) }
@@ -276,25 +283,45 @@ import cn.hometown.ride.BuildConfig
 
 @Composable private fun AccountHome(state: RideState, vm: RideViewModel, open: (String) -> Unit) {
     val user = state.user ?: return
+    if (user.isAdmin) {
+        Column(Modifier.fillMaxSize().background(Canvas).verticalScroll(rememberScrollState())) {
+            Row(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Canvas, SkyMist, MintSoft, ButterSoft.copy(alpha=.45f)))).padding(20.dp), verticalAlignment=Alignment.CenterVertically) {
+                CommunityAvatar("管理员", size=48.dp)
+                Text("管理员", Modifier.weight(1f).padding(start=14.dp), style=MaterialTheme.typography.titleLarge, fontWeight=FontWeight.Bold)
+                IconButton(onClick=vm::refresh,enabled=!state.busy) {Icon(Icons.Outlined.Refresh,"刷新身份与审核状态")}
+            }
+            Spacer(Modifier.height(8.dp))
+            Surface(shape=androidx.compose.foundation.shape.RoundedCornerShape(RideShape.sheet),color=CardSurface,modifier=Modifier.padding(horizontal=16.dp)) {
+                Column(Modifier.padding(vertical=8.dp)) {
+                    AccountMenu("成员管理",Icons.Outlined.ManageAccounts) {open("members")}
+                    AccountMenu("社区留言",Icons.Outlined.Forum) {open("community")}
+                    val messageCount = state.notices.count { it.isAdminMessage() && !it.read }
+                    AccountMenu("系统消息",Icons.Outlined.Notifications,if(messageCount>0)"$messageCount 条待查看" else "") {open("messages")}
+                    AccountMenu("账号",Icons.Outlined.Settings,user.phone) {open("account")}
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+        return
+    }
     Column(Modifier.fillMaxSize().background(Canvas).verticalScroll(rememberScrollState())) {
         Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Canvas, SkyMist, MintSoft, ButterSoft.copy(alpha=.45f)))).padding(20.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically) {
-                Text(if(user.isAdmin)"管理"else"我的",Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
+                Text("我的",Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
                 IconButton(onClick=vm::refresh,enabled=!state.busy) {Icon(Icons.Outlined.Refresh,"刷新身份与审核状态")}
             }
             Row(Modifier.fillMaxWidth().padding(top=20.dp,bottom=24.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
                 CommunityAvatar(user.name,size=64.dp)
                 Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
                     Text(user.name,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
-                    Text(if(user.isAdmin)"管理员"else if(user.isDriver)"车主 · ${statusText(user.driver_status)}"else"乘客",color=TextSecondary)
+                    Text(if(user.isDriver)"车主 · ${statusText(user.driver_status)}"else"乘客",color=TextSecondary)
                     if(user.isDriver) Text("认识 ${state.acquaintances.count { it.status == "accepted" }} 位车主", color=TextSecondary, style=MaterialTheme.typography.bodySmall)
                 }
             }
         }
         Row(Modifier.padding(16.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
             AccountShortcut("查看我的公开主页","看看对外展示的资料",Icons.Outlined.PersonOutline,SkyMist,Modifier.weight(1f)) {open("profile/${user.id}")}
-            if(!user.isAdmin)AccountShortcut("历史行程",if(user.isDriver)"已完成与已取消" else "再来一单 · 一键返程",Icons.Outlined.History,LavenderSoft,Modifier.weight(1f)) {open("past")}
-            else AccountShortcut("社区留言","家乡圈里的消息",Icons.Outlined.Forum,MintSoft,Modifier.weight(1f)) {open("community")}
+            AccountShortcut("历史行程",if(user.isDriver)"已完成与已取消" else "再来一单 · 一键返程",Icons.Outlined.History,LavenderSoft,Modifier.weight(1f)) {open("past")}
         }
         if(user.isPassenger) {
             DriverJoinEntry(user) {open("admission")}
@@ -302,9 +329,8 @@ import cn.hometown.ride.BuildConfig
         }
         Surface(shape=androidx.compose.foundation.shape.RoundedCornerShape(RideShape.sheet),color=CardSurface,modifier=Modifier.padding(horizontal=16.dp)) {
             Column(Modifier.padding(vertical=8.dp)) {
-                if(!user.isAdmin)AccountMenu("社区留言",Icons.Outlined.Forum) {open("community")}
-                if(user.isAdmin)AccountMenu("成员管理",Icons.Outlined.ManageAccounts,"${state.adminUsers.count {it.driver_status=="pending"}} 位待审核") {open("members")}
-                else if(user.isDriver) AccountMenu("车辆与准入",Icons.Outlined.DirectionsCar) {open("admission")}
+                AccountMenu("社区留言",Icons.Outlined.Forum) {open("community")}
+                if(user.isDriver) AccountMenu("车辆与准入",Icons.Outlined.DirectionsCar) {open("admission")}
                 if(user.isDriver) AccountMenu("熟人车主列表",Icons.Outlined.People) {open("familiar-drivers")}
                 val messageCount = state.notices.count { it.isAdminMessage() && !it.read }
                 AccountMenu("系统消息",Icons.Outlined.Notifications,if(messageCount>0)"$messageCount 条待查看" else "") {open("messages")}

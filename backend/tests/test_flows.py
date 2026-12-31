@@ -1,4 +1,4 @@
-from conftest import familiar
+from conftest import familiar, driver_application
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from sqlalchemy import select
@@ -169,7 +169,7 @@ def test_admin_admission_and_permissions(setup):
     s = setup; c, h = s["client"], s["headers"]
     assert c.get("/admin/users", headers=h[1]).status_code == 403
     assert c.post("/trips", headers=h[1], json={"date": s["date"], "time_window": "下午", "origin": "河源", "destination": "广州", "capacity": 3}).status_code == 403
-    assert c.post("/drivers/apply", headers=h[1], json={"vehicle": "白色七座车", "evidence": "与管理员线下核查证件"}).status_code == 200
+    assert c.post("/drivers/apply", headers=h[1], json=driver_application("白色七座车，证件与车辆照片已提交。")).status_code == 200
     assert c.post("/admin/users/1/approve", headers=h[5]).status_code == 200
     assert c.post("/admin/users/2/block", headers=h[5]).status_code == 200
     assert c.get("/trips", headers=h[2]).status_code == 403
