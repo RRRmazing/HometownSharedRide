@@ -60,3 +60,10 @@
 - 车主“行程 → 出行计划”原来的列表内“+”按钮移除，改到顶栏“出行日历”按钮右侧，两者间隔 14dp；按钮仍保留 48dp 点击范围与“发布新行程”无障碍描述。
 - 加号为加粗艺术字样式：蓝青渐变填充、深色描边和轻微投影，尺寸 40sp，禁用时降低透明度。
 - `assembleDebug`、`lintDebug`、`testDebugUnitTest`、`assembleDeviceCheck`、`assembleDeviceCheckAndroidTest`、`lintDeviceCheck` 通过。最新 `deviceCheck` APK SHA-256 `e98553e22e5ef5791f11c2ee2ff7636167175914d99bb95734a9c0ce43caea92` 已覆盖安装到真机 `3de622fb`；真机截图核对顶栏位置、与日历间距、艺术字样式，并点击确认可进入“发布行程”页。
+
+### 演示数据日期调整至 2027-01-03 及以后（2026-12-31）
+
+- 按用户要求，将云端演示库所有行程日期整体后移 33 天（最早行程 2026-12-01 → 2027-01-03，最晚行程 2027-02-09）；所有开放/已约好需求的日期与待确认/已确认约定同步后移同一 33 天，保证行程、需求、约定日期一致且相对先后顺序不变。历史完成/取消的需求与约定日期保持原值。
+- 调整后云端行程日期范围 2027-01-03 至 2027-02-09；活跃需求日期 2027-01-31 至 2027-02-11；活跃约定日期 2027-01-31 至 2027-02-04；均不早于 2027-01-03。行程 78 / 需求 59 / 约定 41 数量不变，座位总账差异 0，状态和占座人数不变，历史记录与账号未改动。本机演示库 `hometown_demo` 按同一规则同步更新。
+- 回滚快照：`.runtime/demo-date-shift-cloud-rollback-20261231.json`、`.runtime/demo-date-shift-local-rollback-20261231.json`；结果：`artifacts/demo-date-shift-cloud-result.json`、`artifacts/demo-date-shift-local-result.json`。
+- 真机 `3de622fb` 重新打开应用后已读取云端新日期：车主“找乘客”列表需求日期为 2027-02-01 等，“出行计划”首张行程为 2027-01-03、其余为 2027-01-24 等，均不早于 2027-01-03；原账号与数据保留，截图为 `artifacts/phone-date-shift-home.png`、`artifacts/phone-date-shift-plans.png`。
