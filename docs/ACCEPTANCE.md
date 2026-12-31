@@ -13,7 +13,7 @@
 - 已实现：基础种子 `python -m app.seed` 增加待审核演示申请“返乡小杨”（13800000010，乘客身份、待审核、备注与 4 张合成占位材料图）；已有本机演示库可显式运行 `python -m app.seed_driver_application --apply`（未在云端执行）。
 - 已验证：后端全量测试 `112 passed, 3 skipped`；新增材料校验、管理员私有照片读取/越权拒绝、重复申请覆盖及演示占位图测试。`gradlew.bat :app:assembleDebug :app:lintDebug :app:testDebugUnitTest :app:assembleDebugAndroidTest :app:assembleDeviceCheck` 通过。
 - 已验证：独立模拟器 + PostgreSQL 集成测试 `AdminManagementTest`、`DriverAdmissionTest` 共 3 项通过（使用最新 APK 重装）；覆盖种子演示申请详情与占位照片显示、申请审批、照片材料展示、申请表单基础校验。截图 `artifacts/admin-emulator/20261231_105725/phone-files/admin-demo-application.png` 已查看，4 类材料缩略图正常显示。
-- 需部署/尚未验证：云端后端和云端演示库尚未更新/追加该待审核演示申请；部署新迁移 `e410_application_photos` 前，真机新申请表单无法在旧云端后端提交，管理员“申请”列表也暂时没有云端演示数据。未做云端写入或部署。
+- 云端状态：后端和新迁移已部署；云端演示库的待审核演示申请尚未追加（详见下条），管理员“申请”列表在追加前暂无云端演示数据。
 - 已验证（真机覆盖安装）：包含本次改动的 `deviceCheck` APK（SHA-256 `ad2b16f3b85504fa777d14b13eb9668f3f6be17d008100bb83ecfa86a905bb8a`）已覆盖安装到 3de622fb，首次安装时间仍为 2026-12-26，原应用数据保留。
 - 已部署：提交 `d7c0a7c` 已推送 main，Render 自动部署；公网 OpenAPI 已出现 `GET /admin/users/{user_id}/photos/{photo_id}`，管理员登录后 `/admin/users` 含 `photos` 字段且账号仍为 16 个，确认 Neon 已升级到新迁移。云端待审核演示申请尚未追加：自动模式拦截了向公网注册/提交演示申请的外网写入，已准备 `.runtime/add_cloud_pending_application.py`，待用户批准后执行。
 
