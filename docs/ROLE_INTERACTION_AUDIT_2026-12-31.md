@@ -29,7 +29,16 @@
 - 320dp 窄屏、1.5 倍字体补看管理员首页、成员列表和车主详情；控件可见、无横向截断，停用入口不存在。已查看截图 `artifacts/role-audit-narrow.png`；完成后恢复模拟器原分辨率与字体。此项为页面核查，不代表整套三端流程均完成窄屏测试。
 - 所有数据库自动化只使用专用测试库；模拟器测试只使用独立模拟器，不修改真实手机或云端业务数据。
 
-交付 APK：`artifacts/HometownSharedRide-role-audit-debug.apk`，SHA-256 `7BED2099ABD0F6CA8946687A093E04C90EA299047E61482B6084ADB46F5B539C`。本轮未发布后端、未覆盖安装真机；服务端修复及移除接口操作需部署本轮源码后才对云端生效。
+本地验收 APK：`artifacts/HometownSharedRide-role-audit-debug.apk`，SHA-256 `7BED2099ABD0F6CA8946687A093E04C90EA299047E61482B6084ADB46F5B539C`。首轮只完成本地验收；用户后续授权的部署与真机交付已完成，见下方记录。真机使用包名匹配的 deviceCheck 变体，不能把两个 APK 哈希混用。
+
+## 云端部署与真机安装完成
+
+用户明确要求继续完成云端部署和安装真机后，将源码提交 `56bfc4dae12a2f5d171b910709722900f50f5edd` 推送至原私有仓库 main。Render 自动部署 47.8 秒，控制台确认该提交为最后成功版本且状态 Live：[部署记录](https://dashboard.render.com/web/srv-dcor1fcipgvc738fuomg/deploys/dep-dcqtiaec6qcc7385abc0)。现有 HTTPS 服务为 `https://hometown-shared-ride-api.onrender.com/`。
+
+- 公网健康检查正常；乘客、车主、管理员三种身份均可读取自身信息和对应列表，乘客 / 车主访问管理员接口仍返回 403；车主普通需求列表未返回精确上下车点和手机号。仅创建并注销本轮临时登录会话，没有注销手机原会话。证据：`artifacts/role-release-api.json`。
+- 发布前后 12 张业务表的数量和聚合指纹全部一致，没有导出私有记录、清表或灌入演示数据。现有账号 17、行程 76、需求 57、约定 39；座位账差异 0。无新迁移，仍为 `e410_application_photos`。证据：`artifacts/role-release-cloud-preservation.json`。
+- `assembleDeviceCheck` 构建通过，57 秒；对已连接真机 `3de622fb` 的 `cn.hometown.ride.devicecheck` 执行 `install -r` 成功，未卸载、未清除数据。安装前后包含账号和服务地址的 1520 字节 DataStore 文件逐字节一致。已安装 APK SHA-256：`5717478be05ddf47eeca511920de4b22e6a67d91870492aa78980619df1de237`。证据：`artifacts/role-release-phone-install.json`。
+- 真机原管理员账号成功进入新版管理首页，成员管理、社区留言、系统消息、联系方式与账号入口正常可见，申请 / 管理两项导航保留。未在云端发起审核、报价、取消或接替等业务写入；停用按钮移除的交互验证沿用前述独立模拟器结果，不将真机启动称为完整三端端到端复测。
 
 ## 交作业时可展示的特色
 

@@ -451,3 +451,11 @@ PostgreSQL完整回归119通过、1失败（264.07秒）；唯一失败为本轮
 交付APK：artifacts/HometownSharedRide-role-audit-debug.apk，SHA256 7BED2099ABD0F6CA8946687A093E04C90EA299047E61482B6084ADB46F5B539C。没有发布云端、没有安装真实手机或修改真实业务数据；服务端改动需部署本轮源码后才在云端生效。地图Key仍沿用原配置，本轮未重新验收真实拍照、采音和双方移动定位。
 
 完整改动、证据与答辩展示建议见 [三端交互检查说明](ROLE_INTERACTION_AUDIT_2026-12-31.md)。保留本轮开始前工作区已有修改，没有自动提交或上传仓库。
+
+## 2026-12-31 三端收尾版已部署并覆盖真机
+
+用户后续明确授权后，源码56bfc4d已推送原私有仓库main；Render自动部署47.8秒，控制台确认该提交Live（dep-dcqtiaec6qcc7385abc0）。公网健康、三角色读取、管理员越权拒绝、普通需求列表隐私检查通过；临时登录会话均已注销，未注销手机原会话。发布前后12张业务表数量与聚合指纹一致，账号17 / 行程76 / 需求57 / 约定39，座位账差异0；无新迁移，仍为e410_application_photos。
+
+匹配真机原包名的deviceCheck构建通过（57秒），已向3de622fb执行install -r覆盖安装，保留账号、设置和业务数据；安装前后1520字节DataStore设置文件逐字节一致。APK SHA256：5717478be05ddf47eeca511920de4b22e6a67d91870492aa78980619df1de237。真机原管理员账号成功读取新版管理首页；未在云端执行审核、报价、取消、接替等写入。此结果覆盖上一节“未发布云端、未安装真机”的阶段状态。
+
+证据：artifacts/role-release-api.json、role-release-cloud-preservation.json、role-release-phone-install.json；详细范围见[三端交互检查说明](ROLE_INTERACTION_AUDIT_2026-12-31.md)。
