@@ -579,3 +579,7 @@ APK：artifacts/HometownSharedRide-blue-role-button-devicecheck.apk，SHA256为0
 用户授权推送、公开仓库并发布“家乡顺风车-作业提交版.apk”。已扫描全部引用历史中的1072个blob，已知数据库凭据、GitHub凭据、常见令牌／私钥标记及云数据库连接串模式均无命中，敏感路径无命中，GitHub Actions运行记录为0。此检查不构成对任何未知泄露的绝对保证。公开发布不上传本地含地图Web Key的源码ZIP，也不上传私有母版、签名私钥或基础设施凭据。
 
 公开演示密码前，对Render部署关闭无安装标识的/auth/login与/auth/register新会话入口，避免进入原共享开发库；原会话仍可用，原业务不删除，带安装标识的正式APK正常登录。专用PostgreSQL安装隔离及公开登录保护4项通过（10.82秒）。README更新为1.5.1课堂版、发布下载入口、同安装三端互通／跨安装隔离、联网限制、地图配置与真实AI分工。发布APK使用原已验证签名构建，仅调整下载文件名，不改APK内容。
+
+公开发布已完成：仓库https://github.com/RRRmazing/HometownSharedRide为public，版本https://github.com/RRRmazing/HometownSharedRide/releases/tag/v1.5.1-coursework正式发布。GitHub附件名会过滤中文，实际下载名为HometownSharedRide-Coursework.apk，显示标签为“家乡顺风车-作业提交版.apk”。附件83955284字节，GitHub返回SHA256为18d83d5fa0a8190442bb3d5f267fb1c78f664a8c27747c32445d6f850440acd2，与原正式APK一致。README链接与实际版本一致。
+
+匿名普通网页检查仓库及版本页均200，APK无登录Range下载206且文件头为APK ZIP，确认不依赖作者登录权限。匿名API共享IP配额耗尽时未将API限流误判为仓库私有，改用老师实际访问的网页和下载入口验证。补查历史1076个blob未发现已知凭据；两份路径匹配的cloud测试JSON经结构检查仅含统计、布尔结果及本机备份路径，不是私有快照。云端已实测无安装标识登录403，正式副本登录200且原副本订单保持。证据：artifacts/github-public-audit.json、github-public-cloud-guard.json、github-published-release.json、github-anonymous-verification.json。
