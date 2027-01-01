@@ -33,13 +33,25 @@ class RideRepository(private val context: Context) {
     private var api: RideApi? = null
     private var writeApi: RideApi? = null
     private var lastReady: Long = 0
+    private var installationCredential: String = ""
     var token: String = ""
         private set
     var baseUrl: String = "https://hometown-shared-ride-api.onrender.com/"
         private set
 
     suspend fun initialize() {
+        if(cn.hometown.ride.BuildConfig.ISOLATED_DEMO) {
+            context.settings.edit { values ->
+                val key=stringPreferencesKey("demo_installation_credential")
+                if(values[key]==null) {
+                    values[key]=(java.util.UUID.randomUUID().toString()+java.util.UUID.randomUUID().toString()).replace("-", "")
+                    // A development session belongs to public data, never to the new demo copy.
+                    values.remove(stringPreferencesKey("token"))
+                }
+            }
+        }
         val prefs = context.settings.data.first()
+        installationCredential=if(cn.hometown.ride.BuildConfig.ISOLATED_DEMO)prefs[stringPreferencesKey("demo_installation_credential")].orEmpty() else ""
         token = prefs[stringPreferencesKey("token")] ?: ""
         baseUrl = prefs[stringPreferencesKey("server")] ?: baseUrl
         rebuild()
@@ -51,6 +63,7 @@ class RideRepository(private val context: Context) {
             .addInterceptor { chain ->
                 val request = chain.request().newBuilder()
                 if (token.isNotBlank()) request.header("Authorization", "Bearer $token")
+                if(installationCredential.isNotBlank())request.header("X-Demo-Installation",installationCredential)
                 chain.proceed(request.build())
             }.build()
         mediaClient=client
@@ -90,6 +103,10 @@ class RideRepository(private val context: Context) {
             token = ""
             context.settings.edit { it.remove(stringPreferencesKey("token")) }
         }
+    }
+    fun authHeaders():Map<String,String> = buildMap {
+        put("Authorization","Bearer $token")
+        if(installationCredential.isNotBlank())put("X-Demo-Installation",installationCredential)
     }
 
     suspend fun switchSpace(role: String): User {

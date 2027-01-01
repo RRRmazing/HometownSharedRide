@@ -17,11 +17,12 @@ android {
         applicationId = "cn.hometown.ride"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "1.5.0"
+        versionCode = 10
+        versionName = "1.5.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         manifestPlaceholders["AMAP_ANDROID_KEY"] = amapKey
         buildConfigField("String", "AMAP_ANDROID_KEY", "\"${amapKey.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+        buildConfigField("boolean", "ISOLATED_DEMO", "false")
     }
     buildFeatures { compose = true; buildConfig = true }
     buildTypes {
@@ -41,6 +42,15 @@ android {
             buildConfigField("String", "AMAP_ANDROID_KEY", "\"\"")
         }
         release { isMinifyEnabled = false }
+        create("classroom") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".devicecheck"
+            versionNameSuffix = "-classroom"
+            isDebuggable = false
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+            buildConfigField("boolean", "ISOLATED_DEMO", "true")
+        }
     }
     // Keep phone acceptance data separate from an existing debug installation.
     sourceSets.getByName("deviceCheck").manifest.srcFile("src/debug/AndroidManifest.xml")

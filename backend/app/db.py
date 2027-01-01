@@ -19,7 +19,14 @@ SessionLocal = sessionmaker(engine, expire_on_commit=False)
 
 
 def session():
-    with SessionLocal() as db:
+    from .demo_installations import installation_schema
+    schema = installation_schema.get()
+    bind = engine.execution_options(schema_translate_map={None:schema}) if schema else engine
+    with SessionLocal(bind=bind) as db:
+        if schema:
+            @event.listens_for(db, 'after_begin')
+            def scoped_search_path(db_session, transaction, connection):
+                connection.exec_driver_sql(f'SET LOCAL search_path TO "{schema}"')
         try:
             yield db
         except Exception:

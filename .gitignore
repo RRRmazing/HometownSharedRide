@@ -24,3 +24,5 @@ artifacts/
 *.dump
 *.pem
 *.p12
+
+commit-to-teacher/

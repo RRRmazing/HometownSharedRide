@@ -28,6 +28,26 @@ async def lifespan(app):
 
 
 app = FastAPI(title="家乡顺风车 API", version="1.5.0", lifespan=lifespan)
+from .demo_installations import installation_schema, provision
+from starlette.concurrency import run_in_threadpool
+
+
+@app.middleware('http')
+async def isolated_demo(request, call_next):
+    credential = request.headers.get('X-Demo-Installation')
+    if not credential or request.url.path in ('/health', '/openapi.json', '/docs', '/redoc'):
+        return await call_next(request)
+    try:
+        schema = await run_in_threadpool(provision, credential)
+    except ValueError:
+        return JSONResponse(status_code=400, content={'detail':'演示空间尚未就绪或安装标识无效，请稍后重试'})
+    except Exception:
+        return JSONResponse(status_code=503, content={'detail':'演示空间初始化暂不可用，请稍后重试'})
+    scope = installation_schema.set(schema)
+    try:
+        return await call_next(request)
+    finally:
+        installation_schema.reset(scope)
 from .maps import router as maps_router
 app.include_router(maps_router)
 from .contacts import router as contacts_router

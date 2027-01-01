@@ -203,7 +203,7 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
         repository.media("admin/users/$userId/photos/$photoId")
     } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
     fun put(path: String, body: Any, success: String = "已更新并通知乘客", onSuccess: () -> Unit = {}) = task(success, onSuccess = onSuccess) { repository.put(path, body) }
-    fun interestVoiceSource(interestId:Int,voiceId:Int):Pair<String,Map<String,String>> = (repository.baseUrl+"interests/$interestId/voices/$voiceId") to mapOf("Authorization" to "Bearer ${repository.token}")
+    fun interestVoiceSource(interestId:Int,voiceId:Int):Pair<String,Map<String,String>> = (repository.baseUrl+"interests/$interestId/voices/$voiceId") to repository.authHeaders()
     fun sendDriverIntent(id:Int,price:Int,note:String,clips:List<IntentDraftVoice>,requestKey:String,done:()->Unit,tripId:Int?=null) = task("搭载意向已发送",onSuccess=done) {
         val voices=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {clips.map {clip ->
             if(clip.remoteId!=null)mapOf("id" to clip.remoteId,"duration_ms" to clip.durationMs) else {
@@ -329,7 +329,7 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
             repository.post("trips/batch",mapOf("items" to returns))
         }
     }
-    fun chatVoiceSource(cid:Int,mid:Int):Pair<String,Map<String,String>> = (repository.baseUrl+"conversations/$cid/messages/$mid/voice") to mapOf("Authorization" to "Bearer ${repository.token}")
+    fun chatVoiceSource(cid:Int,mid:Int):Pair<String,Map<String,String>> = (repository.baseUrl+"conversations/$cid/messages/$mid/voice") to repository.authHeaders()
     fun sendChatText(id:Int,text:String,key:String,done:()->Unit) = task(refresh=false,onSuccess={loadChat(id);refreshConversations();done()}) {
         repository.post("conversations/$id/messages",mapOf("text" to text,"request_key" to key))
     }
