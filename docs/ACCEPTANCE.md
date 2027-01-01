@@ -534,7 +534,7 @@ Android assembleDebug、lintDebug、testDebugUnitTest、assembleDebugAndroidTest
 
 已验证压缩数据、配套APK及ZIP校验；在新建空本机专用PostgreSQL库完整导入，外键有效、座位账差异0、登录令牌导入数0。工具只允许本机test_*空库演练，不执行删除或清空。母版校验点为小谢42待同意、小梅43生效、行程10占1／容量3，并保留1个待审核车主申请和1个待处理熟人请求。存档及演练没有修改当前云端或手机数据。证据：artifacts/demo-fixed-master-save.log、demo-fixed-master-freeze.log、demo-fixed-master-rehearsal.log、demo-fixed-master-verification.json。
 
-**正式APK尚待实现：按安装实例隔离演示空间。** 同一安装内三端共用其副本；不同安装即使用同一组演示账号也不得互相影响。首次初始化复制固定母版，后续不自动恢复。当前APK仍连接共享云端；仅封存或向共享库导入一次不代表安装隔离已经实现。此项必须在用户要求制作正式交付APK时完成并验证A、B互不影响。
+**历史待办现已完成：classroom正式构建按安装实例隔离演示空间。** 同一安装内三端共用其副本；不同安装即使用同一组演示账号也不得互相影响。首次初始化复制固定母版，后续不自动恢复。当前APK仍连接共享云端；仅封存或向共享库导入一次不代表安装隔离已经实现。本次正式交付已完成并验证A、B互不影响，见文末正式课堂交付记录；封存历史APK不变。
 
 ## 2027-01-01 我的页直接退出登录
 
@@ -561,3 +561,15 @@ Android assembleDebug、lintDebug、testDebugUnitTest、assembleDebugAndroidTest
 按用户要求将两个角色切换入口从描边按钮改为实心按钮，沿用RideTheme主题蓝Brand（#4F72AA）和白色文字，保持原圆角、尺寸、禁用状态及业务行为。不改后端或母版。Android assembleDebug／lintDebug／testDebugUnitTest／assembleDebugAndroidTest／assembleDeviceCheck通过（4分35秒），51项单元测试零失败。新版已覆盖安装真机主空间本应用，安装前后6081字节账号设置逐字节一致；复用现有真机角色往返流程通过（57.654秒），最终回到原车主空间。已查看实际真机截图确认蓝底白字效果，未操作订单或其他应用数据。
 
 APK：artifacts/HometownSharedRide-blue-role-button-devicecheck.apk，SHA256为016290d2a0639e3252743ed4476be3394682a68e7f67a60685a4ea0e9fdf1f40。证据：artifacts/role-button-color-build.log、role-button-color-phone-install.json、role-button-color-phone-review.log、role-button-color-phone-preview.png。
+
+## 2027-01-01 正式课堂交付与规范文档
+
+用户已录完视频，并明确授权将封存母版复制到现有Neon数据库的独立模板空间并部署安装隔离。新增demo_template_v1作为固定初始化源，不改原母版文件或public共享业务。classroom构建为1.5.1-classroom、versionCode 10，包名保留cn.hometown.ride.devicecheck以沿用地图签名授权，关闭debuggable、关闭系统备份，使用已有课堂签名配置。源码不提交签名私钥、数据库口令、云端令牌或私有母版。
+
+正式版在DataStore生成64位十六进制安装凭据，API及独立媒体请求均携带X-Demo-Installation。服务端用schema映射和每次事务search_path隔离；首次复制在事务和锁内完成，排除tokens，按明确列名复制并调整序列；重复登录、重启及升级不重置。500副本上限不自动清理现有数据。历史迁移列顺序差异已补回归。
+
+已验证：专用PostgreSQL全部141项通过（306.93秒）；列顺序修复后隔离、并发、历史列顺序三项回归通过（7.80秒）。Android assembleDebug／lintDebug／testDebugUnitTest／assembleDebugAndroidTest／assembleClassroom通过（6分17秒），51项单元测试零失败。实际正式APK在独立模拟器两次全新安装：A 20.045秒通过，B 15.219秒通过，安装指纹分别c05a20d2054b8265、29244edcdfc1f18b；两者均为关闭调试的实际APK，母版42待确认／43生效，A置顶在重复登录后保留，B仍是未受影响的母版副本。云端A确认42和置顶不影响B，同安装三端互通，跨安装令牌拒绝，public业务逐行一致。本轮未覆盖或清除真机。
+
+文档：角色与行为2页、需求文档3页、软件设计3页、实践认识1页（约583字）、README使用教程3页，共12页。通过独立Microsoft Word实例只读导出并逐页核对最终渲染，无空白页或裁切。实践认识如实写明作者负责绝大部分行为／流程建模及大部分UI方案，AI完成代码，并保留用户提供的模型名称。软件设计和实践认识均补充同一概念跨页面不同形态、跳转入口、数据同源和及时更新的复杂性。
+
+交付目录commit-to-teacher在.gitignore中排除。源码ZIP使用跟踪源码加地图Key配置，不包含运行环境、构建缓存、私有备份或签名密钥；正式APK为classroom构建，项目文档ZIP只含前四份Word，教程单列。未获视频文件路径，视频不擅自寻找或附入。证据：artifacts/classroom-postgresql-all.log、classroom-isolation-column-order.log、classroom-android-build-final.log、classroom-cloud-isolation.json、classroom-native-A.log、classroom-native-B.log。
