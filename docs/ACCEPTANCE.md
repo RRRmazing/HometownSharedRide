@@ -527,3 +527,11 @@ Android assembleDebug、lintDebug、testDebugUnitTest、assembleDebugAndroidTest
 登录页“演示”改为“演示账号”；演示列表随所选标签过滤：“乘客/车主”标签只显示乘客（13800000001）和车主（13800000003），“管理员”标签只显示管理员（13800000009），切换标签即时更新；点“使用”仍会选中对应标签并填入该演示账号。
 
 验证：Android 组合构建 assembleDebug／lintDebug／testDebugUnitTest／assembleDebugAndroidTest／assembleDeviceCheck 通过（2分11秒，artifacts/login-demo-build.log），51项单元测试零失败；测试包重建23秒（artifacts/login-demo-debug-test-build.log）。独立模拟器 LoginLayoutTest 3 项通过（15.191秒，artifacts/login-demo-emulator.log），新增断言覆盖两标签下演示行数量、账号号码与“密码：hometown123”行数，以及切回乘客/车主后管理员演示消失。真机 deviceCheck APK SHA256 c82418e41ff2d112787e5c906e33dbbf10a8b2556fddade5217eacb0b3770de9 已覆盖安装到主空间 user 0，安装前后1464字节设置文件逐字节一致（SHA256 7d7120bf4e90ecdc796c2f9ac39e1bfc89633b649dcad3d7ce8ed3bad12c3a35），未清数据；真机截图 artifacts/login-demo-phone-post-install.png 显示“演示账号”入口，展开后的分组过滤由模拟器自动化覆盖。
+
+## 2027-01-01 三端固定母版封存
+
+用户已明确确认当前乘客、车主、管理员三端整套数据为固定母版。单SQL一致性快照封存19张表，排除登录令牌和连接密钥，配套APK为c82418e4…70de9，源码8b474c7、迁移e411。项目内唯一母版指针位于`.runtime/demo-archives/FIXED_MASTER.json`；独立ZIP副本位于桌面`HometownRide-demo-master-20270101-150200`，复制后SHA256一致。完整位置、校验值和恢复约定见[三端固定演示母版](DEMO_FIXED_MASTER.md)。私有档案未提交仓库，不随正式APK发给老师。
+
+已验证压缩数据、配套APK及ZIP校验；在新建空本机专用PostgreSQL库完整导入，外键有效、座位账差异0、登录令牌导入数0。工具只允许本机test_*空库演练，不执行删除或清空。母版校验点为小谢42待同意、小梅43生效、行程10占1／容量3，并保留1个待审核车主申请和1个待处理熟人请求。存档及演练没有修改当前云端或手机数据。证据：artifacts/demo-fixed-master-save.log、demo-fixed-master-freeze.log、demo-fixed-master-rehearsal.log、demo-fixed-master-verification.json。
+
+**正式APK尚待实现：按安装实例隔离演示空间。** 同一安装内三端共用其副本；不同安装即使用同一组演示账号也不得互相影响。首次初始化复制固定母版，后续不自动恢复。当前APK仍连接共享云端；仅封存或向共享库导入一次不代表安装隔离已经实现。此项必须在用户要求制作正式交付APK时完成并验证A、B互不影响。
