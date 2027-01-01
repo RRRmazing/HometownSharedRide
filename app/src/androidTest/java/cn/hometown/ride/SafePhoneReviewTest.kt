@@ -43,16 +43,22 @@ class SafePhoneReviewTest:NativeUiHarness() {
         check(arguments.getString("allowPhoneReadOnly")=="yes")
         check(packageName=="cn.hometown.ride.devicecheck")
         ParcelFileDescriptorReader.run(automation,"am start --user 0 -W --activity-single-top -n $packageName/cn.hometown.ride.MainActivity")
-        val until=System.currentTimeMillis()+30000
+        // Existing account may need a cloud cold start; never sign in or modify settings here.
+        val until=System.currentTimeMillis()+90000
         while(visible().none {it.contentDescription?.toString()=="导航：对话"} && System.currentTimeMillis()<until)Thread.sleep(300)
+        check(visible().any {it.contentDescription?.toString()=="导航：对话"}) {"Existing account not ready; stop without signing in or modifying settings"}
         action("导航：对话")
-        val loaded=System.currentTimeMillis()+30000
+        val loaded=System.currentTimeMillis()+90000
         fun controlsReady()=visible().any {node->node.actionList.any {it.label?.toString() in listOf("置顶对话","取消置顶")}}
         while(!controlsReady() && System.currentTimeMillis()<loaded)Thread.sleep(300)
         check(controlsReady()) {"Conversation pin control not available"}
         check(visible().any {node->node.actionList.any {it.label?.toString()=="删除对话"}})
         capture("conversation-pin-controls")
-        status("Original phone account: conversation list exposes independent pin/unpin and delete actions; no pin, delete, account switch or order action was performed")
+        action("筛选对话性质")
+        for(option in listOf("全部","有效订单","车主意向","我的邀请"))find(option)
+        check(visible().none {it.text?.toString()=="指定行程"}) {"Driver-only trip filter must not appear for passenger account"}
+        click("全部",scroll=false)
+        status("Original phone account: conversation list exposes independent pin/unpin and delete actions; passenger filter keeps the original four options and hides driver-only trip filter; no pin, delete, account switch or order action was performed")
     }
     @Test fun reviewExistingPassengerPagesWithoutBusinessWrites() {
         check(arguments.getString("allowPhoneReadOnly")=="yes")

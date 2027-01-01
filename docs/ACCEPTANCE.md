@@ -504,4 +504,8 @@ Android assembleDebug、lintDebug、testDebugUnitTest、assembleDebugAndroidTest
 
 详见[对话工具与同车演示记录](CONVERSATION_TOOLS_2027-01-01.md)。车主“全部”下增加“指定行程”，可选择自己的行程并查看关联对话；双方对话左滑增加置顶／取消置顶，按账号独立持久保存。排序为置顶优先、各组最新消息优先；优化对话先刷新和顶部锚点。小梅已构造为2027-02-01行程10的生效乘客，138元，占1座；小谢待同意约定42保持不变，同一行程筛选可同时看见两人。云端全局座位账差异0。
 
-已验证：专用PostgreSQL完整128项通过（237.59秒），新增确认消息上移、双方普通消息上移、已读排名不变、独立置顶／取消及越权拒绝、同行程待同意与生效对话过滤。e411迁移升级／降级／再升级保留原对话。Android五项组合构建通过（1分24秒），50项单测全绿。独立模拟器完整网络交互通过（12.73秒），实际左滑置顶、取消、同车筛选和新消息移到可见顶部。证据：artifacts/conversation-tools-pg.log、conversation-tools-migration.log、conversation-tools-build-final.log、conversation-tools-emulator.log、same-trip-xiaomei-demo.json。云端发布和真机覆盖结果后补。
+已验证：专用PostgreSQL完整128项通过（237.59秒），新增确认消息上移、双方普通消息上移、已读排名不变、独立置顶／取消及越权拒绝、同行程待同意与生效对话过滤。e411迁移升级／降级／再升级保留原对话。Android五项组合构建通过（1分24秒），50项单测全绿。独立模拟器完整网络交互通过（12.73秒），实际左滑置顶、取消、同车筛选和新消息移到可见顶部。证据：artifacts/conversation-tools-pg.log、conversation-tools-migration.log、conversation-tools-build-final.log、conversation-tools-emulator.log、same-trip-xiaomei-demo.json。
+
+云端发布已验证：提交6b00271已部署，线上包含/conversations/{cid}/pin，迁移版本e411_conversation_pins；车主按行程10筛选返回小谢、小梅，置顶仅影响本人且已恢复原状，乘客行程筛选返回403；约定42 pending、约定43 confirmed、行程10占1座，座位账差异0，13张业务表指纹未变（conversation-tools-live-api.json、conversation-tools-cloud-preservation.json）。
+
+真机覆盖已验证：deviceCheck APK SHA256 f36993b749475ab170d3569d802ba752fc6d28a96a9942c037b125ea72e6416c已覆盖安装到主空间user 0，1520字节设置逐字节一致，未清数据（conversation-tools-phone-install.json）。真机只读核查首次因30秒内未找到导航失败，不计为通过（conversation-tools-phone-review.log）；改为90秒冷启动等待和明确停止条件并补充乘客筛选断言后，测试包重建通过（23秒），复测9.2秒通过（conversation-tools-phone-review-verified.log）。手机为乘客小谢账号：对话列表【盛开的花】项暴露置顶／取消置顶和删除对话操作，筛选保持全部／有效订单／车主意向／我的邀请且无“指定行程”；未执行置顶、删除、切号或下单，设置文件前后SHA256一致（70953970ce1931b7778880878f66a32508873b06966b57e45c24feac42812ad8，1520字节），截图conversation-tools-phone-pin-controls.png。车主端“指定行程”由独立模拟器完整交互和线上车主账号API核验覆盖；核查后云端业务表指纹仍全部一致（conversation-tools-cloud-after-final.log）。

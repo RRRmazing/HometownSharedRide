@@ -22,4 +22,6 @@ Android五项组合构建通过（1分24秒）；50项单元测试零失败／�
 
 独立模拟器真实Repository／Compose／专用PostgreSQL集成通过（12.73秒），实际执行指定行程筛选两个同车乘客、左滑置顶、接收另一对话新消息仍保持置顶优先、取消置顶恢复消息顺序、随后新消息移动至可见顶部；不用手动滚回顶部。截图已查看，见artifacts/conversation-tools-trip-filter.png、conversation-tools-pinned-first.png、conversation-tools-newest-first.png。320dp／1.5倍字体另行检查两端对话列表。
 
-云端发布及真机实际结果以ACCEPTANCE.md最终记录为准；不把构建成功称为真机功能验收。
+云端发布：源码提交`6b00271`已推送并部署，线上`/openapi.json`包含`/conversations/{cid}/pin`，云端`alembic_version`为`e411_conversation_pins`。线上只读／可恢复API核验通过：车主端按`trip_id=10`筛选返回小谢（对话1）和小梅（对话4）；车主置顶小梅对话后保存成功，小梅一侧置顶仍为false；乘客调用行程筛选返回403；随后恢复原置顶状态。本次核验只精确删除自己创建的临时令牌。约定42仍为pending、约定43为confirmed，行程10占1座、余2座，全局座位账差异0；13张业务表聚合指纹与发布前一致（conversation-tools-live-api.json、conversation-tools-cloud-preservation.json）。
+
+真机：deviceCheck版APK（SHA256 f36993b749475ab170d3569d802ba752fc6d28a96a9942c037b125ea72e6416c）已覆盖安装到主空间user 0，安装前后1520字节账号设置逐字节一致，未清数据（conversation-tools-phone-install.json）。首次只读界面核查因未在30秒内找到主导航失败，不计为通过（conversation-tools-phone-review.log）；将只读测试改为等待冷启动最多90秒、未就绪时明确停止，并补充乘客筛选选项断言后重装测试包（构建23秒），复测9.2秒通过（conversation-tools-phone-review-verified.log）。手机原账号为乘客小谢：对话列表显示【盛开的花】车主意向，列表项暴露“置顶／取消置顶”和“删除对话”无障碍操作；乘客筛选仍为全部／有效订单／车主意向／我的邀请，不出现车主专用的“指定行程”。核查未执行置顶、删除、切号、下单或修改设置，前后设置文件SHA256均为70953970ce1931b7778880878f66a32508873b06966b57e45c24feac42812ad8（1520字节）；截图conversation-tools-phone-pin-controls.png。车主端“指定行程”不在该乘客账号真机可见范围内，由独立模拟器完整交互及线上车主账号API核验覆盖。核查后云端业务表指纹仍全部一致（conversation-tools-cloud-after-final.log），未改动其他应用或手机共享文件。
