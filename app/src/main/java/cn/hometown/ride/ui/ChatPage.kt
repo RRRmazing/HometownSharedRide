@@ -64,7 +64,7 @@ import kotlinx.coroutines.withContext
                     Row(verticalAlignment=Alignment.CenterVertically) {
                         Text(priceText(conversation.total_price_cents),Modifier.weight(1f),color=Brand)
                         if(conversation.can_confirm_date)TextButton(onClick={navigate("confirm-date/${conversation.occurrence_id}")}) {Text("确定时间")}
-                        conversation.interest_id?.takeIf {conversation.total_price_cents!=null}?.let {iid->TextButton(onClick={navigate("interest/$iid")}) {Text("查看搭载意向")}}
+                        conversation.interest_id?.takeIf {conversation.total_price_cents!=null}?.let {iid->TextButton(onClick={navigate("interest/$iid")}) {Text(if(hasConversationOrder(conversation,state))"查看行程订单"else"查看搭载意向")}}
                     }
                     if(state.user?.isDriver==true) {
                         val request=state.agreements.filter {it.occurrence_id==conversation.occurrence_id && it.driver_id==state.user.id && it.status=="pending"}.maxByOrNull {it.id}

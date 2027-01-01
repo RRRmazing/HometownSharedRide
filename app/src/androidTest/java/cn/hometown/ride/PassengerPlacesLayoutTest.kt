@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.ParcelFileDescriptor
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -145,4 +146,18 @@ class PassengerPlacesLayoutTest {
         compose.onNodeWithText("镇口便利店东门",useUnmergedTree=true).assertIsDisplayed().performClick()
         compose.runOnIdle {assertEquals(placeViewRoute(demand.pickup),route)}
     }
+    private fun orderEntryLabelUpdates(driver:Boolean) {
+        val model=vm();var opened=""
+        val order=Agreement().copy(id=42,driver_id=3,passenger_id=1,occurrence_id=7,status="pending",source="driver_offer")
+        val chat=conversation.copy(interest_id=1,total_price_cents=13900,other_id=if(driver)1 else 3)
+        val snapshot=mutableStateOf(state.copy(user=if(driver)User(id=3,role="driver",driver_status="approved")else User(id=1),conversations=listOf(chat),agreements=listOf(order)))
+        compose.setContent {RideTheme {ChatPage(1,snapshot.value,model,{}, {opened=it})}}
+        compose.onNodeWithText("查看搭载意向").assertIsDisplayed()
+        compose.runOnIdle {snapshot.value=snapshot.value.copy(agreements=listOf(order.copy(status="confirmed")))}
+        compose.onNodeWithText("查看搭载意向").assertDoesNotExist()
+        compose.onNodeWithText("查看行程订单").assertIsDisplayed().performClick()
+        compose.runOnIdle {assertEquals("interest/1",opened)}
+    }
+    @Test fun passengerChatEntryRenamesAfterConfirmationWithoutChangingNavigation()=orderEntryLabelUpdates(false)
+    @Test fun driverChatEntryRenamesAfterConfirmationWithoutChangingNavigation()=orderEntryLabelUpdates(true)
 }

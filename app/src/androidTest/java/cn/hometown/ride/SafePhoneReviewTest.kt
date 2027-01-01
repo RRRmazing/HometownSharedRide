@@ -21,6 +21,24 @@ class SafePhoneReviewTest:NativeUiHarness() {
         File(instrumentation.targetContext.filesDir,"phone-review-$name.png").outputStream().use {image.compress(Bitmap.CompressFormat.PNG,100,it)}
         image.recycle()
     }
+    @Test fun reviewRestoredDemoIntentWithoutAccepting() {
+        check(arguments.getString("allowPhoneReadOnly")=="yes")
+        check(packageName=="cn.hometown.ride.devicecheck")
+        ParcelFileDescriptorReader.run(automation,"am start --user 0 -W --activity-single-top -n $packageName/cn.hometown.ride.MainActivity")
+        val end=System.currentTimeMillis()+30000
+        while(visible().none {it.contentDescription?.toString()=="导航：对话"} && System.currentTimeMillis()<end)Thread.sleep(300)
+        action("导航：对话")
+        click("【盛开的花】",scroll=false)
+        find("查看搭载意向")
+        check(visible().none {it.text?.toString()=="查看行程订单"})
+        capture("restored-chat")
+        click("查看搭载意向",scroll=false)
+        find("车主搭载意向")
+        find("同意报价并约好",scroll=true)
+        capture("restored-intent")
+        action("返回")
+        status("Restored demo remains a driver intent; existing entry opens the original intent details; acceptance button was inspected but never clicked")
+    }
     @Test fun reviewExistingPassengerPagesWithoutBusinessWrites() {
         check(arguments.getString("allowPhoneReadOnly")=="yes")
         check(packageName=="cn.hometown.ride.devicecheck")

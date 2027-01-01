@@ -487,3 +487,15 @@ PostgreSQL完整回归119通过、1失败（264.07秒）；唯一失败为本轮
 证据：artifacts/flow-pages-pg-verified.log、flow-pages-pg-verified.xml、flow-pages-layout-fresh.log、flow-pages-phone-map-review.log、flow-pages-phone-order-detail.png、flow-pages-phone-map.png。云端发布状态与最终APK摘要在交付后补记。
 
 最终Android五项组合构建全部通过（flow-pages-final-delivery-build.log，3分44秒），47项单元测试零失败、零错误。最终真机覆盖APK SHA256：0f145a6748eb03ac07a617a0c0e5acb5bf0bab09294f63d6d2bac9caa58677c4，保留1520字节账号设置；最终版本真机页面复核再次通过（flow-pages-final-phone-review.log，14.714秒）。独立模拟器完整Repository／Compose／PostgreSQL集成测试通过（23.688秒）：发送移入我的意向，乘客确认后进入有效订单、占1座，取消后恢复找乘客、占0座，旧意向不复活，再次明确发送后重新进入我的意向且仍不占座，同时验证地点页只读。测试存储路径与重复文案定位问题已修正；此前未完成的尝试不计为通过。证据：artifacts/flow-pages-complete-emulator-flow.log与artifacts/ride-flow/test_rideflow_20270101102400_5353a9/instrumentation.txt。
+
+## 2027-01-01 对话入口文案与单条演示恢复
+
+按用户补充要求，仅将乘客／车主对话中已确认或已完成关系的“查看搭载意向”入口文案改成“查看行程订单”；原interest详情跳转保持不变。订单判断同时匹配本对话需求和双方账号，不借用其他车主、其他需求或已取消关系。确认前仍显示原文案。
+
+Android assembleDebug、lintDebug、testDebugUnitTest、assembleDebugAndroidTest、assembleDeviceCheck通过（2分30秒），48项单元测试零失败／错误；独立模拟器两项状态更新测试通过（11.343秒），分别验证双方确认前后文案，并断言点击仍跳转原interest路径。新版已覆盖主空间，1520字节账号设置逐字节一致；APK SHA256 bba33c214c4f630b1dd0a78ffe49efd4ddeda75c9c5d4bbac5476aa10db7bbe9。
+
+用户明确要求将唯一演示对话恢复待验收：对话1／意向2／约定42（2027-02-01、138元）恢复为待乘客同意，需求1恢复open，行程10释放1座、reserved归0。恢复前完整备份保存在本机忽略目录；专用PostgreSQL先验证恢复事务及缺少目标消息时整体回滚。云端操作在单事务中按trip→occurrence→agreement锁定并核对关系、价格、修订和座位账，仅删除消息7、8（本人位置共享开始／结束）及11（该约定确认生效），消息1、2、3、5、6内容完全保留。其他订单、行程、需求、消息、意向、账号、对话、通知、审计、转交及车辆核查资料范围的聚合指纹均保持一致，全局座位账差异0。没有修改手机其他应用或共享文件，也没有通过“取消”制造额外取消消息。
+
+乘客及车主两侧云端API读取复核通过：约定pending、意向open、报价13800分、指定三条消息已移除。核验脚本误调用服务端退出接口（其行为是撤销该演示账号所有会话），影响手机登录；已恢复这台手机原有会话，手机设置文件未改动，随后将相关本机核验脚本改为精确删除自己创建的临时令牌。未将首次未找到导航的真机检查记为通过；其他设备如原来登录这两个演示账号，可能需要重新登录。证据：artifacts/chat-entry-label-build.log、chat-entry-label-emulator.log、chat-entry-label-phone-install.json、demo-intent-reset-transaction-test.log、demo-intent-reset-result.json、demo-intent-reset-api.json、chat-entry-phone-session-restore.log。
+
+最终以本轮手机实际存储会话为准恢复（chat-entry-current-phone-session-restore.log），移除排查中从上轮备份误恢复的旧会话。真机只读复核通过（8.784秒）：原账号对话显示“查看搭载意向”，点击仍进入原意向详情，“同意报价并约好”按钮存在但未点击，保留重新验收条件。本轮手机实际设置文件最终仍为1520字节、逐字节一致。截图：chat-entry-restored-phone-chat.png、chat-entry-restored-phone-intent.png；结果：chat-entry-restored-phone-review-verified.log。两次未找到导航的检查不记为通过。

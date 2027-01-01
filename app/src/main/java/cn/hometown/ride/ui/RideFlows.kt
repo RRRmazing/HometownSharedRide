@@ -48,3 +48,9 @@ fun conversationKind(c:Conversation,state:RideState):String {
 }
 
 fun bracketedName(name:String)="【${name.removePrefix("【").removeSuffix("】")}】"
+
+fun hasConversationOrder(c:Conversation,state:RideState)=state.agreements.any {
+    it.occurrence_id==c.occurrence_id && it.status in listOf("confirmed","completed") &&
+        if(state.user?.isDriver==true)it.driver_id==state.user.id && it.passenger_id==c.other_id
+        else it.passenger_id==state.user?.id && it.driver_id==c.other_id
+}
