@@ -17,11 +17,11 @@ class FeatureJourneyTest : NativeUiHarness() {
     @Test fun editNoticeDriverAndPushJourney() {
         assumeTrue("Use an isolated acceptance package", packageName in listOf("cn.hometown.ride.debug", "cn.hometown.ride.devicecheck"))
         shell("am start -W --activity-single-top -n $packageName/cn.hometown.ride.MainActivity")
-        if (roots().flatMap(::nodes).none { it.text?.toString() == "欢迎回来" }) {
+        if (!onLoginPage()) {
             val admin = roots().flatMap(::nodes).any { it.contentDescription?.toString()?.contains("导航：管理") == true }
             logout(admin)
         }
-        click("第一次来？注册账号")
+        click("注册账号")
         fill("怎么称呼你", "FeatureUser")
         fill("手机号", "13900000222")
         fill("密码（至少 8 位）", "hometown123")

@@ -32,6 +32,7 @@ fun findingPassengerDemands(state:RideState):List<Demand> {
     return state.demands.filter {it.status=="open" && it.id !in handling}
 }
 
+fun loginRoles()=listOf("passenger_driver" to "乘客/车主","admin" to "管理员")
 fun conversationKinds(driver:Boolean)=if(driver)listOf("全部","指定行程","有效订单","乘客意向","我的意向","熟人认证")else listOf("全部","有效订单","车主意向","我的邀请")
 fun sortedConversations(rows:List<Conversation>)=rows.sortedWith(compareByDescending<Conversation> {it.pinned}.thenByDescending {it.last_id}.thenByDescending {it.id})
 fun conversationTripId(c:Conversation,state:RideState):Int? {

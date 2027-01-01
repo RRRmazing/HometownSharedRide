@@ -130,10 +130,12 @@ class PhysicalJourneyTest {
     }
 
     private fun login(phone: String, configure: Boolean = false) {
-        find("欢迎回来")
+        find("忘记密码？")
+        val role = if (phone == "13800000009") "管理员" else "乘客/车主"
+        click(role, scroll = false)
         if (configure) {
-            click("连接设置")
-            fill("后端服务地址", backendUrl)
+            instrumentation.runOnMainSync { cn.hometown.ride.ui.DebugServerBridge.change?.invoke(backendUrl) }
+            Thread.sleep(1000)
         }
         fill("手机号", phone)
         fill("密码（至少 8 位）", "hometown123")
@@ -149,7 +151,7 @@ class PhysicalJourneyTest {
         click("账号")
         click("退出登录")
         click("确认", scroll = false)
-        find("欢迎回来")
+        find("忘记密码？")
         // Logout revokes all sessions, including the independent assertion token.
         assertionToken = null
     }
@@ -173,7 +175,7 @@ class PhysicalJourneyTest {
         ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(
             "am start -W -n $packageName/cn.hometown.ride.MainActivity"
         )).use { it.readBytes() }
-        find("欢迎回来")
+        find("忘记密码？")
         screenshot("01-login")
         login("13800000001", configure = true)
         screenshot("02-passenger-home")
@@ -260,7 +262,7 @@ class PhysicalJourneyTest {
         screenshot("11-cancelled-demand-restored")
         status("Driver transfer, passenger contact change and demand recovery passed")
         logout()
-        click("第一次来？注册账号")
+        click("注册账号")
         fill("怎么称呼你", "PhoneDriver")
         fill("手机号", "13900000111")
         fill("密码（至少 8 位）", "hometown123")

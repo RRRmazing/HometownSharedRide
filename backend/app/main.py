@@ -79,6 +79,7 @@ def driver_activity(db, driver_id, today_s, upcoming_end, cutoff30, cutoff90):
 
 @app.post("/auth/register", status_code=201)
 def register(body: Register, db: Session = Depends(session)):
+    # Registration always creates a passenger; any client-supplied role is ignored.
     if not body.name.strip():
         raise HTTPException(400, "称呼不能为空")
     u = User(phone=body.phone, name=body.name.strip(), password=password_hash(body.password))
@@ -97,6 +98,10 @@ def login(body: Login, db: Session = Depends(session)):
         raise HTTPException(401, "手机号或密码不正确")
     if u.blocked:
         raise HTTPException(403, "账号暂不可用")
+    if body.role == "admin" and u.role != "admin":
+        raise HTTPException(403, "该手机号不是管理员账号，请选择乘客/车主标签登录")
+    if body.role == "passenger_driver" and u.role == "admin":
+        raise HTTPException(403, "该手机号是管理员账号，请选择管理员标签登录")
     return issue_token(db, u)
 
 

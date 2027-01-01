@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 class Login(BaseModel):
     phone: str = Field(pattern=r"^1\d{10}$")
     password: str = Field(min_length=8, max_length=100)
+    role: Literal["passenger_driver", "admin"] | None = None
 
 
 class Register(Login):

@@ -70,6 +70,9 @@ class RideFlowsTest {
         assertEquals("【小谢】",bracketedName("小谢"))
         assertEquals("【小谢】",bracketedName("【小谢】"))
     }
+    @Test fun loginTabsListPassengerDriverAndAdminInOrder() {
+        assertEquals(listOf("passenger_driver" to "乘客/车主","admin" to "管理员"),loginRoles())
+    }
     @Test fun conversationEntryChangesLabelOnlyForThisRelationshipsOrder() {
         val passenger=RideState(user=User(id=1),agreements=listOf(order.copy(status="confirmed")))
         assertTrue(hasConversationOrder(chat.copy(other_id=3),passenger))

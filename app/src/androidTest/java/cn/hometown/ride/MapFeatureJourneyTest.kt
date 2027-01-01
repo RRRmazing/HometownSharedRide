@@ -8,7 +8,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class MapFeatureJourneyTest : MapUiHarness() {
     @Test fun futureInquiryPrivateQuoteAndPerJourneyEdit() {
-        startApp();logout();click("第一次来？注册账号");fill("怎么称呼你","FeatureUser");fill("手机号","13900000222");fill("密码（至少 8 位）","hometown123");click("注册并进入");find("先看车主计划")
+        startApp();logout();click("注册账号");fill("怎么称呼你","FeatureUser");fill("手机号","13900000222");fill("密码（至少 8 位）","hometown123");click("注册并进入");find("先看车主计划")
         place("上车地点","FeatureTown");place("下车地点","FeatureSchool");time("时间可协商",flexible=true);note("未来日期待沟通")
         click("发布需求 · 找车");find("核对 1 趟出行");Thread.sleep(500)
         click("确认发布",scroll=false)

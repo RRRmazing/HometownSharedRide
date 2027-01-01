@@ -21,7 +21,7 @@ class RedesignLayoutTest : NativeUiHarness() {
     @Test fun narrowScreenLargeTextKeyboardAndIcon() {
         assumeTrue("Only the dedicated emulator may change display settings", shell("getprop ro.kernel.qemu") == "1")
         shell("am start -W -n $packageName/cn.hometown.ride.MainActivity")
-        if (roots().flatMap(::nodes).none { it.text?.toString() == "欢迎回来" }) {
+        if (!onLoginPage()) {
             val admin = roots().flatMap(::nodes).any { it.contentDescription?.toString()?.contains("导航：管理") == true }
             logout(admin)
         }

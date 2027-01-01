@@ -43,8 +43,8 @@ class PhoneRideFlowTest : MapUiHarness() {
         }.forEach {request("demands/${it.getInt("id")}/cancel",token(),JSONObject())}
         val ids=(0 until previous.length()).map {previous.getJSONObject(it).getInt("id")}.toSet()
         startApp();Thread.sleep(1000)
-        if(roots().flatMap(::nodes).any {it.text?.toString()=="欢迎回来"}) {
-            click("连接设置");fill("后端服务地址",backendUrl)
+        if(onLoginPage()) {
+            configureBackend(backendUrl)
             fill("手机号","13800000001");fill("密码（至少 8 位）","hometown123");click("登录")
             find("地图与当前位置");click("同意并继续",scroll=false)
         }

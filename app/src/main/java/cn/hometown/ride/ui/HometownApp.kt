@@ -18,6 +18,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -31,21 +33,24 @@ import cn.hometown.ride.data.displayTime
 @Composable fun LoginScreen(state: RideState, vm: RideViewModel) {
     val keyboard = LocalSoftwareKeyboardController.current
     var register by rememberSaveable { mutableStateOf(false) }
-    var server by rememberSaveable(state.server) { mutableStateOf(state.server) }
+    var role by rememberSaveable { mutableStateOf("passenger_driver") }
+    var showForgot by remember { mutableStateOf(false) }
     var phone by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
     var name by rememberSaveable { mutableStateOf("") }
-    var showServer by rememberSaveable { mutableStateOf(false) }
     var showDemo by rememberSaveable { mutableStateOf(false) }
+    val roles = loginRoles()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Spacer(Modifier.height(12.dp))
         androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(cn.hometown.ride.R.drawable.app_icon_art), null, Modifier.size(64.dp))
         Text("家乡顺风车", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
-        Text("家乡出行", color = TextSecondary)
-        Spacer(Modifier.height(8.dp))
+        TabRow(selectedTabIndex = roles.indexOfFirst { it.first == role }.coerceAtLeast(0), modifier = Modifier.fillMaxWidth().testTag("login-roles").semantics { contentDescription = "登录身份" }, containerColor = Color.Transparent, contentColor = Brand) {
+            roles.forEach { (value, label) ->
+                Tab(selected = role == value, onClick = { role = value; if (value != "passenger_driver") register = false }, text = { Text(label, maxLines = 1) }, selectedContentColor = Brand, unselectedContentColor = TextSecondary, modifier = Modifier.heightIn(min = RideSpace.control).testTag("login-role-$value"))
+            }
+        }
         Panel {
-            Text(if (register) "注册账号" else "欢迎回来", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             if (register) Field("怎么称呼你", name, { name = it })
             Field("手机号", phone, { phone = it.take(11) }, numeric = true)
             OutlinedTextField(password, { password = it }, label = { Text("密码（至少 8 位）") }, visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
@@ -55,29 +60,30 @@ import cn.hometown.ride.data.displayTime
                             contentDescription = if (passwordVisible) "隐藏密码" else "显示密码")
                     }
                 }, shape = MaterialTheme.shapes.small, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("password"))
-            ActionButton(onClick = { keyboard?.hide(); vm.login(server, phone, password, if (register) name else null) }, enabled = !state.busy && phone.length == 11 && password.length >= 8 && (!register || name.isNotBlank()), modifier = Modifier.fillMaxWidth().height(50.dp)) { Text(if (register) "注册并进入" else "登录") }
-            TextButton(onClick = { register = !register }) { Text(if (register) "已有账号？去登录" else "第一次来？注册账号") }
-        }
-        TextButton(onClick = { showServer = !showServer }) { Icon(Icons.Outlined.Settings, null); Text("连接设置") }
-        if (showServer) {
-            Field("后端服务地址", server, { server = it })
-            Text("USB 验收：127.0.0.1:18001", color = TextSecondary)
+            ActionButton(onClick = { keyboard?.hide(); vm.login(state.server, phone, password, if (register) name else null, if (register) "passenger_driver" else role) }, enabled = !state.busy && phone.length == 11 && password.length >= 8 && (!register || name.isNotBlank()), modifier = Modifier.fillMaxWidth().height(50.dp)) { Text(if (register) "注册并进入" else "登录") }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                val compact = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+                if (register) TextButton(onClick = { register = false; role = "passenger_driver" }, contentPadding = compact) { Text("已有账号？去登录") }
+                else TextButton(onClick = { role = "passenger_driver"; register = true }, enabled = !state.busy, contentPadding = compact) { Text("注册账号") }
+                TextButton(onClick = { showForgot = true }, contentPadding = compact) { Text("忘记密码？") }
+            }
         }
         TextButton(onClick = { showDemo = !showDemo }) { Text("演示") }
         if(showDemo)Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            listOf("乘客" to "13800000001","车主" to "13800000003","管理员" to "13800000009").forEach {(role,number)->
+            listOf(Triple("乘客", "13800000001", "passenger_driver"), Triple("车主", "13800000003", "passenger_driver"), Triple("管理员", "13800000009", "admin")).forEach {(label, number, value)->
                 Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(role,style=MaterialTheme.typography.titleSmall)
+                        Text(label,style=MaterialTheme.typography.titleSmall)
                         Text(number,style=MaterialTheme.typography.bodyMedium)
                         Text("密码：hometown123",style=MaterialTheme.typography.bodySmall,color=TextSecondary)
                     }
-                    TextButton(onClick={phone=number;password="hometown123";register=false},enabled=!state.busy) {Text("使用")}
+                    TextButton(onClick={phone=number;password="hometown123";register=false;role=value},enabled=!state.busy) {Text("使用")}
                 }
                 HorizontalDivider(color=Border)
             }
         }
     }
+    if (showForgot) AlertDialog(onDismissRequest = { showForgot = false }, text = { Text("功能尚在开发") }, confirmButton = { TextButton(onClick = { showForgot = false }) { Text("知道了") } })
 }
 
 @Composable fun NoticesScreen(state: RideState, vm: RideViewModel) {

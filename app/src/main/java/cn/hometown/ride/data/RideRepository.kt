@@ -71,9 +71,15 @@ class RideRepository(private val context: Context) {
         }
     }
 
-    suspend fun authenticate(phone: String, password: String, name: String?) : User {
-        val result = post(if (name == null) "auth/login" else "auth/register", mapOf("phone" to phone, "password" to password, "name" to (name ?: "")))
+    suspend fun authenticate(phone: String, password: String, name: String?, role: String? = null) : User {
+        val body = mutableMapOf<String, Any>("phone" to phone, "password" to password)
+        if (name == null) { if (role != null) body["role"] = role } else body["name"] = name
+        val result = post(if (name == null) "auth/login" else "auth/register", body)
         val auth = decode<Auth>(result)
+        if (name == null && role != null) {
+            if (role == "admin" && auth.user.role != "admin") error("该手机号不是管理员账号，请选择乘客/车主标签登录")
+            if (role == "passenger_driver" && auth.user.role == "admin") error("该手机号是管理员账号，请选择管理员标签登录")
+        }
         token = auth.token
         context.settings.edit { it[stringPreferencesKey("token")] = token }
         return auth.user

@@ -22,7 +22,7 @@ class RedesignJourneyTest : NativeUiHarness() {
     @Test fun nativeRedesignJourney() {
         assumeTrue("Use an isolated acceptance package", packageName in listOf("cn.hometown.ride.debug", "cn.hometown.ride.devicecheck"))
         ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand("am start -W --activity-single-top -n $packageName/cn.hometown.ride.MainActivity")).use { it.readBytes() }
-        find("欢迎回来"); screenshot("01-login")
+        waitForLoginPage(); screenshot("01-login")
         login("13800000001", configure = true)
         screenshot("02-search-home"); nav("我的"); find("账号"); nav("找车")
         click("查看候选行程"); find("候选行程"); screenshot("03-timetable-results")
@@ -77,7 +77,7 @@ class RedesignJourneyTest : NativeUiHarness() {
         check(statuses.count { it == "cancelled" } == 1 && statuses.count { it == "open" } == 3)
         status("Calendar cancellation affects exactly one of four occurrences")
         nav("消息"); screenshot("14-notices"); logout()
-        click("第一次来？注册账号"); fill("怎么称呼你", "PhoneDriver"); fill("手机号", "13900000111")
+        click("注册账号"); fill("怎么称呼你", "PhoneDriver"); fill("手机号", "13900000111")
         fill("密码（至少 8 位）", "hometown123"); click("注册并进入"); find("这次，去哪里？")
         nav("我的"); click("申请成为车主"); fill("车辆说明", "White seven seat car")
         fill("车辆核查说明", "Show vehicle papers to admin offline"); click("提交准入申请"); find("申请已提交", partial = true); logout()

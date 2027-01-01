@@ -7,6 +7,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
+import cn.hometown.ride.ui.DebugServerBridge
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
@@ -19,6 +20,12 @@ class RideJourneyTest {
     private fun waitFor(text: String, timeout: Long = 20000) {
         compose.waitUntil(timeout) { compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
     }
+
+    private fun waitForLogin(timeout: Long = 20000) {
+        compose.waitUntil(timeout) { compose.onAllNodesWithContentDescription("登录身份").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun roleTab(phone: String) = if (phone == "13800000009") "admin" else "passenger_driver"
 
     private fun screenshot(name: String) {
         compose.waitUntil(15000) {
@@ -89,13 +96,13 @@ class RideJourneyTest {
     }
 
     private fun login(phone: String, configure: Boolean) {
-        waitFor("欢迎回来")
+        waitForLogin()
         if (configure) {
-            compose.onNodeWithText("连接设置").performScrollTo().performClick()
-            compose.onNodeWithTag("后端服务地址").performScrollTo().performTextReplacement(
-                arguments.getString("backendUrl", "http://10.0.2.2:8001/")
-            )
+            val url = arguments.getString("backendUrl", "http://10.0.2.2:8001/")
+            InstrumentationRegistry.getInstrumentation().runOnMainSync { DebugServerBridge.change?.invoke(url) }
+            compose.waitUntil(15000) { DebugServerBridge.current?.invoke()?.trimEnd('/') == url.trimEnd('/') }
         }
+        compose.onNodeWithTag("login-role-${roleTab(phone)}").performClick()
         compose.onNodeWithTag("手机号").performScrollTo().performTextReplacement(phone)
         compose.onNodeWithTag("password").performScrollTo().performTextReplacement("hometown123")
         compose.onNodeWithText("登录", substring = false).performScrollTo().performClick()
@@ -109,11 +116,11 @@ class RideJourneyTest {
         compose.onNodeWithText("账号", substring = false).performScrollTo().performClick()
         compose.onNodeWithText("退出登录", substring = false).performScrollTo().performClick()
         compose.onNodeWithText("确认", substring = false).performClick()
-        waitFor("欢迎回来")
+        waitForLogin()
     }
 
     @Test fun passengerAppliesDriverConfirmsAndPassengerSeesArrangement() {
-        waitFor("欢迎回来")
+        waitForLogin()
         screenshot("01-login")
         login("13800000001", true)
         screenshot("02-explore")
@@ -165,7 +172,7 @@ class RideJourneyTest {
         waitFor("家乡留言墙")
         screenshot("08-community")
         logout()
-        compose.onNodeWithText("第一次来？注册账号").performScrollTo().performClick()
+        compose.onNodeWithText("注册账号").performScrollTo().performClick()
         compose.onNodeWithTag("怎么称呼你").performScrollTo().performTextReplacement("转为车主测试")
         compose.onNodeWithTag("手机号").performScrollTo().performTextReplacement("13900000111")
         compose.onNodeWithTag("password").performScrollTo().performTextReplacement("hometown123")

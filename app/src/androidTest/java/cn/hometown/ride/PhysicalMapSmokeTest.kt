@@ -17,12 +17,12 @@ class PhysicalMapSmokeTest : MapUiHarness() {
         startApp()
         val readyDeadline=System.currentTimeMillis()+120000
         while(System.currentTimeMillis()<readyDeadline && roots().flatMap(::nodes).none {
-            it.text?.toString()=="欢迎回来" || it.contentDescription?.toString()?.contains("导航：")==true
+            it.contentDescription?.toString()=="登录身份" || it.contentDescription?.toString()?.contains("导航：")==true
         })Thread.sleep(500)
         val visible=roots().flatMap(::nodes)
-        if(visible.any {it.text?.toString()=="欢迎回来"}) {
+        if(visible.any {it.contentDescription?.toString()=="登录身份"}) {
             val password=arguments.getString("cloudPassword") ?: error("Login needed; no password provided")
-            click("连接设置");fill("后端服务地址",backendUrl)
+            configureBackend(backendUrl)
             fill("手机号","13800000001");fill("密码（至少 8 位）",password);click("登录")
             find("先看车主计划")
         }

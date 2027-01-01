@@ -48,6 +48,18 @@ import cn.hometown.ride.BuildConfig
                 if (result == SnackbarResult.ActionPerformed) { if (undoNotice != null) vm.restoreNotice(undoNotice) else if (undoConversation != null) vm.restoreConversation(undoConversation) } } }
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (state.user != null) vm.refresh() }
         if (state.user == null) {
+            DisposableEffect(vm) {
+                if (BuildConfig.DEBUG) {
+                    DebugServerBridge.change = vm::configureServer
+                    DebugServerBridge.current = { vm.state.value.server }
+                }
+                onDispose {
+                    if (BuildConfig.DEBUG) {
+                        DebugServerBridge.change = null
+                        DebugServerBridge.current = null
+                    }
+                }
+            }
             Scaffold(snackbarHost = { SnackbarHost(messages) }, containerColor = Canvas) { padding ->
                 Box(Modifier.fillMaxSize().padding(padding)) {
                     if (state.initialized) LoginScreen(state, vm) else CircularProgressIndicator(Modifier.align(Alignment.Center))

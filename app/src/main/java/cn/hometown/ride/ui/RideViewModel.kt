@@ -31,6 +31,12 @@ data class RideState(
     val discoverDrivers: List<DiscoverDriver> = emptyList(), val driverSchedule: DriverSchedule? = null
 )
 
+/** Debug-build only bridge for automated UI tests; the login screen has no visible server setting. */
+object DebugServerBridge {
+    @Volatile var change: ((String) -> Unit)? = null
+    @Volatile var current: (() -> String)? = null
+}
+
 class RideViewModel(app: Application) : AndroidViewModel(app) {
     private val repository = RideRepository(app)
     private val placeRepository by lazy { PlaceRepository(app.applicationContext) }
@@ -152,12 +158,19 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {repository.saveDemandForm(id,key,value)}
     }
     fun message(text: String) = mutable.update { it.copy(message = text) }
+    /** Debug-build only hook for automated UI tests; there is no user-facing server setting. */
+    fun configureServer(url: String) {
+        viewModelScope.launch {
+            try { repository.server(url); mutable.update { it.copy(server = repository.baseUrl) } }
+            catch (e: Exception) { handle(e) }
+        }
+    }
     fun refresh() = task { }
-    fun login(server: String, phone: String, password: String, name: String?) = task(wake = false) {
+    fun login(server: String, phone: String, password: String, name: String?, role: String? = null) = task(wake = false) {
         repository.server(server)
         mutable.value = RideState(initialized = true, busy = true, server = repository.baseUrl)
         awaitServer()
-        repository.authenticate(phone.trim(), password, name?.trim())
+        repository.authenticate(phone.trim(), password, name?.trim(), role)
     }
     fun logout() = task(refresh = false, wake = false) {
         try { repository.logout() }

@@ -31,7 +31,7 @@ class ReviewJourneyTest : NativeUiHarness() {
     }
     @Test fun clearDateReuseAndDeleteMessage() {
         ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand("am start -W --activity-single-top -n $packageName/cn.hometown.ride.MainActivity")).use{it.readBytes()}
-        if(roots().flatMap(::nodes).none {it.text?.toString()=="欢迎回来"})logout()
+        if(!onLoginPage())logout()
         login("13800000001")
         fill("上车地点", "村口小桥 (23.75,114.69)")
         fill("下车地点", "学校东门 (23.04,113.40)")

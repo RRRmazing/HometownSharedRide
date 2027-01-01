@@ -7,6 +7,7 @@ import android.os.ParcelFileDescriptor
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import cn.hometown.ride.ui.DebugServerBridge
 import org.junit.Test
 import org.junit.Assume.assumeTrue
 import org.junit.runner.RunWith
@@ -139,12 +140,28 @@ open class NativeUiHarness {
         instrumentation.sendStatus(0, Bundle().apply { putString("stream", "\n$message\n") })
     }
 
+    protected fun onLoginPage() = roots().flatMap(::nodes).any {it.isVisibleToUser && it.contentDescription?.toString()=="登录身份"}
+    protected fun loginRoleFor(phone: String) = if (phone == "13800000009") "管理员" else "乘客/车主"
+    protected fun waitForLoginPage() {
+        val deadline = System.currentTimeMillis() + 30000
+        while (!onLoginPage() && System.currentTimeMillis() < deadline) Thread.sleep(250)
+        check(onLoginPage()) {"Login screen not ready"}
+    }
+
+    protected fun configureBackend(url: String) {
+        val target = url.trim().trimEnd('/')
+        val deadline = System.currentTimeMillis() + 20000
+        while (DebugServerBridge.change == null && System.currentTimeMillis() < deadline) Thread.sleep(100)
+        instrumentation.runOnMainSync { DebugServerBridge.change?.invoke(url) }
+        while (System.currentTimeMillis() < deadline && DebugServerBridge.current?.invoke()?.trimEnd('/') != target) Thread.sleep(100)
+        check(DebugServerBridge.current?.invoke()?.trimEnd('/') == target) {"Test backend override unavailable"}
+        Thread.sleep(200)
+    }
+
     protected fun login(phone: String, configure: Boolean = false) {
-        find("欢迎回来")
-        if (configure) {
-            click("连接设置")
-            fill("后端服务地址", backendUrl)
-        }
+        waitForLoginPage()
+        if (configure) configureBackend(backendUrl)
+        click(loginRoleFor(phone), scroll = false)
         fill("手机号", phone)
         fill("密码（至少 8 位）", "hometown123")
         click("登录")
@@ -207,7 +224,7 @@ open class NativeUiHarness {
         click("账号")
         click("退出登录")
         click("确认", scroll = false)
-        find("欢迎回来")
+        waitForLoginPage()
         assertionToken = null
     }
     protected fun consent() {

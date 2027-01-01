@@ -11,7 +11,7 @@ class MapComposerLayoutTest : MapUiHarness() {
     @Test fun mapComposerNarrowLargeFontNoteAndReturnDraft() {
         assumeTrue(shell("getprop ro.kernel.qemu")=="1")
         startApp();Thread.sleep(1000)
-        if(roots().flatMap(::nodes).none {it.text?.toString()=="欢迎回来"})logout()
+        if(!onLoginPage())logout()
         login("13800000001",configure=true)
         val font=shell("settings get system font_scale")
         val size=shell("wm size").lineSequence().firstOrNull {it.startsWith("Override size:")}?.substringAfter(": ")
