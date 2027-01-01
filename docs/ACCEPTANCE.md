@@ -509,3 +509,15 @@ Android assembleDebug、lintDebug、testDebugUnitTest、assembleDebugAndroidTest
 云端发布已验证：提交6b00271已部署，线上包含/conversations/{cid}/pin，迁移版本e411_conversation_pins；车主按行程10筛选返回小谢、小梅，置顶仅影响本人且已恢复原状，乘客行程筛选返回403；约定42 pending、约定43 confirmed、行程10占1座，座位账差异0，13张业务表指纹未变（conversation-tools-live-api.json、conversation-tools-cloud-preservation.json）。
 
 真机覆盖已验证：deviceCheck APK SHA256 f36993b749475ab170d3569d802ba752fc6d28a96a9942c037b125ea72e6416c已覆盖安装到主空间user 0，1520字节设置逐字节一致，未清数据（conversation-tools-phone-install.json）。真机只读核查首次因30秒内未找到导航失败，不计为通过（conversation-tools-phone-review.log）；改为90秒冷启动等待和明确停止条件并补充乘客筛选断言后，测试包重建通过（23秒），复测9.2秒通过（conversation-tools-phone-review-verified.log）。手机为乘客小谢账号：对话列表【盛开的花】项暴露置顶／取消置顶和删除对话操作，筛选保持全部／有效订单／车主意向／我的邀请且无“指定行程”；未执行置顶、删除、切号或下单，设置文件前后SHA256一致（70953970ce1931b7778880878f66a32508873b06966b57e45c24feac42812ad8，1520字节），截图conversation-tools-phone-pin-controls.png。车主端“指定行程”由独立模拟器完整交互和线上车主账号API核验覆盖；核查后云端业务表指纹仍全部一致（conversation-tools-cloud-after-final.log）。
+
+## 2027-01-01 登录页双标签、忘记密码提示与移除连接设置
+
+按用户要求（含中途更正）：登录页拆为“乘客/车主”“管理员”两个标签；删除“家乡出行”“欢迎回来”文案；原“第一次来？注册账号”改为“注册账号”，同一行右侧为“忘记密码？”，点击显示“功能尚在开发”弹窗；删除登录页“连接设置”、服务器地址输入和“USB 验收：127.0.0.1:18001”显示。原“我的-账号”中指向登录页连接设置的过时说明同步移除。保留“演示”快捷入口，选择演示账号时自动切换到对应标签（乘客/车主或管理员）。
+
+角色规则由服务端执行：`/auth/login` 新增可选 `role`（`passenger_driver` 或 `admin`），不传时保持旧调用兼容。选择“乘客/车主”仅允许 passenger 与 driver 账号；选择“管理员”仅允许 admin 账号；标签与账号不符返回 403 且不签发令牌，密码错误仍先返回 401。新注册仍固定为乘客，忽略客户端传入的 role。客户端按所选标签提交 role，并在保存令牌前再次核对返回角色；失败不保存会话。登录页已无任何可见服务器配置入口，自动化测试仅在 debug 构建通过进程内桥接切换后端地址，正式交互无此入口。
+
+验证：独立 PostgreSQL 完整后端回归 132 项全部通过（236.65秒，artifacts/login-tabs-pg.log），新增 test_login_roles.py 4 项覆盖双标签接受/拒绝、旧调用兼容、注册固定乘客。Android 组合构建 assembleDebug／lintDebug／testDebugUnitTest／assembleDebugAndroidTest／assembleDeviceCheck 通过（1分45秒，artifacts/login-tabs-build.log），51 项单元测试零失败。独立模拟器 LoginLayoutTest 3 项通过（17.401秒，artifacts/login-tabs-emulator.log）：两标签与默认选中、文案移除、无连接设置/地址、忘记密码弹窗、演示入口映射标签、320dp/1.5倍字体下“注册账号”与“忘记密码？”同行不裁剪；截图 artifacts/login-tabs-emulator-screen.png。独立模拟器 LoginRoleIntegrationTest 1 项通过（4.156秒，artifacts/login-tabs-integration.log）：设备/乘客错登管理员标签与管理员错登乘客/车主标签均被拒绝且不保存会话，正确标签分别登录乘客、车主、管理员成功，新注册为乘客，全部走真实本地后端。
+
+云端发布已验证：提交 dde2fc4 已推送部署，线上登录角色校验生效；错标签登录返回403、正确标签返回200且角色对应，临时令牌按摘要精确删除，约定42仍pending、约定43仍confirmed，座位账差异0，13张业务表指纹未变（artifacts/login-tabs-live-api.json、login-tabs-cloud-after.log）。
+
+真机覆盖已验证：deviceCheck APK SHA256 aae82ae52f9197be42279af1e9e921b7da99d531c6eab2e81f9e2ad72ff47174 已覆盖安装到主空间 user 0（2027-01-01 12:51），安装前后 1464 字节设置文件逐字节一致（SHA256 7d7120bf4e90ecdc796c2f9ac39e1bfc89633b649dcad3d7ce8ed3bad12c3a35），未清数据、未修改其他应用。安装前手机已处于登录页（未登录）状态，安装与启动未改变该状态，未代为输入账号密码；真机截图 artifacts/login-tabs-phone-post-install.png 显示新的“乘客/车主”“管理员”双标签、注册账号与忘记密码同行、无连接设置入口。该 APK 只构建并覆盖安装，真机上的错标签提示与弹窗交互由模拟器自动化覆盖。
