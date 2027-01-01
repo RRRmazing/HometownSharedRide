@@ -51,6 +51,12 @@ android {
             matchingFallbacks += listOf("release")
             buildConfigField("boolean", "ISOLATED_DEMO", "true")
         }
+        create("classroomArm64") {
+            initWith(getByName("classroom"))
+            versionNameSuffix = "-classroom-arm64"
+            ndk { abiFilters += "arm64-v8a" }
+            matchingFallbacks += listOf("classroom", "release")
+        }
     }
     // Keep phone acceptance data separate from an existing debug installation.
     sourceSets.getByName("deviceCheck").manifest.srcFile("src/debug/AndroidManifest.xml")

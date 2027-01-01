@@ -587,3 +587,13 @@ APK：artifacts/HometownSharedRide-blue-role-button-devicecheck.apk，SHA256为0
 ## 2027-01-01 发布名称统一
 
 按用户确认，将GitHub发布标题统一为HometownSharedRide，附件改名HometownSharedRide.apk，版本标签使用v1.5.1。仅调整发布元数据及README下载链接，APK字节、内部1.5.1-classroom版本和签名均不改变。原发布ID保留，不另建重复发布。
+
+## 2027-01-02 ARM64可选安装包
+
+按用户要求增加classroomArm64构建，使用标准Android ABI过滤arm64-v8a，原classroom双架构构建不变。版本名1.5.1-classroom-arm64，包名cn.hometown.ride.devicecheck、versionCode 10、签名及独立演示副本设置保留，debuggable=false。不事后修改既有APK。
+
+assembleClassroomArm64／assembleDebug／lintDebug／testDebugUnitTest通过（7分52秒），51项单元检查零失败。逐项ZIP检查只含4个arm64-v8a原生库，无armeabi-v7a；64位地图库及其余64位库与原双架构包逐字节一致，AAPT实际识别native-code为arm64-v8a，APK签名验证通过且地图签名身份不变。
+
+新包59723557字节（56.96 MiB），原83955284字节（80.07 MiB），减少28.9%。SHA256 eca0a91102e4c3fe12b58647090dcb802a1a70fc7d08c408c8e82b86858108b1。本地另存commit-to-teacher/HometownSharedRide-arm64-v8a（不支持32位）.apk；GitHub附件名HometownSharedRide-arm64-v8a.apk，正文明确仅64位ARM、不支持32位。原双架构包保留，v1.5.1标签不移动，新打包配置见main分支。
+
+本次为ABI裁剪和签名／安装包检查，没有新业务交互改动，不重跑数据库事务测试；真机未连接，没有安装或改变真机数据，不称为新包真机运行验证。证据：artifacts/arm64-release-build.log、arm64-apk-verification.json、github-arm64-release.json。

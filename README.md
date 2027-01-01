@@ -6,6 +6,15 @@
 
 **[下载 HometownSharedRide APK（Android 8.0及以上）](https://github.com/RRRmazing/HometownSharedRide/releases/download/v1.5.1/HometownSharedRide.apk)** · [版本发布页](https://github.com/RRRmazing/HometownSharedRide/releases/tag/v1.5.1)
 
+### 安装包架构选择
+
+| 安装包 | 适用设备 |
+|---|---|
+| [HometownSharedRide-arm64-v8a.apk](https://github.com/RRRmazing/HometownSharedRide/releases/download/v1.5.1/HometownSharedRide-arm64-v8a.apk) | **仅支持64位ARM安卓系统，不支持32位设备**；约56.96 MiB |
+| [HometownSharedRide.apk](https://github.com/RRRmazing/HometownSharedRide/releases/download/v1.5.1/HometownSharedRide.apk) | 原双架构版，约80.07 MiB，保留`arm64-v8a`和`armeabi-v7a`兼容性 |
+
+`arm64-v8a`是Android标准的64位ARM ABI名称；不是所有64位处理器都搭配64位安卓系统。两种包功能与演示隔离相同，同包名同签名，不能作为两个独立应用并排安装。
+
 当前版本 **1.5.1-classroom**。发布名称：`HometownSharedRide`，下载文件名为 `HometownSharedRide.apk`。安装时允许所用浏览器或文件管理器安装未知来源应用即可；无需连接电脑或配置数据库。
 
 除了本文，还可以观看作者提交的演示视频，完整了解APP使用方法。视频另随课程作业提供，未包含在本仓库中。
@@ -65,7 +74,9 @@
 ./gradlew.bat :app:assembleClassroom
 ```
 
-输出：`app/build/outputs/apk/classroom/app-classroom.apk`。classroom构建关闭调试，使用安装隔离；普通debug/deviceCheck用于开发，不能当作独立演示交付版。
+仅ARM64版执行 `./gradlew.bat :app:assembleClassroomArm64`，输出 `app/build/outputs/apk/classroomArm64/app-classroomArm64.apk`；该构建通过`abiFilters`只打包`arm64-v8a`原生库，不是事后删除APK文件。
+
+双架构版输出：`app/build/outputs/apk/classroom/app-classroom.apk`。classroom构建关闭调试，使用安装隔离；普通debug/deviceCheck用于开发，不能当作独立演示交付版。
 
 课堂包名沿用已配置地图授权的 `cn.hometown.ride.devicecheck`，并使用既有课堂签名配置，不代表应用商店生产签名。仓库不包含私钥；其他电脑会生成自己的调试签名，地图Key需重新授权实际包名及签名SHA1。
 
