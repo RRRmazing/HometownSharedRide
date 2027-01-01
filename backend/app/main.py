@@ -35,6 +35,11 @@ from starlette.concurrency import run_in_threadpool
 @app.middleware('http')
 async def isolated_demo(request, call_next):
     credential = request.headers.get('X-Demo-Installation')
+    if (os.getenv('RENDER') == 'true' and not credential
+            and request.url.path in ('/auth/login', '/auth/register')):
+        # Public demo passwords must not unlock the original shared development DB.
+        # Existing sessions remain valid; the classroom APK sends its installation capability.
+        return JSONResponse(status_code=403, content={'detail':'请使用作业提交版APK，演示账号仅在独立安装空间登录'})
     if not credential or request.url.path in ('/health', '/openapi.json', '/docs', '/redoc'):
         return await call_next(request)
     try:

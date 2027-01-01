@@ -573,3 +573,9 @@ APK：artifacts/HometownSharedRide-blue-role-button-devicecheck.apk，SHA256为0
 文档：角色与行为2页、需求文档3页、软件设计3页、实践认识1页（约583字）、README使用教程3页，共12页。通过独立Microsoft Word实例只读导出并逐页核对最终渲染，无空白页或裁切。实践认识如实写明作者负责绝大部分行为／流程建模及大部分UI方案，AI完成代码，并保留用户提供的模型名称。软件设计和实践认识均补充同一概念跨页面不同形态、跳转入口、数据同源和及时更新的复杂性。
 
 交付目录commit-to-teacher在.gitignore中排除。源码ZIP使用跟踪源码加地图Key配置，不包含运行环境、构建缓存、私有备份或签名密钥；正式APK为classroom构建，项目文档ZIP只含前四份Word，教程单列。未获视频文件路径，视频不擅自寻找或附入。证据：artifacts/classroom-postgresql-all.log、classroom-isolation-column-order.log、classroom-android-build-final.log、classroom-cloud-isolation.json、classroom-native-A.log、classroom-native-B.log。
+
+## 2027-01-01 GitHub公开发布准备
+
+用户授权推送、公开仓库并发布“家乡顺风车-作业提交版.apk”。已扫描全部引用历史中的1072个blob，已知数据库凭据、GitHub凭据、常见令牌／私钥标记及云数据库连接串模式均无命中，敏感路径无命中，GitHub Actions运行记录为0。此检查不构成对任何未知泄露的绝对保证。公开发布不上传本地含地图Web Key的源码ZIP，也不上传私有母版、签名私钥或基础设施凭据。
+
+公开演示密码前，对Render部署关闭无安装标识的/auth/login与/auth/register新会话入口，避免进入原共享开发库；原会话仍可用，原业务不删除，带安装标识的正式APK正常登录。专用PostgreSQL安装隔离及公开登录保护4项通过（10.82秒）。README更新为1.5.1课堂版、发布下载入口、同安装三端互通／跨安装隔离、联网限制、地图配置与真实AI分工。发布APK使用原已验证签名构建，仅调整下载文件名，不改APK内容。

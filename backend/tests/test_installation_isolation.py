@@ -79,3 +79,13 @@ def test_template_column_order_can_differ_after_historical_migrations(isolated,m
     monkeypatch.setattr(demo,'TEMPLATE',reordered)
     header=login(isolated,secrets.token_hex(32),3)
     assert isolated['client'].get('/me',headers=header).json()['name']=='车主甲'
+
+
+def test_public_host_blocks_new_shared_logins_but_preserves_existing_sessions(isolated,monkeypatch):
+    monkeypatch.setenv('RENDER','true')
+    s=isolated;c=s['client']
+    assert c.post('/auth/login',json={'phone':'13800000003','password':'test12345'}).status_code==403
+    assert c.post('/auth/register',json={'phone':'13900000000','password':'test12345','name':'新用户'}).status_code==403
+    assert c.get('/me',headers=s['headers'][3]).status_code==200
+    fresh=login(s,secrets.token_hex(32),3)
+    assert c.get('/me',headers=fresh).status_code==200
