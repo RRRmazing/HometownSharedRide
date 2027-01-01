@@ -59,7 +59,8 @@ import kotlinx.coroutines.withContext
             if(conversation!=null)Surface(color=BrandSoft,modifier=Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(RideSpace.page),verticalArrangement=Arrangement.spacedBy(RideSpace.small)) {
                     Text("${conversation.date}${if(conversation.date_flexible)" 至 ${conversation.date_end} · 日期待定"else""} · ${conversation.time_window} · ${conversation.people} 人")
-                    Text("${conversation.origin} → ${conversation.destination}")
+                    if(state.user?.isPassenger==true) PassengerPlaces(passengerStops(state,conversation.occurrence_id),compact=true)
+                    else Text("${conversation.origin} → ${conversation.destination}")
                     Row(verticalAlignment=Alignment.CenterVertically) {
                         Text(priceText(conversation.total_price_cents),Modifier.weight(1f),color=Brand)
                         if(conversation.can_confirm_date)TextButton(onClick={navigate("confirm-date/${conversation.occurrence_id}")}) {Text("确定时间")}
@@ -67,8 +68,8 @@ import kotlinx.coroutines.withContext
                     }
                     if(state.user?.isDriver==true) {
                         val request=state.agreements.filter {it.occurrence_id==conversation.occurrence_id && it.driver_id==state.user.id && it.status=="pending"}.maxByOrNull {it.id}
-                        if(request!=null)TextButton(onClick={navigate("ride/${request.id}")}) {Text(if(request.source=="driver_offer")"查看我的报价"else"查看乘客请求并报价")}
-                        else state.demands.firstOrNull {it.id==conversation.occurrence_id && it.status=="open"}?.let {d->TextButton(onClick={navigate("quote/${d.id}")}) {Text("回复搭载意向与报价")}}
+                        if(request!=null)TextButton(onClick={navigate(if(request.source=="driver_offer")"offer/${request.id}"else"ride/${request.id}")}) {Text(if(request.source=="driver_offer")"查看我的搭载意向"else"查看乘客请求并报价")}
+                        else if(state.interests.none {it.occurrence_id==conversation.occurrence_id && it.source=="driver_interest" && it.status=="open"})state.demands.firstOrNull {it.id==conversation.occurrence_id && it.status=="open"}?.let {d->TextButton(onClick={navigate("quote/${d.id}")}) {Text("回复搭载意向与报价")}}
                     }
                 }
             }
@@ -109,7 +110,10 @@ import kotlinx.coroutines.withContext
     }
     exitAction?.let {action->ConfirmDialog("结束位置共享","离开会话，位置共享也会结束，确定离开？",{exitAction=null}) {vm.stopChatSharing(id);exitAction=null;action()}}
     if(withdraw)ConfirmDialog("取消意向","取消这次搭载意向，已有对话会保留。",{withdraw=false}) {
-        conversation?.interest_id?.let {vm.post("interests/$it/withdraw",success="已取消意向")};withdraw=false
+        conversation?.interest_id?.let {iid->
+            val pending=state.agreements.filter {it.occurrence_id==conversation.occurrence_id && it.driver_id==state.user?.id && it.status=="pending"}.maxByOrNull {it.id}
+            vm.withdrawSentIntent(iid,pending?.id) {}
+        };withdraw=false
     }
 }
 

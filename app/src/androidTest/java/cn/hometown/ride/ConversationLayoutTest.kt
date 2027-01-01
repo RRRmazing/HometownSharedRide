@@ -52,7 +52,7 @@ class ConversationLayoutTest {
   compose.setContent {RideTheme {val density=LocalDensity.current;CompositionLocalProvider(LocalDensity provides Density(density.density,1.5f)) {Box(Modifier.width(320.dp).height(640.dp)) {ConversationListPage(RideState(user=User(id=1),conversations=listOf(conversation)),model,{},false)}}}}
   compose.onNodeWithText("出行助手").assertDoesNotExist()
   compose.onNodeWithText("系统通知").assertDoesNotExist()
-  compose.onNodeWithText("盛开的花").assertIsDisplayed()
+  compose.onNodeWithText("【盛开的花】").assertIsDisplayed()
   capture("conversations-320-large")
  }
 }

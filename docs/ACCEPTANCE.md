@@ -459,3 +459,31 @@ PostgreSQL完整回归119通过、1失败（264.07秒）；唯一失败为本轮
 匹配真机原包名的deviceCheck构建通过（57秒），已向3de622fb执行install -r覆盖安装，保留账号、设置和业务数据；安装前后1520字节DataStore设置文件逐字节一致。APK SHA256：5717478be05ddf47eeca511920de4b22e6a67d91870492aa78980619df1de237。真机原管理员账号成功读取新版管理首页；未在云端执行审核、报价、取消、接替等写入。此结果覆盖上一节“未发布云端、未安装真机”的阶段状态。
 
 证据：artifacts/role-release-api.json、role-release-cloud-preservation.json、role-release-phone-install.json；详细范围见[三端交互检查说明](ROLE_INTERACTION_AUDIT_2026-12-31.md)。
+
+## 2026-12-31 行程发布入口与乘客精确地点
+
+- 车主“行程”页右上发布加号在有效订单、出行计划、我的意向、乘客意向四个标签均显示，沿用原发布入口。
+- 修正乘客意向列表、意向详情、对话列表和对话顶部误用origin/destination粗略区域的问题。改从已由服务端返回的本人需求（含本人历史需求）读取pickup/dropoff，按上下两行显示精确地点，分别使用绿、蓝圆点；隐藏存储值末尾坐标文本，保留地点名称与地址。无精确地点时明确显示未填写，不以区域代替。
+- 车主端原区域/行程格式保留，未套用乘客格式；不修改服务端权限、数据库或云端数据，无迁移和后端发布。
+- Android assembleDebug、lintDebug、testDebugUnitTest、assembleDebugAndroidTest、assembleDeviceCheck组合通过，3分25秒；39项单元测试零失败、零错误。独立模拟器PassengerPlacesLayoutTest的6项通过，24.95秒，覆盖四标签发布、乘客四处地点、320dp/1.5倍字体以及车主卡片原格式；测试使用虚构状态与测试包独立环境，未使用真机账号。截图首轮有两张抓在绘制前，已仅给截图等待增加350ms，并重建测试包（27秒）补取，不把空白图当有效视觉证据。
+- deviceCheck APK已向真机3de622fb的主空间用户0执行install-r覆盖安装。安装前后1520字节DataStore设置逐字节一致，不卸载、不清数据、不切换账号、不操作其他App或共享存储。SHA256：12c3ee41dce6d358958ab232a0a06c2f0f2394dfb9304c3decb81960339a7fdc。真机本轮仅覆盖及启动；功能交互与窄屏验证在独立模拟器完成，不称为真机完整流程验收。
+
+证据：artifacts/passenger-places-build.log、passenger-places-emulator.log、passenger-places-phone-install.json；截图places-intent-detail-large.png、places-conversation-list-large.png已查看。用户消息第3项尚无内容，本轮只处理第1、2项。
+
+补取截图的两项模拟器用例通过（10.341秒，passenger-places-capture-emulator.log）；places-intent-list.png与places-chat-header-large.png重新抓取后已查看，精确地点双色圆点、两行排列及聊天输入栏正常显示。首轮空白截图已被正确截图覆盖，未记为有效验收依据。
+
+## 2027-01-01 意向与订单流转、地点查看、对话筛选
+
+实现范围见 [意向流转检查说明](INTENT_FLOW_AUDIT.md)。发送意向在当前车主找乘客页移出，确认后从意向转入有效订单，取消后释放座位并恢复找乘客；旧报价不会自动复活。待确认承接邀请与直接意向统一详情与去重。结束的乘客邀请不再保留“已邀请”按钮标记；聊天撤回同步结束关联的待确认约定。只在明确确认订单后计座，其他车主仍可看到开放需求。
+
+车主意向列表显示两行区域；发送与详情使用双色圆点、浅色地点条、区域下精确地点，可打开只读地图与其他地图 App。乘客意向仍只显示本人精确地点，不增加地点跳转；有效订单详情可查看地点，不能修改。对话首行名称【】与灰色性质，筛选项按角色区分。相关前台页面和聊天业务事件完整刷新状态、座位及分类。
+
+已验证：独立 PostgreSQL 完整回归124项通过（232.83秒），含确认／取消／重新报价、拒绝、并发取消与新报价、已确认关系禁止撤回、取消后重新邀请；此前新增重新邀请测试暴露非空字段写入错误，修正后已完整重跑，不把失败轮次记为通过。Android组合构建、lint、47项JVM测试零失败；最新交付布局收尾另行记录最终构建结果。
+
+全新独立模拟器13项页面测试通过（119.143秒），覆盖双方地点、角色筛选、名称性质、四标签发布入口、320dp／1.5倍字体及只读地图。旧模拟器系统启动异常导致两轮进程退出，不记为功能验收；已新建空白测试AVD，未清理旧模拟器或真机数据。查看截图后进一步修正窄屏大字体地图标题换行。
+
+真机主空间已覆盖安装，并实际检查原乘客账号的行程、对话筛选、有效订单精确地点与真实地图。SafePhoneReviewTest通过（17.501秒），使用可访问性控件操作，不使用坐标盲点、不启动其他App、不改订单；地图截图已查看，Key配置可用。安装及隔离测试尝试前后原账号1520字节设置逐字节一致。完整流转测试使用专用本机测试库与独立测试存储，原云端账号数据不用于测试写入；实际完成结果另行记录，未完成的尝试不称为通过。
+
+证据：artifacts/flow-pages-pg-verified.log、flow-pages-pg-verified.xml、flow-pages-layout-fresh.log、flow-pages-phone-map-review.log、flow-pages-phone-order-detail.png、flow-pages-phone-map.png。云端发布状态与最终APK摘要在交付后补记。
+
+最终Android五项组合构建全部通过（flow-pages-final-delivery-build.log，3分44秒），47项单元测试零失败、零错误。最终真机覆盖APK SHA256：0f145a6748eb03ac07a617a0c0e5acb5bf0bab09294f63d6d2bac9caa58677c4，保留1520字节账号设置；最终版本真机页面复核再次通过（flow-pages-final-phone-review.log，14.714秒）。独立模拟器完整Repository／Compose／PostgreSQL集成测试通过（23.688秒）：发送移入我的意向，乘客确认后进入有效订单、占1座，取消后恢复找乘客、占0座，旧意向不复活，再次明确发送后重新进入我的意向且仍不占座，同时验证地点页只读。测试存储路径与重复文案定位问题已修正；此前未完成的尝试不计为通过。证据：artifacts/flow-pages-complete-emulator-flow.log与artifacts/ride-flow/test_rideflow_20270101102400_5353a9/instrumentation.txt。

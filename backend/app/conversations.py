@@ -31,7 +31,7 @@ def conversation_view(db,c,u):
     unread=db.scalar(select(func.count()).select_from(ChatMessage).where(ChatMessage.conversation_id==c.id,ChatMessage.sender_id!=u.id,ChatMessage.id>read))
     i=db.get(Interest,c.interest_id) if c.interest_id else None
     order=db.scalar(select(Agreement).join(Trip,Trip.id==Agreement.trip_id).where(Agreement.occurrence_id==o.id,Trip.driver_id==c.driver_id,Agreement.passenger_id==c.passenger_id,Agreement.status.in_(('pending','confirmed','completed'))).order_by(Agreement.id.desc()))
-    current_quote=i.total_price_cents if i and i.demand_revision==o.revision else None
+    current_quote=i.total_price_cents if i and i.source=='driver_interest' and i.demand_revision==o.revision else None
     return {'date_flexible':o.date_flexible,'date_end':o.date_end,'can_confirm_date':o.date_flexible and o.status=='open' and u.id==o.owner_id,'id':c.id,'other_id':other.id,'other_name':other.name,'interest_id':c.interest_id,'occurrence_id':o.id,'date':o.date,'time_window':o.time_window,'origin':o.origin,'destination':o.destination,'people':o.people,'total_price_cents':order.total_price_cents if order else current_quote,'last_text':('[语音]' if last.duration_ms else '[图片]' if last.kind=='image' else '[位置]'+last.payload.get('title','') if last.kind=='location' else last.text) if last else '开始交流','last_id':last.id if last else 0,'unread':unread}
 
 @router.post('/interests/{interest_id}/conversation')

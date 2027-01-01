@@ -124,9 +124,9 @@ private object VoicePlaybackSession {var owner:Any?=null;var stop:(()->Unit)?=nu
 
 @Composable fun DriverIntentComposer(d:Demand,state:RideState,vm:RideViewModel,back:()->Unit,open:(String)->Unit={}) {
     val existing=state.interests.find {it.occurrence_id==d.id && it.driver_id==state.user?.id}
-    val detail=state.demandDetail?.takeIf {it.id==d.id}
-    var detailRequested by remember(d.id) {mutableStateOf(false)}
-    LaunchedEffect(d.id,state.busy) { if(!state.busy && !detailRequested) { detailRequested=true; vm.demandDetail(d.id) } }
+    val detail=state.demandDetail?.takeIf {it.id==d.id && it.revision==d.revision}
+    var detailRequested by remember(d.id,d.revision) {mutableStateOf(false)}
+    LaunchedEffect(d.id,d.revision,state.busy) { if(detail==null && !state.busy && !detailRequested) { detailRequested=true; vm.demandDetail(d.id) } }
     val trips=if(d.date_flexible)emptyList()else state.myTrips.filter {it.date==d.date && it.status=="open" && it.remaining>=d.people && routeDirectionMatches(d.origin,d.destination,it.origin,it.destination)}
     var tripId by remember(d.id) {mutableStateOf(existing?.trip_id ?: trips.singleOrNull()?.id)}
     LaunchedEffect(trips.map {it.id}) {
@@ -147,8 +147,8 @@ private object VoicePlaybackSession {var owner:Any?=null;var stop:(()->Unit)?=nu
             Panel {
                 Text("${d.date} · ${d.time_window} · ${d.people} 人",fontWeight=FontWeight.Bold)
                 if(detail!=null) {
-                    PreciseOrderPlace("上车点",detail.pickup,detail.origin)
-                    PreciseOrderPlace("下车点",detail.dropoff,detail.destination)
+                    PlaceStrip(detail.origin,detail.pickup,true,open)
+                    PlaceStrip(detail.destination,detail.dropoff,false,open)
                 } else {
                     RouteLine(d.origin,d.destination)
                     Text("正在读取乘客设置的精确地点…",color=TextSecondary,style=MaterialTheme.typography.bodySmall)
@@ -176,12 +176,12 @@ private object VoicePlaybackSession {var owner:Any?=null;var stop:(()->Unit)?=nu
     }
 }
 
-@Composable fun DriverIntentCard(i:Interest,passenger:Boolean=false,open:()->Unit) {
+@Composable fun DriverIntentCard(i:Interest,passenger:Boolean=false,stops:PassengerStops?=null,open:()->Unit) {
     Surface(shape=MaterialTheme.shapes.medium,color=CardSurface,modifier=Modifier.fillMaxWidth().padding(vertical=RideSpace.small).clickable(onClick=open)) {
         Column(Modifier.padding(RideSpace.card),verticalArrangement=Arrangement.spacedBy(RideSpace.small)) {
             Row {Text(if(passenger)i.passenger_name else i.driver_name,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium);Text(priceText(i.total_price_cents),color=Brand,fontWeight=FontWeight.Bold)}
             Text("${i.date} · ${i.time_window} · ${i.people} 人")
-            Text("${i.origin} → ${i.destination}")
+            if(stops!=null) PassengerPlaces(stops) else RouteLine(i.origin,i.destination)
             if(i.note.isNotBlank())Text(i.note,maxLines=2,color=TextSecondary)
             if(i.voices.isNotEmpty())Text("${i.voices.size} 条语音",color=Brand)
             if(i.stale)Text("需求已修改，请重新核对报价",color=Danger)
@@ -189,21 +189,47 @@ private object VoicePlaybackSession {var owner:Any?=null;var stop:(()->Unit)?=nu
     }
 }
 
-@Composable fun DriverIntentDetails(i:Interest,state:RideState,vm:RideViewModel,back:()->Unit,open:(String)->Unit) {
+@Composable fun DriverIntentDetails(i:Interest,state:RideState,vm:RideViewModel,back:()->Unit,open:(String)->Unit,agreement:Agreement?=null) {
+    val liveOrder=agreement?.takeIf {it.status!="pending"} ?: state.agreements.firstOrNull {it.occurrence_id==i.occurrence_id && it.driver_id==i.driver_id && it.status=="confirmed"}
+    if(liveOrder!=null) {AgreementDetails(liveOrder,state,vm,back,open);return}
     val own=state.user?.isDriver==true && i.driver_id==state.user.id
+    val revision=state.demands.firstOrNull {it.id==i.occurrence_id}?.revision
+    val detail=state.demandDetail?.takeIf {it.id==i.occurrence_id && (revision==null || it.revision==revision)}
+    var requested by remember(i.occurrence_id,revision) {mutableStateOf(false)}
+    var adjustQuote by remember {mutableStateOf(false)}
+    var withdraw by remember {mutableStateOf(false)}
+    LaunchedEffect(i.occurrence_id,revision,state.busy) {if(own && detail==null && !state.busy && !requested) {requested=true;vm.demandDetail(i.occurrence_id)}}
     Column(Modifier.fillMaxSize()) {
         PageBar(if(own)"我的搭载意向"else"车主搭载意向",back)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(RideSpace.page),verticalArrangement=Arrangement.spacedBy(RideSpace.gap)) {
-            Panel {Text("${i.date} · ${i.time_window} · ${i.people} 人");RouteLine(i.origin,i.destination)}
+            Panel {
+                Text("${i.date} · ${i.time_window} · ${i.people} 人")
+                if(state.user?.isPassenger==true) PassengerPlaces(passengerStops(state,i.occurrence_id))
+                else {
+                    PlaceStrip(i.origin,detail?.pickup.orEmpty(),true,open)
+                    PlaceStrip(i.destination,detail?.dropoff.orEmpty(),false,open)
+                }
+            }
             Text(if(own)i.passenger_name else i.driver_name,style=MaterialTheme.typography.titleMedium)
             Text(priceText(i.total_price_cents),style=MaterialTheme.typography.headlineLarge,color=Brand,fontWeight=FontWeight.Bold)
             if(i.stale)Text("需求已修改，需车主重新核对报价",color=Danger)
-            ContactBlock(i.contact_phone,i.contact_wechat,{vm.openConversation(i.id,open)},!state.busy)
-            if(own && i.status=="open")TextButton(onClick={open("quote/${i.occurrence_id}")},enabled=!state.busy) {Text("调整意向与报价")}
+            ContactBlock(i.contact_phone,i.contact_wechat,{if(agreement!=null)vm.openAgreementConversation(agreement.id,open)else vm.openConversation(i.id,open)},!state.busy)
+            if(own && i.status=="open")TextButton(onClick={if(agreement!=null)adjustQuote=true else open("quote/${i.occurrence_id}")},enabled=!state.busy) {Text("调整意向与报价")}
             if(i.note.isNotBlank()) {Text("车主备注",style=MaterialTheme.typography.titleMedium);Text(i.note)}
             i.voices.forEachIndexed {index,v->VoicePlayerButton("语音 ${index+1} · ${(v.duration_ms+999)/1000}秒",vm.interestVoiceSource(i.id,v.id),Modifier.fillMaxWidth())}
-            if(state.user?.isDriver==false && i.status=="open" && !i.date_flexible && !i.stale && i.total_price_cents!=null)ActionButton(onClick={vm.agreeIntent(i.id,i.total_price_cents,open)},enabled=!state.busy,modifier=Modifier.fillMaxWidth()) {Text("同意报价并约好")}
+            if(state.user?.isPassenger==true && i.status=="open" && !i.date_flexible && !i.stale && i.total_price_cents!=null)ActionButton(onClick={
+                if(agreement!=null)vm.post("agreements/${agreement.id}/confirm",mapOf("expected_price_cents" to i.total_price_cents),"已约好") {open("ride/${agreement.id}")}
+                else vm.agreeIntent(i.id,i.total_price_cents,open)
+            },enabled=!state.busy,modifier=Modifier.fillMaxWidth()) {Text("同意报价并约好")}
+            if(own && i.status=="open")TextButton(onClick={withdraw=true},enabled=!state.busy) {Text("撤回这次意向",color=Danger)}
+            if(!own && agreement!=null)TextButton(onClick={vm.post("agreements/${agreement.id}/reject",success="已告知对方不合适",onSuccess=back)},enabled=!state.busy) {Text("不合适",color=Danger)}
+            if(i.status!="open")StatusTag(i.status)
             TextButton(onClick={open("driver/${i.driver_id}")}) {Text("查看车主行程")}
         }
+    }
+    if(adjustQuote && agreement!=null)QuoteDialog("调整搭载报价","${i.date} · ${i.origin} → ${i.destination}",i.people,state,i.total_price_cents,
+        {price->vm.put("agreements/${agreement.id}/quote",mapOf("total_price_cents" to price,"share_contact" to true),"报价已更新") {adjustQuote=false}}) {adjustQuote=false}
+    if(withdraw)ConfirmDialog("撤回搭载意向","撤回后该需求会重新出现在找乘客页面。若对方已经确认，请在有效订单中沟通后取消约定。",{withdraw=false}) {
+        vm.withdrawSentIntent(i.id.takeIf {it>0},agreement?.id,back)
     }
 }

@@ -549,6 +549,8 @@ def interest(occurrence_id: int, body: InterestQuote, u: User = Depends(current_
         notify(db, o.owner_id, f"{u.name} 对 {o.date} 的出行有承接意向，尚未约好，可继续找车。", "request")
     from .conversations import ensure_conversation
     if body.request_key and item.last_request_key==body.request_key:
+        if item.source == "closed":
+            raise HTTPException(409, "这份旧意向已经结束，请重新核对后发送")
         c=ensure_conversation(db,item,o);db.commit()
         return {"ok":True,"id":item.id,"conversation_id":c.id}
     if not is_new and (item.source=='passenger_inquiry' or item.total_price_cents!=body.total_price_cents):
@@ -581,7 +583,7 @@ def interests(u: User = Depends(current_user), db: Session = Depends(session)):
             opened = bool(db.scalar(select(ContactGrant.id).where(ContactGrant.kind == 'interest', ContactGrant.record_id == item.id)))
             recipient = item.driver_id if item.source == 'passenger_inquiry' else o.owner_id
             from .interest_media import interest_details
-            result.append({**interest_details(db,item,o,u), "id": item.id, "driver_id": item.driver_id, "driver_name": get(db, User, item.driver_id).name, "passenger_name": get(db, User, o.owner_id).name, "occurrence_id": o.id, "date": o.date, "date_end": o.date_end, "date_flexible": o.date_flexible, "origin": o.origin, "destination": o.destination, "people": o.people, "status": o.status, "total_price_cents": item.total_price_cents, "stale": item.demand_revision != o.revision, "source": item.source, "can_inquire": opened or (u.id == recipient and item.contact_shared)})
+            result.append({**interest_details(db,item,o,u), "id": item.id, "driver_id": item.driver_id, "driver_name": get(db, User, item.driver_id).name, "passenger_name": get(db, User, o.owner_id).name, "occurrence_id": o.id, "date": o.date, "date_end": o.date_end, "date_flexible": o.date_flexible, "origin": o.origin, "destination": o.destination, "people": o.people, "status": "cancelled" if item.source == "closed" else o.status, "total_price_cents": item.total_price_cents, "stale": item.demand_revision != o.revision, "source": item.source, "can_inquire": item.source != "closed" and (opened or (u.id == recipient and item.contact_shared))})
     return result
 
 
@@ -591,6 +593,11 @@ def withdraw_interest(interest_id: int, u: User = Depends(current_user), db: Ses
     if item.driver_id != u.id:
         raise HTTPException(403, "只能撤回自己的意向")
     db.execute(select(Occurrence).where(Occurrence.id == item.occurrence_id).with_for_update())
+    db.refresh(item)
+    active_order = db.scalar(select(Agreement.id).join(Trip, Trip.id == Agreement.trip_id).where(
+        Agreement.occurrence_id == item.occurrence_id, Trip.driver_id == u.id, Agreement.status == "confirmed").limit(1))
+    if active_order:
+        raise HTTPException(409, "乘客已经确认，请刷新后在有效订单中沟通和取消")
     from .models import InterestVoice
     db.execute(delete(InterestVoice).where(InterestVoice.interest_id==item.id))
     db.delete(item)
@@ -618,6 +625,14 @@ def inquire_future(driver_id: int, body: PushRequest, u: User = Depends(current_
         notify(db,driver_id,f'{u.name} 想询问未来接送安排，请查看意向。','request')
     else:
         item.invited_by_passenger = True
+        if item.source == 'closed':
+            item.source = 'passenger_inquiry'
+            item.total_price_cents = None
+            item.trip_id = None
+            item.last_request_key = ''
+            item.contact_shared = True
+            item.demand_revision = o.revision
+            notify(db,driver_id,f'{u.name} 再次邀请你查看出行需求，请重新沟通报价。','request')
     db.commit()
     return {'ok': True}
 
@@ -1007,6 +1022,14 @@ def accept(agreement_id: int, body: ConfirmPrice | None = None, u: User = Depend
 @app.post("/agreements/{agreement_id}/reject")
 def reject(agreement_id: int, u: User = Depends(current_user), db: Session = Depends(session)):
     a = get(db, Agreement, agreement_id)
+    trip_id = a.trip_id
+    db.execute(select(Trip).where(Trip.id == trip_id).with_for_update())
+    db.refresh(a)
+    if a.trip_id != trip_id:
+        raise HTTPException(409, "承接行程已变化，请刷新后操作")
+    if a.occurrence_id:
+        db.execute(select(Occurrence).where(Occurrence.id == a.occurrence_id).with_for_update())
+        db.refresh(a)
     if a.source == "driver_offer":
         passenger(u)
         if a.passenger_id != u.id:
@@ -1016,6 +1039,8 @@ def reject(agreement_id: int, u: User = Depends(current_user), db: Session = Dep
     result = db.execute(update(Agreement).where(Agreement.id == a.id, Agreement.status == "pending").values(status="rejected", updated_at=now()))
     if result.rowcount != 1:
         raise HTTPException(409, "申请已处理")
+    from .services import retire_intent
+    retire_intent(db, a.occurrence_id, get(db, Trip, a.trip_id).driver_id)
     if a.source == "driver_offer":
         notify(db, get(db, Trip, a.trip_id).driver_id, "乘客未接受本次承接邀请，未计入座位。", "change")
     else:
@@ -1038,8 +1063,14 @@ def ignore_request(agreement_id: int, u: User = Depends(current_user), db: Sessi
 
 
 @app.post("/agreements/{agreement_id}/cancel")
-def cancel_agreement(agreement_id: int, u: User = Depends(current_user), db: Session = Depends(session)):
-    cancel(db, get(db, Agreement, agreement_id), u)
+def cancel_agreement(agreement_id: int, pending_only: bool = False, u: User = Depends(current_user), db: Session = Depends(session)):
+    a = get(db, Agreement, agreement_id)
+    if pending_only:
+        db.execute(select(Trip).where(Trip.id == a.trip_id).with_for_update())
+        db.refresh(a)
+        if a.status != "pending":
+            raise HTTPException(409, "约定状态已变化，请刷新后在有效订单中处理")
+    cancel(db, a, u)
     db.commit()
     return {"ok": True}
 

@@ -29,7 +29,7 @@ import java.time.YearMonth
     Column(Modifier.fillMaxSize()) {
         val actions:@Composable RowScope.()->Unit = {
             Row(verticalAlignment=Alignment.CenterVertically) {
-                if(driver && tab==1) {
+                if(driver) {
                     WordArtPlus("发布新行程", enabled=!state.busy) { open("publish") }
                     Spacer(Modifier.width(14.dp))
                 }
@@ -58,13 +58,13 @@ import java.time.YearMonth
         else if(driver && tab==3) PassengerIntentsTab(state,vm,open,Modifier.weight(1f))
         else LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
             if (!driver && tab == 0) {
-                val ordered = state.agreements.filter { it.status in listOf("pending","confirmed","completed") && (it.status != "pending" || it.total_price_cents != null) && it.id !in (state.user?.hidden_orders ?: emptyList()) }.sortedWith(compareBy<Agreement> { it.status !in listOf("pending", "confirmed") }.thenBy { it.date }.thenBy { it.id })
+                val ordered = state.agreements.filter { it.status == "confirmed" && it.id !in (state.user?.hidden_orders ?: emptyList()) }.sortedWith(compareBy<Agreement> {it.date}.thenBy {it.id})
                 if (ordered.isEmpty()) item { EmptyState("还没有约定，去找一趟顺路车吧") }
                 items(ordered, key = { it.id }) { a -> OrderCard(a,state.busy,{ vm.deleteOrderEntry(a.id) }) { open("ride/${a.id}") } }
             } else {
-                val interests = state.interests.filter { driver || (it.source=="driver_interest" && it.total_price_cents!=null && it.status=="open") }
+                val interests = sentIntentEntries(state)
                 if (interests.isEmpty()) item { EmptyState("暂无车主发出的意向") }
-                items(interests, key = { it.id }) { i -> Column(Modifier.padding(horizontal=RideSpace.page)) { if(driver)InterestRow(i,state,vm,open) else DriverIntentCard(i) {open("interest/${i.id}")} } }
+                items(interests, key = { it.key }) { entry -> Column(Modifier.padding(horizontal=RideSpace.page)) { DriverIntentCard(entry.interest,stops=passengerStops(state,entry.interest.occurrence_id)) {open(entry.route)} } }
             }
         }
     }
@@ -90,16 +90,25 @@ import java.time.YearMonth
     val context = LocalContext.current
     val owner = a.driver_id == state.user?.id
     val canConfirm = a.status == "pending" && a.source == "driver_offer" && !owner
+    val detail=state.demandDetail?.takeIf {it.id==a.occurrence_id}
+    var requested by remember(a.id) {mutableStateOf(false)}
+    LaunchedEffect(a.id,state.busy) {if(owner && a.status=="pending" && a.occurrence_id!=null && !state.busy && !requested) {requested=true;vm.demandDetail(a.occurrence_id)}}
     var quote by remember {mutableStateOf(false)}
     var confirm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     Column(Modifier.fillMaxSize()) {
         PageBar(if(owner && a.status in listOf("completed","cancelled")) "历史·乘客行程" else if(owner) "乘客行程" else "有效订单", back)
         LightHeading("${a.date} · ${when(a.status) { "confirmed" -> "正在生效"; else -> statusText(a.status) }}", "${if (a.status == "confirmed") a.pickup_time.ifBlank { a.time_window } else a.time_window} · ${a.people} 人")
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            if(a.status in listOf("confirmed","completed") || !owner) {
+            if(a.status=="confirmed" || (owner && a.status=="completed")) {
+                PlaceStrip(if(owner)a.origin else "",a.pickup,true,open)
+                PlaceStrip(if(owner)a.destination else "",a.dropoff,false,open)
+            } else if(a.status=="completed" || !owner) {
                 PreciseOrderPlace("上车点",a.pickup,a.origin)
                 PreciseOrderPlace("下车点",a.dropoff,a.destination)
-            } else RouteLine(a.origin,a.destination)
+            } else {
+                PlaceStrip(a.origin,detail?.pickup.orEmpty(),true,open)
+                PlaceStrip(a.destination,detail?.dropoff.orEmpty(),false,open)
+            }
             Text("${if (owner) "乘客 ${a.passenger_name}" else "车主 ${a.driver_name}"}", style = MaterialTheme.typography.titleMedium)
             Text("${priceText(a.total_price_cents)} · 本次总价",color=Brand,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
             if (a.status == "pending") Text(when (a.source) {
@@ -242,7 +251,9 @@ import java.time.YearMonth
             state.agreements.filter { it.occurrence_id == d.id }.forEach { a ->
                 MenuRow("${a.driver_name} · ${statusText(a.status)}", "${priceText(a.total_price_cents)} · 查看本次约定") { open("ride/${a.id}") }
             }
-            state.interests.filter { it.occurrence_id == d.id }.forEach { InterestRow(it,state,vm,open) }
+            sentIntentEntries(state).filter {it.interest.occurrence_id==d.id}.forEach {entry->
+                DriverIntentCard(entry.interest,stops=passengerStops(state,d.id)) {open(entry.route)}
+            }
             DemandOperations(d,state,vm,back,open)
         }
         if (d.status == "open") {

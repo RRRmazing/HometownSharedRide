@@ -21,6 +21,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -44,6 +45,21 @@ import java.util.UUID
     return foreground
 }
 
+@Composable fun ConversationTypeFilter(selected:String,options:List<String>,change:(String)->Unit) {
+    var expanded by remember {mutableStateOf(false)}
+    Box {
+        OutlinedButton(onClick={expanded=true},shape=MaterialTheme.shapes.small,
+            modifier=Modifier.heightIn(min=RideSpace.control).semantics {contentDescription="筛选对话性质"}) {
+            Text(selected,maxLines=1)
+            Spacer(Modifier.width(RideSpace.small))
+            Icon(Icons.Outlined.ExpandMore,null)
+        }
+        DropdownMenu(expanded=expanded,onDismissRequest={expanded=false}) {
+            options.forEach {option->DropdownMenuItem(text={Text(option)},onClick={change(option);expanded=false})}
+        }
+    }
+}
+
 @Composable fun ConversationListPage(state:RideState,vm:RideViewModel,open:(String)->Unit,active:Boolean) {
     if (state.user?.isAdmin == true) {
         LaunchedEffect(active) { if (active) vm.refresh() }
@@ -51,30 +67,43 @@ import java.util.UUID
         return
     }
     val foreground=conversationForeground()
+    val kinds=conversationKinds(state.user?.isDriver==true)
+    var kind by rememberSaveable(state.user?.id,state.user?.role) {mutableStateOf("全部")}
+    val conversations=state.conversations.filter {kind=="全部" || conversationKind(it,state)==kind}
     LaunchedEffect(active,foreground) {while(active && foreground) {vm.refreshConversations();delay(5000)}}
     Column(Modifier.fillMaxSize()) {
-        PageBar("对话",action={IconButton(onClick=vm::refreshConversations) {Icon(Icons.Outlined.Refresh,"刷新对话")}})
+        val actions:@Composable RowScope.()->Unit = {
+            IconButton(onClick=vm::refreshConversations) {Icon(Icons.Outlined.Refresh,"刷新对话")}
+            ConversationTypeFilter(kind,kinds) {kind=it}
+        }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            if(maxWidth<380.dp || LocalDensity.current.fontScale>1.2f) Column {
+                PageBar("对话")
+                Row(Modifier.fillMaxWidth().padding(horizontal=RideSpace.page),horizontalArrangement=Arrangement.End,content=actions)
+            } else PageBar("对话",action=actions)
+        }
         LazyColumn(contentPadding=PaddingValues(RideSpace.page),verticalArrangement=Arrangement.spacedBy(RideSpace.gap)) {
-            val incoming=state.transfers.filter {it.target_driver_id==state.user?.id && it.status=="pending"}
-            if(state.conversations.isEmpty() && state.vouchRequests.isEmpty() && incoming.isEmpty())item {EmptyState("暂无对话或待处理申请")}
-            items(state.vouchRequests,key={"familiar-${it.id}"}) {r->
-                ConversationRow(Conversation(id=-r.id,other_name="【${r.source_name}】",last_text=r.note,unread=1),state.busy,{open("familiar-request/${r.id}")},caption="申请熟人认证") {vm.post("vouches/${r.id}/ignore",success="已忽略熟人认证申请")}
+            val incoming=state.transfers.filter {(kind=="全部" || kind=="有效订单") && it.target_driver_id==state.user?.id && it.status=="pending"}
+            val familiar=state.vouchRequests.filter {kind=="全部" || kind=="熟人认证"}
+            if(conversations.isEmpty() && familiar.isEmpty() && incoming.isEmpty())item {EmptyState("暂无符合筛选的对话或申请")}
+            items(familiar,key={"familiar-${it.id}"}) {r->
+                ConversationRow(Conversation(id=-r.id,other_name=r.source_name,last_text=r.note,unread=1),state.busy,{open("familiar-request/${r.id}")},caption="申请熟人认证",kind="熟人认证") {vm.post("vouches/${r.id}/ignore",success="已忽略熟人认证申请")}
             }
             items(incoming,key={"transfer-${it.id}"}) {tr->Surface(color=BrandSoft,shape=MaterialTheme.shapes.medium,modifier=Modifier.fillMaxWidth().clickable {open("handover/${tr.id}")}) {
                 Column(Modifier.padding(RideSpace.card),verticalArrangement=Arrangement.spacedBy(RideSpace.small)) {
-                    Text("乘客移交申请",style=MaterialTheme.typography.titleMedium)
+                    Row(horizontalArrangement=Arrangement.spacedBy(RideSpace.small)) {Text(bracketedName(tr.source_driver_name ?: "车主"),Modifier.weight(1f),style=MaterialTheme.typography.titleMedium);Text("有效订单 · 乘客移交",color=TextSecondary,style=MaterialTheme.typography.labelSmall)}
                     tr.source_driver_name?.takeIf {it.isNotBlank()}?.let {Text("【$it】发来乘客移交")}
                     tr.passenger_name?.takeIf {it.isNotBlank()}?.let {Text("乘客：$it")}
                     Text("${tr.date} · ${tr.people} 人 · ${tr.origin} → ${tr.destination}")
                     Text(tr.note.ifBlank {"请核对后决定是否接收，原订单继续有效"},color=TextSecondary)
                 }
             }}
-            items(state.conversations,key={"conversation-${it.id}"}) {c -> ConversationRow(c,state.busy,{open("chat/${c.id}")}) {vm.deleteConversation(c.id)} }
+            items(conversations,key={"conversation-${it.id}"}) {c -> ConversationRow(c,state.busy,{open("chat/${c.id}")},stops=if(state.user?.isPassenger==true)passengerStops(state,c.occurrence_id)else null,kind=conversationKind(c,state)) {vm.deleteConversation(c.id)} }
         }
     }
 }
 
-@Composable private fun ConversationRow(c:Conversation,busy:Boolean,open:()->Unit,caption:String="${c.date} · ${c.origin} → ${c.destination}",delete:()->Unit) {
+@Composable private fun ConversationRow(c:Conversation,busy:Boolean,open:()->Unit,caption:String="${c.date} · ${c.origin} → ${c.destination}",stops:PassengerStops?=null,kind:String="",delete:()->Unit) {
     var expanded by remember(c.id) {mutableStateOf(false)}
     var offset by remember(c.id) {mutableFloatStateOf(0f)}
     var settling by remember(c.id) {mutableStateOf<Job?>(null)}
@@ -93,8 +122,15 @@ import java.util.UUID
             if(!busy)detectHorizontalDragGestures(onDragStart={settling?.cancel()},onDragCancel={settle(expanded)},onDragEnd={settle(offset < -width*.35f)}) {change,amount->change.consume();offset=(offset+amount).coerceIn(-width,0f)}
         }) {
             Column(Modifier.clickable(enabled=!expanded,onClick=open).padding(RideSpace.card),verticalArrangement=Arrangement.spacedBy(RideSpace.small)) {
-                Row(verticalAlignment=Alignment.CenterVertically) {Text(c.other_name,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium);if(c.unread>0)Badge {Text(c.unread.toString())}}
-                Text(caption,maxLines=2,color=TextSecondary)
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(RideSpace.small)) {
+                    Text(bracketedName(c.other_name),Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
+                    if(kind.isNotBlank())Text(kind,color=TextSecondary,style=MaterialTheme.typography.labelSmall)
+                    if(c.unread>0)Badge {Text(c.unread.toString())}
+                }
+                if(stops!=null) {
+                    Text("${c.date} · ${c.time_window} · ${c.people} 人",color=TextSecondary,style=MaterialTheme.typography.bodySmall)
+                    PassengerPlaces(stops,compact=true)
+                } else Text(caption,maxLines=2,color=TextSecondary)
                 Text(c.last_text,maxLines=2)
             }
         }

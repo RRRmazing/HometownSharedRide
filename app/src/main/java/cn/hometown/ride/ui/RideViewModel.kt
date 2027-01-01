@@ -80,7 +80,10 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
         else mutable.update { it.copy(message = message) }
     }
 
+    private var snapshotGeneration=0L
     private suspend fun loadAll() {
+        val generation=++snapshotGeneration
+        val snapshotToken=repository.token
         val user = repository.decode<User>(repository.get("me"))
         if (draftAccount != user.id) {
             mutableDraft.value = repository.readDraft(user.id)
@@ -109,7 +112,13 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
             vouchRequests = if (user.canDrive) try {repository.decode(repository.get("vouches/pending"))} catch(e:HttpException) {if(e.code()==404)emptyList() else throw e} else emptyList(),
             acquaintances = if (user.canDrive) try {repository.decode(repository.get("vouches/acquaintances"))} catch(e:HttpException) {if(e.code()==404)emptyList() else throw e} else emptyList(),
             adminUsers = if (user.isAdmin) repository.decode(repository.get("admin/users")) else emptyList())
-        mutable.value = next
+        if(generation==snapshotGeneration && repository.token==snapshotToken) {
+            val current=mutable.value
+            mutable.value=next.copy(busy=current.busy,message=current.message,undoNoticeId=current.undoNoticeId,undoConversationId=current.undoConversationId,
+                demandDetail=current.demandDetail.takeIf {current.user?.id==user.id},
+                chatId=current.chatId.takeIf {current.user?.id==user.id},chatMessages=if(current.user?.id==user.id)current.chatMessages else emptyList(),
+                sharingChatId=current.sharingChatId.takeIf {current.user?.id==user.id},chatLocations=if(current.user?.id==user.id)current.chatLocations else emptyList())
+        }
     }
 
     private suspend fun awaitServer() = repository.awaitServer {text->mutable.update {it.copy(connectionStatus=text)}}
@@ -120,7 +129,12 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 if(wake)awaitServer()
                 block()
-                if (refresh) loadAll()
+                if (refresh) try { loadAll() } catch(e:java.io.IOException) {
+                    if(success==null)throw e
+                    mutable.update {it.copy(message="$success；列表刷新暂未完成，请稍后刷新")}
+                    onSuccess()
+                    return@launch
+                }
                 if (success != null) mutable.update { it.copy(message = success) }
                 onSuccess()
             } catch (e: Exception) {
@@ -168,7 +182,21 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
                 mapOf("data_base64" to android.util.Base64.encodeToString(file.readBytes(),android.util.Base64.NO_WRAP),"duration_ms" to clip.durationMs)
             }
         }}
-        repository.post("demands/$id/interest",mapOf("total_price_cents" to price,"note" to note,"voices" to voices,"share_contact" to true,"request_key" to requestKey,"trip_id" to tripId))
+        val result=repository.post("demands/$id/interest",mapOf("total_price_cents" to price,"note" to note,"voices" to voices,"share_contact" to true,"request_key" to requestKey,"trip_id" to tripId)).asJsonObject
+        val demand=mutable.value.demands.firstOrNull {it.id==id}
+        val user=mutable.value.user
+        if(demand!=null && user!=null)mutable.update {state->
+            val old=state.interests.firstOrNull {it.occurrence_id==id && it.driver_id==user.id} ?: Interest()
+            val sent=old.copy(id=result.get("id").asInt,trip_id=tripId,driver_id=user.id,driver_name=user.name,occurrence_id=id,
+                passenger_name=demand.passenger_name,date=demand.date,time_window=demand.time_window,origin=demand.origin,destination=demand.destination,
+                people=demand.people,status=demand.status,total_price_cents=price,source="driver_interest",note=note,stale=false)
+            state.copy(interests=state.interests.filterNot {it.occurrence_id==id && it.driver_id==user.id}+sent)
+        }
+    }
+    fun withdrawSentIntent(interestId:Int?,agreementId:Int?,done:()->Unit)=task("已撤回搭载意向",onSuccess=done) {
+        if(agreementId!=null)repository.post("agreements/$agreementId/cancel?pending_only=true",emptyMap<String,String>())
+        if(interestId!=null)repository.post("interests/$interestId/withdraw",emptyMap<String,String>())
+        mutable.update {it.copy(interests=it.interests.filterNot {i->i.id==interestId},agreements=it.agreements.map {a->if(a.id==agreementId)a.copy(status="cancelled")else a})}
     }
     fun openConversation(interestId:Int,open:(String)->Unit) {
         var id=0
@@ -183,17 +211,13 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
     private var chatForeground=true
     private var businessRefreshPending=false
     fun refreshConversations() {
-        val owner=mutable.value.user?.id ?: return
-        val session=repository.token
-        if(conversationsLoading)return
+        refreshBusinessSnapshot()
+    }
+    fun refreshBusinessSnapshot() {
+        if(mutable.value.user==null || mutable.value.busy || conversationsLoading)return
         conversationsLoading=true
         viewModelScope.launch {try {
-        val rows=repository.decode<List<Conversation>>(repository.get("conversations"))
-        val driver=mutable.value.user?.canDrive==true
-        val requests=if(driver)repository.decode<List<VouchRequest>>(repository.get("vouches/pending"))else emptyList()
-        val transfers=if(driver)repository.decode<List<Transfer>>(repository.get("transfers"))else emptyList()
-        val agreements=repository.decode<List<Agreement>>(repository.get("agreements"))
-        mutable.update {if(it.user?.id==owner && repository.token==session)it.copy(conversations=rows,vouchRequests=requests,transfers=transfers,agreements=agreements) else it}
+        loadAll()
     } catch(e:CancellationException){throw e} catch(_:Exception) {} finally {conversationsLoading=false}}}
     fun enterChat(id:Int,foreground:Boolean=true) {chatLoadJob?.cancel();chatForeground=foreground;mutable.update {it.copy(chatId=id,chatMessages=if(it.chatId==id)it.chatMessages else emptyList())};loadChat(id)}
     fun setChatForeground(id:Int,value:Boolean) {if(mutable.value.chatId==id){chatForeground=value;if(value)loadChat(id) else {chatLoadJob?.cancel();stopChatSharing(id)}}}
@@ -213,11 +237,8 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
         val locations=repository.decode<List<SharedChatLocation>>(repository.get("conversations/$id/locations"))
         mutable.update {if(it.chatId==id && it.user?.id==owner && repository.token==session)it.copy(chatLocations=locations)else it}
         if(businessRefreshPending) {
-            val agreements=repository.decode<List<Agreement>>(repository.get("agreements"))
-            val demands=if(mutable.value.user?.isPassenger==true)repository.decode<List<Demand>>(repository.get("demands",mapOf("mine" to "true")))else mutable.value.myDemands
-            val interests=repository.decode<List<Interest>>(repository.get("interests"))
-            mutable.update {if(it.user?.id==owner && repository.token==session)it.copy(agreements=agreements,myDemands=demands,interests=interests)else it}
-            businessRefreshPending=false;refreshConversations()
+            loadAll()
+            businessRefreshPending=false
         }
         if(chatForeground && mutable.value.chatId==id && mutable.value.user?.id==owner && repository.token==session && rows.isNotEmpty())repository.post("conversations/$id/read",mapOf("last_id" to rows.last().id))
     } catch(e:CancellationException){throw e} catch(e:Exception){if(mutable.value.chatMessages.isEmpty())handle(e)}}}
@@ -261,7 +282,7 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun chatImage(id:Int,mid:Int)=repository.media("conversations/$id/messages/$mid/image")
     fun agreeIntent(id:Int,price:Int,open:(String)->Unit) {
         var order=0
-        task(onSuccess={open("ride/$order")}) {order=repository.post("interests/$id/accept",mapOf("expected_price_cents" to price)).asJsonObject.get("id").asInt}
+        task("已约好",onSuccess={open("ride/$order")}) {order=repository.post("interests/$id/accept",mapOf("expected_price_cents" to price)).asJsonObject.get("id").asInt}
     }
     fun confirmDemandDate(id:Int,day:String,window:String,done:()->Unit)=task("已通知报价车主重新核对",onSuccess=done) {repository.post("demands/$id/confirm-date",mapOf("date" to day,"time_window" to window))}
     fun publishDriverTrips(items:List<Map<String,Any>>,returnTime:String,done:()->Unit)=task(if(returnTime.isNotBlank())"已发布 ${items.size*2} 趟行程" else "已发布 ${items.size} 趟行程",onSuccess=done) {

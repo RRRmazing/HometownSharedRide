@@ -37,7 +37,7 @@ def parties(db, kind, record_id, user):
         item = get(db, Interest, record_id)
         o = get(db, Occurrence, item.occurrence_id)
         initiator, recipient = (o.owner_id, item.driver_id) if item.source == 'passenger_inquiry' else (item.driver_id, o.owner_id)
-        active = o.status == 'open' and (o.date_end or o.date) >= today().isoformat()
+        active = item.source in ('driver_interest','passenger_inquiry') and o.status == 'open' and (o.date_end or o.date) >= today().isoformat()
     elif kind == 'agreement':
         item = get(db, Agreement, record_id)
         trip = get(db, Trip, item.trip_id)

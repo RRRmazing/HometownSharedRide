@@ -178,9 +178,9 @@ private fun driverHistoryGroups(state: RideState): List<DriverHistoryGroup> {
 
 @Composable fun MatchPage(d: Demand, state: RideState, vm: RideViewModel, back: () -> Unit, open: (String) -> Unit) {
     var invitedOnly by androidx.compose.runtime.saveable.rememberSaveable(d.id) {mutableStateOf(false)}
-    fun sent(t:Trip)=state.agreements.any {it.trip_id==t.id && it.occurrence_id==d.id && it.source in listOf("app","phone","passenger_push") && it.status in listOf("pending","confirmed")} || state.interests.any {it.occurrence_id==d.id && it.driver_id==t.driver_id && (it.invited_by_passenger || it.source=="passenger_inquiry")}
+    fun sent(t:Trip)=state.agreements.any {it.trip_id==t.id && it.occurrence_id==d.id && it.source in listOf("app","phone","passenger_push") && it.status in listOf("pending","confirmed")} || state.interests.any {it.occurrence_id==d.id && it.driver_id==t.driver_id && it.status=="open" && (it.invited_by_passenger || it.source=="passenger_inquiry")}
     val trips=state.trips.filter { !d.date_flexible && it.date==d.date && ((it.status=="open" && it.remaining>=d.people) || sent(it)) && (!invitedOnly || sent(it)) }
-    val invitedDrivers=(state.interests.filter {it.occurrence_id==d.id && (it.invited_by_passenger || it.source=="passenger_inquiry")}.map {it.driver_id to it.driver_name} + state.agreements.filter {it.occurrence_id==d.id && it.source in listOf("app","phone","passenger_push") && it.status in listOf("pending","confirmed")}.map {it.driver_id to it.driver_name}).distinctBy {it.first}.filter {driver->trips.none {it.driver_id==driver.first}}
+    val invitedDrivers=(state.interests.filter {it.occurrence_id==d.id && it.status=="open" && (it.invited_by_passenger || it.source=="passenger_inquiry")}.map {it.driver_id to it.driver_name} + state.agreements.filter {it.occurrence_id==d.id && it.source in listOf("app","phone","passenger_push") && it.status in listOf("pending","confirmed")}.map {it.driver_id to it.driver_name}).distinctBy {it.first}.filter {driver->trips.none {it.driver_id==driver.first}}
     var invite by remember {mutableStateOf<Trip?>(null)}
     Column(Modifier.fillMaxSize()) {
         PageBar("可邀请的行程",back,containerColor=FixedAreaSurface)

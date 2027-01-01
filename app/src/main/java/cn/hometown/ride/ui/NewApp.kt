@@ -66,6 +66,13 @@ import cn.hometown.ride.BuildConfig
     DisposableEffect(homeMap) {onDispose {homeMap.destroy()}}
     val entry by nav.currentBackStackEntryAsState()
     val active = entry?.destination?.route ?: if (user.isAdmin) "me" else "home"
+    val foreground=conversationForeground()
+    LaunchedEffect(active,user.id,foreground) {
+        if(!user.isAdmin && foreground && active in listOf("home","plans","interest/{id}","offer/{id}","ride/{id}","trip-order/{id}"))while(true) {
+            vm.refreshBusinessSnapshot()
+            kotlinx.coroutines.delay(10000)
+        }
+    }
     var composerTaskOpen by remember {mutableStateOf(false)}
     var origin by rememberSaveable { mutableStateOf("") }
     var destination by rememberSaveable { mutableStateOf("") }
@@ -163,6 +170,8 @@ import cn.hometown.ride.BuildConfig
                 composable("apply/{id}") { e -> state.trips.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { TripDialog(it, state, vm, initialPeople = people, initialPickup = origin, initialDropoff = destination, close = back) } ?: MissingPage(back) }
                 composable("chat/{id}") {e-> ChatPage(e.arguments?.getString("id")?.toIntOrNull() ?: 0,state,vm,back,open)}
                 composable("interest/{id}") { e -> state.interests.find {it.id==e.arguments?.getString("id")?.toIntOrNull()}?.let {DriverIntentDetails(it,state,vm,back,open)} ?: MissingPage(back) }
+                composable("offer/{id}") { e -> state.agreements.find {it.id==e.arguments?.getString("id")?.toIntOrNull()}?.let {DriverIntentDetails(agreementIntent(it,state),state,vm,back,open,agreement=it)} ?: MissingPage(back) }
+                composable("place/{value}") { e -> PlaceViewPage(e.arguments?.getString("value").orEmpty(),vm,back) }
                 composable("quote/{id}") { e -> state.demands.find {it.id==e.arguments?.getString("id")?.toIntOrNull()}?.let {DriverIntentComposer(it,state,vm,back,open)} ?: MissingPage(back) }
                 composable("ride/{id}") { e -> state.agreements.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { AgreementDetails(it, state, vm, back, open) } ?: MissingPage(back) }
                 composable("roster/{id}") { e -> state.myTrips.find { it.id == e.arguments?.getString("id")?.toIntOrNull() }?.let { DriverRoster(it, state, vm, back, open) } ?: MissingPage(back) }
@@ -210,7 +219,7 @@ import cn.hometown.ride.BuildConfig
     val property=DemandFilterProperty.valueOf(propertyName)
     // Precise passenger pickup points cannot be substring-matched to public coarse routes.
     val trips = state.trips.filter { it.remaining >= minPeople && (!filterDate || it.date == date) && (!driver || (it.origin.contains(origin) && it.destination.contains(destination))) }
-    val demands = if(driver)filterDriverDemands(state.demands,property,filterValue)else state.demands
+    val demands = if(driver)filterDriverDemands(findingPassengerDemands(state),property,filterValue)else state.demands
     Column(Modifier.fillMaxSize()) {
         if(driver)Box(Modifier.padding(horizontal=RideSpace.page,vertical=RideSpace.small)) {DriverDemandFilters(property,filterValue,{propertyName=it.name;filterValue=""},{filterValue=it})}
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {

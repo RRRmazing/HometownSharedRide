@@ -1,0 +1,63 @@
+package cn.hometown.ride
+
+import android.graphics.Bitmap
+import android.view.accessibility.AccessibilityNodeInfo
+import org.junit.Test
+import java.io.File
+
+/** Explicit opt-in, existing account, navigation and read-only checks only. */
+class SafePhoneReviewTest:NativeUiHarness() {
+    private fun visible()=roots().flatMap(::nodes).filter {it.isVisibleToUser}
+    private fun action(description:String) {
+        var node=visible().first {it.contentDescription?.toString()==description}
+        while(!node.isClickable && node.parent!=null)node=node.parent
+        check(node.packageName?.toString()==packageName && node.isEnabled)
+        check(node.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        Thread.sleep(600)
+    }
+    private fun capture(name:String) {
+        check(roots().isNotEmpty())
+        val image=checkNotNull(automation.takeScreenshot())
+        File(instrumentation.targetContext.filesDir,"phone-review-$name.png").outputStream().use {image.compress(Bitmap.CompressFormat.PNG,100,it)}
+        image.recycle()
+    }
+    @Test fun reviewExistingPassengerPagesWithoutBusinessWrites() {
+        check(arguments.getString("allowPhoneReadOnly")=="yes")
+        check(packageName=="cn.hometown.ride.devicecheck")
+        // Start only this app; never send generic Back, tap coordinates or open another app.
+        ParcelFileDescriptorReader.run(automation,"am start --user 0 -W --activity-single-top -n $packageName/cn.hometown.ride.MainActivity")
+        Thread.sleep(1800)
+        val end=System.currentTimeMillis()+30000
+        while(visible().none {it.contentDescription?.toString()=="导航：行程"} && System.currentTimeMillis()<end)Thread.sleep(300)
+        check(visible().any {it.contentDescription?.toString()=="导航：行程"}) {"Existing account not ready; stop without signing in or modifying settings"}
+        action("导航：行程")
+        find("有效订单");capture("orders")
+        if(visible().any {it.text?.toString()=="正在生效"}) {
+            click("正在生效",scroll=false)
+            find("本次总价",partial=true)
+            capture("order-detail")
+            action("上车地点")
+            find("其他APP打开")
+            check(visible().none {it.text?.toString() in listOf("使用此地点","保存地点","搜索地点")})
+            Thread.sleep(1800)
+            capture("map")
+            action("返回")
+            find("本次总价",partial=true)
+            action("返回")
+            status("Existing confirmed order: exact location strips and read-only map opened without editing the order or launching another app")
+        }
+        action("导航：对话")
+        find("全部");capture("dialogs")
+        action("筛选对话性质")
+        for(option in listOf("全部","有效订单","车主意向","我的邀请"))find(option)
+        check(visible().none {it.text?.toString() in listOf("熟人认证","乘客意向","我的意向")})
+        click("有效订单",scroll=false)
+        capture("filtered-dialogs")
+        action("导航：行程")
+        status("Existing passenger account: journey page, conversation categories and filtering verified; no business writes, account changes, settings changes, other-app actions or coordinate taps")
+    }
+}
+
+private object ParcelFileDescriptorReader {
+    fun run(automation:android.app.UiAutomation,command:String) = android.os.ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).use {it.readBytes()}
+}

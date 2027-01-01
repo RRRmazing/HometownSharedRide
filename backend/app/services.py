@@ -2,7 +2,7 @@ from datetime import date
 from fastapi import HTTPException
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
-from .models import User, Trip, Occurrence, Agreement, Notice, Audit, Transfer, now, today
+from .models import User, Trip, Occurrence, Agreement, Notice, Audit, Transfer, Interest, now, today
 from .security import driver, passenger
 
 
@@ -50,6 +50,12 @@ def reserve(db, trip_id, people):
         raise HTTPException(409, "余座不足或行程已暂停，请重新协调")
 
 
+def retire_intent(db, occurrence_id, driver_id):
+    if occurrence_id:
+        db.execute(update(Interest).where(Interest.occurrence_id == occurrence_id, Interest.driver_id == driver_id,
+            Interest.source.in_(("driver_interest", "passenger_inquiry"))).values(source="closed"))
+
+
 def confirm(db: Session, agreement_id: int, user: User, expected_price_cents=None, check_price=False):
     a = get(db, Agreement, agreement_id)
     trip = get(db, Trip, a.trip_id)
@@ -90,6 +96,8 @@ def confirm(db: Session, agreement_id: int, user: User, expected_price_cents=Non
         for other in others:
             other.status = "withdrawn"
             notify(db, get(db, Trip, other.trip_id).driver_id, "一份待处理申请已在其他行程约好，已自动撤回。", "change")
+        db.execute(update(Interest).where(Interest.occurrence_id == a.occurrence_id, Interest.driver_id != trip.driver_id,
+            Interest.source.in_(("driver_interest", "passenger_inquiry"))).values(source="closed"))
     notify(db, a.passenger_id, f"已约好：{trip.date} {trip.origin} → {trip.destination}。接人时间可稍后补充。", "change")
     if user.id == a.passenger_id:
         notify(db, trip.driver_id, f"乘客已同意报价，已约好：{trip.date} {trip.origin} → {trip.destination} · {a.people} 人。", "change")
@@ -129,6 +137,7 @@ def cancel(db, a, user, reason="取消乘车约定"):
             get(db, Occurrence, a.occurrence_id).status = "open"
     for transfer in db.scalars(select(Transfer).where(Transfer.agreement_id == a.id, Transfer.status == "pending")):
         transfer.status = "cancelled"
+    retire_intent(db, a.occurrence_id, trip.driver_id)
     notify(db, a.passenger_id, f"{trip.date}：{reason}，如仍需出行可继续找车。", "change")
     notify(db, trip.driver_id, f"{trip.date}：{reason}。", "change")
     who = "车主" if user.id == trip.driver_id else "乘客"

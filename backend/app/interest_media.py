@@ -39,6 +39,7 @@ def interest_details(db,item,o,user):
     other=db.get(User,item.driver_id if user.id==o.owner_id else o.owner_id)
     opened=db.scalar(select(ContactGrant.id).where(ContactGrant.kind=='interest',ContactGrant.record_id==item.id))
     shared=bool(opened) or (user.id==o.owner_id and item.source=='driver_interest' and item.contact_shared) or (user.id==item.driver_id and item.invited_by_passenger)
+    shared=shared and item.source!='closed'
     return {'trip_id':item.trip_id,'note':item.note,'invited_by_passenger':item.invited_by_passenger or item.source=='passenger_inquiry',
             'time_window':o.time_window,'ride_mode':o.ride_mode,
             'voices':[{'id':v.id,'duration_ms':v.duration_ms} for v in voices],
