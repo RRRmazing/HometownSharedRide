@@ -68,9 +68,11 @@ import cn.hometown.ride.data.displayTime
                 TextButton(onClick = { showForgot = true }, contentPadding = compact) { Text("忘记密码？") }
             }
         }
-        TextButton(onClick = { showDemo = !showDemo }) { Text("演示") }
+        TextButton(onClick = { showDemo = !showDemo }) { Text("演示账号") }
         if(showDemo)Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            listOf(Triple("乘客", "13800000001", "passenger_driver"), Triple("车主", "13800000003", "passenger_driver"), Triple("管理员", "13800000009", "admin")).forEach {(label, number, value)->
+            val demos = if (role == "admin") listOf(Triple("管理员", "13800000009", "admin"))
+                else listOf(Triple("乘客", "13800000001", "passenger_driver"), Triple("车主", "13800000003", "passenger_driver"))
+            demos.forEach {(label, number, value)->
                 Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(label,style=MaterialTheme.typography.titleSmall)

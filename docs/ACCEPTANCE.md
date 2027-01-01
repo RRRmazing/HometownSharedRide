@@ -521,3 +521,9 @@ Android assembleDebug、lintDebug、testDebugUnitTest、assembleDebugAndroidTest
 云端发布已验证：提交 dde2fc4 已推送部署，线上登录角色校验生效；错标签登录返回403、正确标签返回200且角色对应，临时令牌按摘要精确删除，约定42仍pending、约定43仍confirmed，座位账差异0，13张业务表指纹未变（artifacts/login-tabs-live-api.json、login-tabs-cloud-after.log）。
 
 真机覆盖已验证：deviceCheck APK SHA256 aae82ae52f9197be42279af1e9e921b7da99d531c6eab2e81f9e2ad72ff47174 已覆盖安装到主空间 user 0（2027-01-01 12:51），安装前后 1464 字节设置文件逐字节一致（SHA256 7d7120bf4e90ecdc796c2f9ac39e1bfc89633b649dcad3d7ce8ed3bad12c3a35），未清数据、未修改其他应用。安装前手机已处于登录页（未登录）状态，安装与启动未改变该状态，未代为输入账号密码；真机截图 artifacts/login-tabs-phone-post-install.png 显示新的“乘客/车主”“管理员”双标签、注册账号与忘记密码同行、无连接设置入口。该 APK 只构建并覆盖安装，真机上的错标签提示与弹窗交互由模拟器自动化覆盖。
+
+### 2027-01-01 演示账号按标签分组
+
+登录页“演示”改为“演示账号”；演示列表随所选标签过滤：“乘客/车主”标签只显示乘客（13800000001）和车主（13800000003），“管理员”标签只显示管理员（13800000009），切换标签即时更新；点“使用”仍会选中对应标签并填入该演示账号。
+
+验证：Android 组合构建 assembleDebug／lintDebug／testDebugUnitTest／assembleDebugAndroidTest／assembleDeviceCheck 通过（2分11秒，artifacts/login-demo-build.log），51项单元测试零失败；测试包重建23秒（artifacts/login-demo-debug-test-build.log）。独立模拟器 LoginLayoutTest 3 项通过（15.191秒，artifacts/login-demo-emulator.log），新增断言覆盖两标签下演示行数量、账号号码与“密码：hometown123”行数，以及切回乘客/车主后管理员演示消失。真机 deviceCheck APK SHA256 c82418e41ff2d112787e5c906e33dbbf10a8b2556fddade5217eacb0b3770de9 已覆盖安装到主空间 user 0，安装前后1464字节设置文件逐字节一致（SHA256 7d7120bf4e90ecdc796c2f9ac39e1bfc89633b649dcad3d7ce8ed3bad12c3a35），未清数据；真机截图 artifacts/login-demo-phone-post-install.png 显示“演示账号”入口，展开后的分组过滤由模拟器自动化覆盖。

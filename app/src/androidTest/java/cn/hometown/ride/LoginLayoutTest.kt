@@ -70,16 +70,38 @@ class LoginLayoutTest {
         compose.onNodeWithText("忘记密码？").assertIsDisplayed()
     }
 
-    @Test fun demoShortcutSelectsMatchingRoleTab() {
+    @Test fun demoAccountsAreScopedToTheSelectedRoleTab() {
         compose.setContent { RideTheme { LoginScreen(state, vm()) } }
-        compose.onNodeWithText("演示").performScrollTo().performClick()
+        compose.onNodeWithText("演示账号").performScrollTo().performClick()
+        // 乘客/车主 tab: passenger and driver demo accounts only.
+        compose.onNodeWithText("13800000001").assertExists()
+        compose.onNodeWithText("13800000003").assertExists()
+        compose.onNodeWithText("13800000009").assertDoesNotExist()
+        compose.onAllNodesWithText("使用").assertCountEquals(2)
+        compose.onAllNodesWithText("密码：hometown123").assertCountEquals(2)
+
+        // 管理员 tab: admin demo account only.
+        compose.onNodeWithText("管理员").performClick()
+        compose.onNodeWithTag("login-role-admin").assertIsSelected()
+        compose.onNodeWithText("13800000009").assertExists()
+        compose.onNodeWithText("13800000001").assertDoesNotExist()
+        compose.onNodeWithText("13800000003").assertDoesNotExist()
+        compose.onAllNodesWithText("使用").assertCountEquals(1)
+        compose.onAllNodesWithText("密码：hometown123").assertCountEquals(1)
+        compose.onAllNodesWithText("使用")[0].performScrollTo().performClick()
+        compose.onNodeWithTag("login-role-admin").assertIsSelected()
+
+        // Back to member tab: admin demo entry disappears and both member accounts return.
+        compose.onNodeWithText("乘客/车主").performClick()
+        compose.onNodeWithTag("login-role-passenger_driver").assertIsSelected()
+        compose.onNodeWithTag("手机号").performTextClearance()
+        compose.onNodeWithText("13800000001").assertExists()
+        compose.onNodeWithText("13800000003").assertExists()
+        compose.onNodeWithText("13800000009").assertDoesNotExist()
+        compose.onAllNodesWithText("使用").assertCountEquals(2)
+        compose.onAllNodesWithText("密码：hometown123").assertCountEquals(2)
         compose.onAllNodesWithText("使用")[1].performScrollTo().performClick()
         compose.onNodeWithTag("login-role-passenger_driver").assertIsSelected()
-        compose.onAllNodesWithText("使用")[2].performScrollTo().performClick()
-        compose.onNodeWithTag("login-role-admin").assertIsSelected()
-        compose.onAllNodesWithText("使用")[0].performScrollTo().performClick()
-        compose.onNodeWithTag("login-role-passenger_driver").assertIsSelected()
-        compose.onNodeWithText("注册账号").assertIsDisplayed()
     }
 
     @Test fun narrowLargeTextKeepsTabsAndLinksOnOneRow() {
