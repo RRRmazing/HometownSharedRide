@@ -14,6 +14,10 @@ class Register(Login):
     name: str = Field(min_length=1, max_length=40)
 
 
+class SwitchSpace(BaseModel):
+    role: Literal["passenger", "driver"]
+
+
 class ApplicationPhotoInput(BaseModel):
     kind: Literal["id_card", "driving_license", "vehicle_license", "vehicle"]
     data_base64: str = Field(min_length=16, max_length=1400000)

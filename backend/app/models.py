@@ -15,7 +15,10 @@ def today():
 class User(Base):
     __tablename__ = "users"
     id: Mapped[int] = mapped_column(primary_key=True)
-    phone: Mapped[str] = mapped_column(String(20), unique=True)
+    phone: Mapped[str] = mapped_column(String(20))
+    # Existing IDs retain their business records. A second role is a separate
+    # profile owned by the original login account, never another login account.
+    account_owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     name: Mapped[str] = mapped_column(String(40))
     password: Mapped[str] = mapped_column(Text)
     role: Mapped[str] = mapped_column(String(20), default="passenger")
@@ -28,6 +31,16 @@ class User(Base):
     show_wechat: Mapped[bool] = mapped_column(default=False)
     hidden_orders: Mapped[list] = mapped_column(JSON, default=list)
     blocked: Mapped[bool] = mapped_column(default=False)
+    __table_args__ = (
+        UniqueConstraint("account_owner_id", "role", name="uq_account_role_space"),
+        CheckConstraint("account_owner_id IS NULL OR (account_owner_id <> id AND role IN ('passenger', 'driver'))", name="ck_role_space_owner"),
+        Index("uq_login_phone", "phone", unique=True,
+              postgresql_where=text("account_owner_id IS NULL"), sqlite_where=text("account_owner_id IS NULL")),
+    )
+
+    @property
+    def account_id(self):
+        return self.account_owner_id or self.id
 
 
 class DriverApplicationPhoto(Base):

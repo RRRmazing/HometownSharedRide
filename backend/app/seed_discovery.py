@@ -25,7 +25,7 @@ def enrich(db):
         db.add(Audit(actor_id=admin_id, action=SEED_MARKER))
         return {'already_seeded': True}
     def required(phone, role):
-        u = db.scalar(select(User).where(User.phone == phone).with_for_update())
+        u = db.scalar(select(User).where(User.phone == phone, User.account_owner_id.is_(None)).with_for_update())
         if not u or u.role != role or u.blocked or (role == 'driver' and u.driver_status != 'approved'):
             raise RuntimeError('Required demo account unavailable: ' + phone)
         return u

@@ -303,7 +303,7 @@ import cn.hometown.ride.BuildConfig
     }
 }
 
-@Composable internal fun AccountHome(state: RideState, vm: RideViewModel, open: (String) -> Unit, logout:()->Unit=vm::logout) {
+@Composable internal fun AccountHome(state: RideState, vm: RideViewModel, open: (String) -> Unit, logout:()->Unit=vm::logout, switchSpace:()->Unit=vm::switchSpace) {
     val user = state.user ?: return
     var confirmLogout by rememberSaveable(user.id) {mutableStateOf(false)}
     if(confirmLogout)ConfirmDialog("退出登录","确定退出当前账号？",{confirmLogout=false},logout)
@@ -337,8 +337,17 @@ import cn.hometown.ride.BuildConfig
             }
             Row(Modifier.fillMaxWidth().padding(top=20.dp,bottom=24.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
                 CommunityAvatar(user.name,size=64.dp)
-                Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                    Text(user.name,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        Text(user.name,Modifier.weight(1f),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,
+                            maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        OutlinedButton(onClick=switchSpace,enabled=!state.busy,
+                            shape=androidx.compose.foundation.shape.RoundedCornerShape(RideShape.field),
+                            contentPadding=PaddingValues(horizontal=8.dp,vertical=10.dp),
+                            modifier=Modifier.widthIn(max=124.dp).testTag("switch-role-space")) {
+                            Text(if(user.isDriver)"切换成用户"else"切换成车主",style=MaterialTheme.typography.labelMedium)
+                        }
+                    }
                     Text(if(user.isDriver)"车主 · ${statusText(user.driver_status)}"else"乘客",color=TextSecondary)
                     if(user.isDriver) Text("认识 ${state.acquaintances.count { it.status == "accepted" }} 位车主", color=TextSecondary, style=MaterialTheme.typography.bodySmall)
                 }
@@ -348,7 +357,7 @@ import cn.hometown.ride.BuildConfig
             AccountShortcut("查看我的公开主页","看看对外展示的资料",Icons.Outlined.PersonOutline,SkyMist,Modifier.weight(1f)) {open("profile/${user.id}")}
             AccountShortcut("历史行程",if(user.isDriver)"已完成与已取消" else "再来一单 · 一键返程",Icons.Outlined.History,LavenderSoft,Modifier.weight(1f)) {open("past")}
         }
-        if(user.isPassenger) {
+        if(user.isPassenger && user.driver_status!="approved") {
             DriverJoinEntry(user) {open("admission")}
             Spacer(Modifier.height(16.dp))
         }

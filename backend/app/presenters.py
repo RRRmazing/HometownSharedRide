@@ -5,6 +5,7 @@ from .models import User, Trip, Occurrence, Vouch
 def user_view(user, own=False):
     data = {k: getattr(user, k) for k in ("id", "name", "role", "driver_status", "vehicle")}
     if own:
+        data["account_id"] = user.account_id
         data.update(order_phone=user.order_phone or user.phone, wechat=user.wechat, show_phone=user.show_phone, show_wechat=user.show_wechat, hidden_orders=user.hidden_orders)
         data.update(order_phone=user.order_phone or user.phone, wechat=user.wechat, show_phone=user.show_phone, show_wechat=user.show_wechat, hidden_orders=user.hidden_orders)
         data["phone"] = user.phone

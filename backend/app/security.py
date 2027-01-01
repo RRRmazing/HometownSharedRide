@@ -33,6 +33,10 @@ def current_user(auth: HTTPAuthorizationCredentials | None = Depends(bearer), db
     user = db.get(User, token.user_id)
     if not user or user.blocked:
         raise HTTPException(403, "账号暂不可用")
+    if user.account_owner_id:
+        root = db.get(User, user.account_owner_id)
+        if not root or root.blocked:
+            raise HTTPException(403, "账号暂不可用")
     return user
 
 
@@ -43,7 +47,7 @@ def driver(user: User):
 
 def passenger(user: User):
     if user.role != "passenger":
-        raise HTTPException(403, "仅乘客身份可操作，车主不能作为乘客")
+        raise HTTPException(403, "仅用户空间可操作，请先切换到用户空间")
 
 
 def lock_account(db: Session, user: User):

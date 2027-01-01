@@ -111,9 +111,9 @@
 
 ## 8. 车主准入与社区
 
-注册新账号默认是乘客，在“我的 → 申请成为车主”填写车辆概况及线下核查说明。待审核期间仍是乘客，两位已准入车主在“我的 → 车辆与准入”分别提供认识依据。管理员在“管理 → 成员管理”查看材料、通过或退回申请。审核通过后账号正式变为车主：首页找乘客，发布页只发布车主行程，不能再申请搭乘；不提供日常角色切换。
+注册新账号默认进入用户空间，在“我的 → 申请成为车主”提交核查材料。待审核期间保留用户空间；管理员通过后开通独立车主空间，在“我的”页昵称右侧切换。车主空间首页找乘客，只发布车主行程；用户空间可继续找车和发布需求。熟人认证是已准入车主之间的独立双方确认，不是准入硬门槛。2027-01-01 新规则替代原角色互斥，发布和验证状态见文末记录。
 
-有未结束乘客需求或搭乘约定时，审核会提示先处理我的安排，不应自动取消业务。处理后可以再次审核。退回申请仍保留乘客身份。普通乘客不能发布车主行程，也不能访问管理员接口。车主不能用自己的账号发乘车需求，即使直接调用接口也会被拒绝。
+有未结束乘客业务时仍可审核开通车主空间，原需求、约定与座位保持不变。退回申请时用户空间继续可用。用户空间不能调用车主或管理员接口，车主空间不能调用乘客接口；同账号两个空间不能自我下单、发送意向或接替自己的订单。
 
 成员可以在留言墙交流；管理员可以隐藏留言和停用账号。车主原始证件不公开上传，由管理员线下核查，不应把演示认证当作现实核验。
 
@@ -541,3 +541,15 @@ Android assembleDebug、lintDebug、testDebugUnitTest、assembleDebugAndroidTest
 三端“我的／管理”页原“账号”设置项替换为“退出登录”，点击先显示退出确认；原显示当前服务地址及版本的账号面板已移除，旧account导航栈兼容跳转到我的页，不再展示旧页面。保留社区管理员隐藏留言的原确认行为。退出复用原有退出逻辑，本次未改后端、数据库或固定三端母版。
 
 验证：Android assembleDebug／lintDebug／testDebugUnitTest／assembleDebugAndroidTest／assembleDeviceCheck通过（3分23秒），51项单元测试零失败。独立模拟器AccountHomeLayoutTest三项通过（26.187秒），覆盖乘客、车主、管理员320dp／1.5倍字体的入口可达、无账号项／服务地址、返回不退出、确认只调用一次退出回调；使用虚构状态，不调用真实账号退出。新版已覆盖主空间user 0，安装前后5391字节当前账号设置逐字节一致；APK SHA256 377adc1c265c91fc682f3d34182d75789d84955efd170bff6aaaea339c011383。真机只读复查通过（40.89秒）：进入我的页，打开退出确认再点返回，地址不显示，未实际退出、切号或改订单。证据：artifacts/account-logout-build-final.log、account-logout-emulator.log、account-logout-phone-install.json、account-logout-phone-review.log、account-logout-phone-confirmation.png。
+
+## 2027-01-01 同账号独立角色空间
+
+用户最新要求替代原角色互斥规则：乘客／车主“我的”昵称右侧增加方框入口“切换成车主／切换成用户”；账号不变，空间业务独立并持续保存，新增空间没有历史业务。未准入提示先申请并通过审核，管理员无切换入口。原账号的ID、订单和业务归属保持不变；审核通过新增车主空间，不取消活动乘客业务。接口令牌按空间授权，切换不更改其他设备会话；跨空间不能读原空间私有对话／通知或改订单，禁止自我意向、申请、询问、补记、确认和接替。客户端重建导航与快照，按空间区分草稿、地点与未读，切换前结束原位置共享。申请确认文案同步更新。实现和发布顺序见docs/ROLE_SPACES.md。
+
+已验证：专用本机PostgreSQL后端全部138项通过（242.97秒，含并发），角色空间和角色规则集中测试16项通过（36.51秒）；SQLite同组16项通过（19.78秒）。新增同手机号双空间演示工具兼容后，PostgreSQL角色空间与种子兼容补验8项通过（14.38秒）。最终Android assembleDebug／lintDebug／testDebugUnitTest／assembleDebugAndroidTest／assembleDeviceCheck通过（2分16秒），51项单元测试零失败。最终独立模拟器真实API往返切换、未准入提示及三端320dp／1.5倍字体入口和退出确认共8项通过（31.905秒）。大字体长昵称限制两行并省略，身份说明不再挤在按钮左侧窄列。SQLite在旧用户及关联行程存在时迁移通过，外键检查零错误。
+
+母版：在全新空本机PostgreSQL库test_role_master_upgrade_20270101按母版原e411版本导入，再升级到e412；18个原用户、76趟行程、42份约定、5个对话等19表记录数保持，座位账差异0、令牌导入0。固定母版ZIP SHA256仍为3d1b0f3c69700aab339d5c4462fa087f9a52e8caab1a50bffee6e0a26bba2426。脚本适配旧母版先导入后升级，不覆盖原存档；新空间不会导致按手机号校验母版时误选附属身份。
+
+发布状态：本次尚未向远端推送、部署云端迁移或覆盖安装真机，云端及手机保持现状。此前origin/main推送被自动审批以缺少明确授权拦截；待授权后先备份云端、发布后端并迁移，再安装匹配APK并核验。不得把本机与模拟器通过称为云端／真机切换已经验证。按安装实例隔离演示副本仍是正式APK交付前独立待实现项。
+
+本地待发布APK：artifacts/HometownSharedRide-role-spaces-devicecheck.apk，SHA256为1be307b8b485787a088e0cc037adc53a69272ae8bea41d27ab883606cd00f682；云端旧版本期间不安装此包。证据：artifacts/role-spaces-postgresql-all.log、role-spaces-postgresql-focused.log、role-spaces-sqlite-focused.log、role-spaces-seed-compatibility.log、role-spaces-android-layout-final.log、role-spaces-emulator-layout-final.log、role-spaces-master-upgrade.log、role-spaces-local-release.json、role-space-driver-large-font.png、role-space-passenger-large-font.png。

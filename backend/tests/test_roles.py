@@ -15,22 +15,26 @@ def candidate(s):
     assert c.post('/drivers/apply', headers=h[1], json=driver_application('白色商务车，人与车辆资料已上传。')).status_code == 200
 
 
-def test_conversion_is_exclusive_and_old_session_gets_new_role(setup):
+def test_approval_opens_driver_space_and_preserves_passenger_session(setup):
     s = setup; c, h = s['client'], s['headers']
     candidate(s)
-    assert c.get('/me', headers=h[1]).json()['role'] == 'passenger'
     r = c.post('/admin/users/1/approve', headers=h[5])
-    assert r.status_code == 200 and r.json()['role'] == 'driver'
-    assert c.get('/me', headers=h[1]).json()['role'] == 'driver'
-    t = trip(s, 1)
-    assert t > 0
-    assert c.post('/demands', headers=h[1], json={'items':[{'date':s['date'], 'time_window':'下午','origin':'河源','destination':'广州','people':1}]}).status_code == 403
-    assert c.post('/drivers/apply', headers=h[1], json=driver_application('白色车，新的申请备注。')).status_code == 403
+    assert r.status_code == 200 and r.json()['role'] == 'passenger'
+    assert c.get('/me', headers=h[1]).json()['role'] == 'passenger'
+    switched = c.post('/auth/switch-space', headers=h[1], json={'role':'driver'})
+    assert switched.status_code == 200
+    driver_header = {'Authorization': 'Bearer ' + switched.json()['token']}
+    assert switched.json()['user']['account_id'] == 1
+    assert switched.json()['user']['id'] != 1
+    assert c.get('/me', headers=driver_header).json()['role'] == 'driver'
+    assert c.post('/trips', headers=h[1], json={'date':s['date'],'time_window':'下午','origin':'河源','destination':'广州','capacity':3}).status_code == 403
+    assert demand(s)
+    assert c.post('/drivers/apply', headers=driver_header, json=driver_application()).status_code == 403
     assert c.post('/admin/users/1/reject', headers=h[5]).status_code == 409
 
 
 @pytest.mark.parametrize('state', ['open', 'pending', 'confirmed', 'offline'])
-def test_active_passenger_work_blocks_conversion_without_cancelling(setup, state):
+def test_active_passenger_work_survives_opening_driver_space(setup, state):
     s = setup; c, h = s['client'], s['headers']
     candidate(s)
     o = demand(s)[0]['id'] if state != 'offline' else None
@@ -42,16 +46,17 @@ def test_active_passenger_work_blocks_conversion_without_cancelling(setup, state
     if state == 'offline':
         a = c.post(f'/trips/{trip(s)}/offline', headers=h[3], json={'name':'乘客甲','phone':'13800000001','people':1}).json()['id']
     r = c.post('/admin/users/1/approve', headers=h[5])
-    assert r.status_code == 409 and '我的安排' in r.json()['detail']
+    assert r.status_code == 200
     with s['factory']() as db:
         assert db.get(User, 1).role == 'passenger'
         if a:
             assert db.get(Agreement, a).status == ('pending' if state == 'pending' else 'confirmed')
+    switched = c.post('/auth/switch-space', headers=h[1], json={'role':'driver'})
+    dh = {'Authorization':'Bearer ' + switched.json()['token']}
+    assert c.get('/agreements', headers=dh).json() == []
+    assert c.get('/demands?mine=true', headers=dh).json() == []
     if o:
-        assert c.post(f'/demands/{o}/cancel', headers=h[1]).status_code == 200
-    else:
-        assert c.post(f'/agreements/{a}/cancel', headers=h[1]).status_code == 200
-    assert c.post('/admin/users/1/approve', headers=h[5]).status_code == 200
+        assert any(row['id'] == o for row in c.get('/demands?mine=true', headers=h[1]).json())
 
 
 def test_rejection_stays_passenger_and_admin_cannot_become_driver(setup):
@@ -88,10 +93,11 @@ def test_approval_races_with_new_demand(setup):
         approval = pool.submit(c.post, '/admin/users/1/approve', headers=h[5])
         creation = pool.submit(c.post, '/demands', headers=h[1], json=body)
         pair=(approval.result().status_code, creation.result().status_code)
-    assert pair in ((200,403),(409,201))
+    assert pair == (200,201)
     with s['factory']() as db:
-        if db.get(User,1).role == 'driver':
-            assert db.scalar(select(Occurrence.id).where(Occurrence.owner_id==1, Occurrence.status.in_(['open','matched']))) is None
+        assert db.get(User,1).role == 'passenger'
+        assert db.scalar(select(Occurrence.id).where(Occurrence.owner_id==1, Occurrence.status=='open')) is not None
+        assert len(list(db.scalars(select(User).where(User.account_owner_id==1,User.role=='driver')))) == 1
 
 
 def test_role_migration_refuses_conflicts_and_preserves_history(setup):

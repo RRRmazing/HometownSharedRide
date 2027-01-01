@@ -92,6 +92,14 @@ class RideRepository(private val context: Context) {
         }
     }
 
+    suspend fun switchSpace(role: String): User {
+        val auth = decode<Auth>(post("auth/switch-space", mapOf("role" to role)))
+        check(auth.user.role == role) { "角色空间切换失败，请重试" }
+        context.settings.edit { it[stringPreferencesKey("token")] = auth.token }
+        token = auth.token
+        return auth.user
+    }
+
     suspend fun readDraft(userId: Int): String = context.settings.data.first()[stringPreferencesKey("journey_draft_$userId")] ?: ""
     suspend fun readDemandForm(userId:Int,key:String):String = context.settings.data.first()[stringPreferencesKey("demand_form_${userId}_$key")] ?: ""
     suspend fun saveDemandForm(userId:Int,key:String,value:String) {context.settings.edit {it[stringPreferencesKey("demand_form_${userId}_$key")]=value}}

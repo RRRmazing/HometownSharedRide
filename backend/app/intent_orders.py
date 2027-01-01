@@ -28,7 +28,7 @@ def accept_intent(iid:int,body:ConfirmPrice,u:User=Depends(current_user),db:Sess
     db.execute(select(Trip).where(Trip.id==t.id).with_for_update());db.refresh(t)
     db.execute(select(Occurrence).where(Occurrence.id==o.id).with_for_update());db.refresh(o);db.refresh(item)
     owner=get(db,User,item.driver_id);driver(owner)
-    if owner.blocked or t.driver_id!=item.driver_id or t.date!=o.date or t.status!='open' or not visible(o,owner):raise HTTPException(409,'车主行程已变化，请重新联系')
+    if owner.blocked or t.driver_id!=item.driver_id or t.date!=o.date or t.status!='open' or not visible(o,owner,db):raise HTTPException(409,'车主行程已变化，请重新联系')
     if item.source!='driver_interest' or not item.contact_shared or item.total_price_cents is None or item.demand_revision!=o.revision:raise HTTPException(409,'请车主重新核对日期与报价')
     if body.expected_price_cents!=item.total_price_cents:raise HTTPException(409,'报价已变化，请刷新核对')
     future(o.date)

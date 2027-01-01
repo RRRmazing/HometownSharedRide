@@ -9,8 +9,8 @@ MARKER='seed_order_contact:v1'
 def seed_order(db):
     if db.scalar(select(Audit.id).where(Audit.action==MARKER)):
         return
-    passenger=db.scalar(select(User).where(User.phone=='13800000001').with_for_update())
-    driver=db.scalar(select(User).where(User.phone=='13800000003'))
+    passenger=db.scalar(select(User).where(User.phone=='13800000001',User.account_owner_id.is_(None)).with_for_update())
+    driver=db.scalar(select(User).where(User.phone=='13800000003',User.account_owner_id.is_(None)))
     if not passenger or passenger.role!='passenger' or not driver or driver.role!='driver':
         raise RuntimeError('Demo identities unavailable')
     # Hide legacy fixture rows only for this demo account; preserve all history and seats.

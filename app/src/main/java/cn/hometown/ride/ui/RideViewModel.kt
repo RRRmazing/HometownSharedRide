@@ -176,6 +176,22 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
         try { repository.logout() }
         finally { mutableDraft.value = ""; draftAccount = null; mutable.value = RideState(initialized = true, server = repository.baseUrl) }
     }
+    fun switchSpace() = task {
+        val previous = mutable.value.user ?: return@task
+        check(!previous.isAdmin) {"管理员不提供角色空间切换"}
+        val role = if(previous.isDriver) "passenger" else "driver"
+        // End sharing using the old space's session before replacing its token.
+        sharingJob?.cancel(); sharingJob=null
+        val sharingId=mutable.value.sharingChatId
+        mutable.update {it.copy(sharingChatId=null,chatLocations=it.chatLocations.filter {p->p.user_id!=previous.id})}
+        sharingId?.let { repository.delete("conversations/$it/location") }
+        chatLoadJob?.cancel()
+        val user = repository.switchSpace(role)
+        ++snapshotGeneration
+        draftAccount=null;mutableDraft.value="";lastPlaceCity=""
+        mutable.value=RideState(initialized=true,busy=true,server=repository.baseUrl,user=user,
+            message=if(user.isDriver)"已进入车主空间"else"已进入用户空间")
+    }
     fun post(path: String, body: Any = emptyMap<String, String>(), success: String = "已保存", onSuccess: () -> Unit = {}) = task(success, onSuccess = onSuccess) { repository.post(path, body) }
     fun applyDriver(note: String, photos: Map<String, ByteArray>) = post("drivers/apply", mapOf(
         "note" to note,

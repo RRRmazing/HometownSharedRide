@@ -31,17 +31,22 @@ def main():
     folder = args.archive.resolve()
     verify(folder)
     snapshot = json.loads(gzip.decompress((folder / 'database.json.gz').read_bytes()))
+    expected = {row['version_num'] for row in snapshot['tables']['alembic_version']}
+    if len(expected) != 1:
+        raise ValueError('Archive must contain exactly one reviewed schema revision')
+    archived_revision = next(iter(expected))
     engine = create_engine(args.test_database_url)
     with engine.connect() as connection:
         count = connection.execute(text("SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'")).scalar_one()
         if count != 0:
             raise ValueError('Rehearsal requires a new empty database; nothing will be deleted')
     environment = {**os.environ, 'DATABASE_URL': args.test_database_url}
-    subprocess.run([sys.executable, '-m', 'alembic', 'upgrade', 'head'], cwd=ROOT / 'backend', env=environment, check=True)
+    # Import into its original schema first, then apply additive migrations.
+    # This keeps the sealed master immutable when application code evolves.
+    subprocess.run([sys.executable, '-m', 'alembic', 'upgrade', archived_revision], cwd=ROOT / 'backend', env=environment, check=True)
     os.environ['DATABASE_URL'] = args.test_database_url
     sys.path.insert(0, str(ROOT / 'backend'))
     from app.models import Base
-    expected = {row['version_num'] for row in snapshot['tables']['alembic_version']}
     counts = {}
     with engine.begin() as connection:
         current = set(connection.execute(text('SELECT version_num FROM alembic_version')).scalars())
@@ -63,6 +68,8 @@ def main():
                             raise ValueError('Unexpected archived binary format')
                         row[column.name] = bytes.fromhex(value[2:])
                 rows.append(row)
+            if table.name == 'users':
+                rows.sort(key=lambda row: (row.get('account_owner_id') is not None, row['id']))
             if rows:
                 connection.execute(table.insert(), rows)
             counts[table.name] = connection.execute(select(func.count()).select_from(table)).scalar_one()
@@ -80,6 +87,7 @@ def main():
         if token_count != 0:
             raise RuntimeError('Login sessions must not be restored')
     engine.dispose()
+    subprocess.run([sys.executable, '-m', 'alembic', 'upgrade', 'head'], cwd=ROOT / 'backend', env=environment, check=True)
     print(json.dumps({'restored_into_local_test_database': True, 'table_counts': counts,
         'seat_ledger_mismatches': ledger, 'tokens_imported': token_count,
         'cloud_modified': False, 'archive_modified': False}, ensure_ascii=True), flush=True)

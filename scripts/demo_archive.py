@@ -150,7 +150,7 @@ def freeze(args):
     folder = args.archive.resolve()
     manifest = verify(folder)
     snapshot = json.loads(gzip.decompress((folder / 'database.json.gz').read_bytes()))
-    users = {row['phone']: row for row in snapshot['tables']['users']}
+    users = {row['phone']: row for row in snapshot['tables']['users'] if row.get('account_owner_id') is None}
     expected = {'13800000001': 'passenger', '13800000003': 'driver', '13800000009': 'admin'}
     if any(users.get(phone, {}).get('role') != role for phone, role in expected.items()):
         raise RuntimeError('The expected three demo roles are not present')

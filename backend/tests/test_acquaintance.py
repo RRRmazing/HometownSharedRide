@@ -45,7 +45,8 @@ def test_familiarity_is_only_between_approved_drivers_and_admin_decides_admissio
     assert c.post("/drivers/3/vouch", headers=h[2], json={"text": "不是车主不能给依据"}).status_code == 403
     assert c.post("/drivers/1/vouch", headers=h[3], json={"text": "同村，认识多年"}).status_code == 400
     assert c.post("/admin/users/1/approve", headers=h[5]).status_code == 200
-    assert c.post("/drivers/1/vouch", headers=h[3], json={"text": "同村，认识多年"}).json()["status"] == "pending"
+    driver_id = c.post("/auth/switch-space", headers=h[1], json={"role":"driver"}).json()["user"]["id"]
+    assert c.post(f"/drivers/{driver_id}/vouch", headers=h[3], json={"text": "同村，认识多年"}).json()["status"] == "pending"
     account = c.get("/notices?category=account", headers=h[1]).json()
     assert any(n["text"] == "恭喜您成为准入车主" for n in account)
 

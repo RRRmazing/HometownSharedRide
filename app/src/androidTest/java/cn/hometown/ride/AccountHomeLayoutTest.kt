@@ -47,4 +47,31 @@ class AccountHomeLayoutTest {
     @Test fun passengerLogoutIsDirectAndDoesNotExposeServer()=verifyRole("passenger")
     @Test fun driverLogoutIsDirectAndDoesNotExposeServer()=verifyRole("driver")
     @Test fun adminLogoutIsDirectAndDoesNotExposeServer()=verifyRole("admin")
+
+    private fun verifySpaceEntry(role:String) {
+        val model=RideViewModel(LayoutApplication(InstrumentationRegistry.getInstrumentation().context))
+        var switches=0
+        val snapshot=RideState(user=User(id=1,name="较长昵称的演示账号",role=role,driver_status=if(role=="driver")"approved"else"none"))
+        compose.setContent {RideTheme {val density=LocalDensity.current;CompositionLocalProvider(LocalDensity provides Density(density.density,1.5f)) {
+            Box(Modifier.width(320.dp).height(640.dp)) {AccountHome(snapshot,model,{},logout={},switchSpace={switches++})}
+        }}}
+        if(role=="admin") {
+            compose.onNodeWithTag("switch-role-space").assertDoesNotExist()
+        } else {
+            val label=if(role=="driver")"切换成用户"else"切换成车主"
+            compose.onNodeWithText(label).assertIsDisplayed()
+            compose.waitForIdle()
+            val instrumentation=InstrumentationRegistry.getInstrumentation()
+            val picture=checkNotNull(instrumentation.uiAutomation.takeScreenshot())
+            java.io.File(instrumentation.targetContext.filesDir,"role-space-$role-large-font.png").outputStream().use {
+                picture.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)
+            }
+            picture.recycle()
+            compose.onNodeWithText(label).performClick()
+            compose.runOnIdle {assertEquals(1,switches)}
+        }
+    }
+    @Test fun passengerHasDriverSpaceButtonAtLargeFont()=verifySpaceEntry("passenger")
+    @Test fun driverHasPassengerSpaceButtonAtLargeFont()=verifySpaceEntry("driver")
+    @Test fun administratorHasNoRoleSpaceButton()=verifySpaceEntry("admin")
 }

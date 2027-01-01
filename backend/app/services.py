@@ -4,6 +4,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 from .models import User, Trip, Occurrence, Agreement, Notice, Audit, Transfer, Interest, now, today
 from .security import driver, passenger
+from .role_spaces import same_account, forbid_self
 
 
 def get(db, model, key):
@@ -32,7 +33,9 @@ def audit(db, actor, agreement, text):
     db.add(Audit(actor_id=actor.id, agreement_id=agreement.id if agreement else None, action=text))
 
 
-def visible(occurrence, user):
+def visible(occurrence, user, db):
+    if occurrence.owner_id != user.id and same_account(get(db, User, occurrence.owner_id), user):
+        return False
     return occurrence.owner_id == user.id or (
         user.role == "driver" and user.driver_status == "approved" and (occurrence.visibility in ("all", "drivers") or user.id in occurrence.selected_drivers))
 
@@ -64,6 +67,8 @@ def confirm(db: Session, agreement_id: int, user: User, expected_price_cents=Non
     db.refresh(trip)
     db.refresh(a)
     owner = get(db, User, trip.driver_id)
+    if a.passenger_id:
+        forbid_self(owner, get(db, User, a.passenger_id))
     if owner.blocked or owner.role != "driver" or owner.driver_status != "approved":
         raise HTTPException(409, "车主账号暂不可承接新的乘车约定")
     if a.source == "driver_offer":

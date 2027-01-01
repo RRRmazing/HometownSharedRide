@@ -130,7 +130,7 @@ import java.io.File
                     }
                     Row(verticalAlignment=Alignment.Top) {
                         Checkbox(checked=acknowledged,onCheckedChange={acknowledged=it})
-                        Text("我确认资料真实。审核通过后账号转为车主，提交前需先处理完活动乘客需求和乘车安排。",Modifier.padding(top=12.dp),style=MaterialTheme.typography.bodyMedium,color=TextSecondary)
+                        Text("我确认资料真实。审核通过后开通车主空间，原有用户空间和乘车安排继续保留。",Modifier.padding(top=12.dp),style=MaterialTheme.typography.bodyMedium,color=TextSecondary)
                     }
                 }
             }
