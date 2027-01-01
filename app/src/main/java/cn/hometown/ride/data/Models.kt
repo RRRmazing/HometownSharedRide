@@ -75,7 +75,7 @@ fun applicationPhotoLabel(kind: String) = when (kind) {
 
 data class IntentVoice(val id:Int=0,val duration_ms:Int=0)
 
-data class Conversation(val id:Int=0,val date_flexible:Boolean=false,val date_end:String="",val can_confirm_date:Boolean=false,val other_id:Int=0,val other_name:String="",val interest_id:Int?=null,val occurrence_id:Int=0,val date:String="",val time_window:String="",val origin:String="",val destination:String="",val people:Int=1,val total_price_cents:Int?=null,val last_text:String="",val last_id:Int=0,val unread:Int=0)
+data class Conversation(val id:Int=0,val pinned:Boolean=false,val trip_id:Int?=null,val date_flexible:Boolean=false,val date_end:String="",val can_confirm_date:Boolean=false,val other_id:Int=0,val other_name:String="",val interest_id:Int?=null,val occurrence_id:Int=0,val date:String="",val time_window:String="",val origin:String="",val destination:String="",val people:Int=1,val total_price_cents:Int?=null,val last_text:String="",val last_id:Int=0,val unread:Int=0)
 data class ChatMessage(val id:Int=0,val sender_id:Int=0,val text:String="",val duration_ms:Int=0,val created_at:String="",val request_key:String="",val kind:String="text",val payload:ChatPayload=ChatPayload())
 
 

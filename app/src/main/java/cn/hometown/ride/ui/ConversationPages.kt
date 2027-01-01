@@ -69,12 +69,18 @@ import java.util.UUID
     val foreground=conversationForeground()
     val kinds=conversationKinds(state.user?.isDriver==true)
     var kind by rememberSaveable(state.user?.id,state.user?.role) {mutableStateOf("全部")}
-    val conversations=state.conversations.filter {kind=="全部" || conversationKind(it,state)==kind}
+    var tripId by rememberSaveable(state.user?.id) {mutableStateOf<Int?>(null)}
+    var chooseTrip by remember {mutableStateOf(false)}
+    val listState=rememberLazyListState()
+    val conversations=sortedConversations(state.conversations.filter {kind=="全部" || if(kind=="指定行程")tripId!=null && conversationTripId(it,state)==tripId else conversationKind(it,state)==kind})
+    val trips=state.myTrips.filter {it.status!="cancelled"}.sortedWith(compareByDescending<Trip> {t->state.conversations.any {conversationTripId(it,state)==t.id}}.thenBy {it.date+it.time_window}.thenBy {it.id})
+    val selectedTrip=trips.firstOrNull {it.id==tripId}
+    LaunchedEffect(kind,tripId) {listState.scrollToItem(0)}
     LaunchedEffect(active,foreground) {while(active && foreground) {vm.refreshConversations();delay(5000)}}
     Column(Modifier.fillMaxSize()) {
         val actions:@Composable RowScope.()->Unit = {
             IconButton(onClick=vm::refreshConversations) {Icon(Icons.Outlined.Refresh,"刷新对话")}
-            ConversationTypeFilter(kind,kinds) {kind=it}
+            ConversationTypeFilter(kind,kinds) {kind=it;if(it=="指定行程" && selectedTrip==null)chooseTrip=true}
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             if(maxWidth<380.dp || LocalDensity.current.fontScale>1.2f) Column {
@@ -82,10 +88,20 @@ import java.util.UUID
                 Row(Modifier.fillMaxWidth().padding(horizontal=RideSpace.page),horizontalArrangement=Arrangement.End,content=actions)
             } else PageBar("对话",action=actions)
         }
-        LazyColumn(contentPadding=PaddingValues(RideSpace.page),verticalArrangement=Arrangement.spacedBy(RideSpace.gap)) {
+        if(kind=="指定行程")OutlinedButton(onClick={chooseTrip=true},modifier=Modifier.fillMaxWidth().padding(horizontal=RideSpace.page),shape=MaterialTheme.shapes.small) {
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(RideSpace.small)) {
+                Text(selectedTrip?.let {"${it.date} · ${it.time_window}"} ?: "选择行程")
+                selectedTrip?.let {Text("${it.origin} → ${it.destination}",style=MaterialTheme.typography.bodySmall,maxLines=2)}
+            }
+            Icon(Icons.Outlined.ExpandMore,"选择指定行程")
+        }
+        LazyColumn(state=listState,contentPadding=PaddingValues(RideSpace.page),verticalArrangement=Arrangement.spacedBy(RideSpace.gap)) {
+            // Stable first item keeps the viewport at the actual top when messages reorder.
+            item(key="conversation-top") {Spacer(Modifier.height(1.dp))}
             val incoming=state.transfers.filter {(kind=="全部" || kind=="有效订单") && it.target_driver_id==state.user?.id && it.status=="pending"}
             val familiar=state.vouchRequests.filter {kind=="全部" || kind=="熟人认证"}
-            if(conversations.isEmpty() && familiar.isEmpty() && incoming.isEmpty())item {EmptyState("暂无符合筛选的对话或申请")}
+            if(conversations.isEmpty() && familiar.isEmpty() && incoming.isEmpty())item {EmptyState(if(kind=="指定行程" && selectedTrip==null)"选择行程查看相关对话"else"暂无符合筛选的对话或申请")}
+            items(conversations,key={"conversation-${it.id}"}) {c -> ConversationRow(c,state.busy,{open("chat/${c.id}")},stops=if(state.user?.isPassenger==true)passengerStops(state,c.occurrence_id)else null,kind=conversationKind(c,state),pin={vm.pinConversation(c)}) {vm.deleteConversation(c.id)} }
             items(familiar,key={"familiar-${it.id}"}) {r->
                 ConversationRow(Conversation(id=-r.id,other_name=r.source_name,last_text=r.note,unread=1),state.busy,{open("familiar-request/${r.id}")},caption="申请熟人认证",kind="熟人认证") {vm.post("vouches/${r.id}/ignore",success="已忽略熟人认证申请")}
             }
@@ -98,32 +114,48 @@ import java.util.UUID
                     Text(tr.note.ifBlank {"请核对后决定是否接收，原订单继续有效"},color=TextSecondary)
                 }
             }}
-            items(conversations,key={"conversation-${it.id}"}) {c -> ConversationRow(c,state.busy,{open("chat/${c.id}")},stops=if(state.user?.isPassenger==true)passengerStops(state,c.occurrence_id)else null,kind=conversationKind(c,state)) {vm.deleteConversation(c.id)} }
         }
     }
+    if(chooseTrip)AlertDialog(onDismissRequest={chooseTrip=false},title={Text("指定行程")},text={
+        LazyColumn(Modifier.heightIn(max=400.dp),verticalArrangement=Arrangement.spacedBy(RideSpace.gap)) {
+            if(trips.isEmpty())item {Text("暂无可选行程")}
+            items(trips,key={it.id}) {t->Surface(color=if(t.id==tripId)BrandSoft else CardSurface,shape=MaterialTheme.shapes.small,modifier=Modifier.fillMaxWidth().clickable {tripId=t.id;chooseTrip=false}) {
+                Column(Modifier.padding(RideSpace.gap),verticalArrangement=Arrangement.spacedBy(RideSpace.small)) {
+                    Text("${t.date} · ${t.time_window}",style=MaterialTheme.typography.titleMedium)
+                    Text("${t.origin} → ${t.destination}",maxLines=2)
+                }
+            }}
+        }
+    },confirmButton={TextButton(onClick={chooseTrip=false}) {Text("关闭")}})
 }
 
-@Composable private fun ConversationRow(c:Conversation,busy:Boolean,open:()->Unit,caption:String="${c.date} · ${c.origin} → ${c.destination}",stops:PassengerStops?=null,kind:String="",delete:()->Unit) {
+@Composable private fun ConversationRow(c:Conversation,busy:Boolean,open:()->Unit,caption:String="${c.date} · ${c.origin} → ${c.destination}",stops:PassengerStops?=null,kind:String="",pin:(()->Unit)?=null,delete:()->Unit) {
     var expanded by remember(c.id) {mutableStateOf(false)}
     var offset by remember(c.id) {mutableFloatStateOf(0f)}
     var settling by remember(c.id) {mutableStateOf<Job?>(null)}
     val scope=rememberCoroutineScope()
-    val width=with(LocalDensity.current){80.dp.toPx()}
+    val controlsWidth=if(pin==null)80.dp else 160.dp
+    val width=with(LocalDensity.current){controlsWidth.toPx()}
     fun settle(target:Boolean) {
         expanded=target;settling?.cancel()
         settling=scope.launch {animate(offset,if(target)-width else 0f,animationSpec=tween(180)) {value,_->offset=value}}
     }
     val remove:()->Unit={settle(false);delete()}
+    val togglePin:()->Unit={settle(false);pin?.invoke()}
     Box(Modifier.fillMaxWidth().clipToBounds()) {
-        TextButton(onClick=remove,enabled=!busy && expanded,modifier=Modifier.align(Alignment.CenterEnd).width(80.dp).heightIn(min=64.dp)) {Text("删除",color=Danger)}
-        Surface(shape=MaterialTheme.shapes.medium,color=CardSurface,modifier=Modifier.fillMaxWidth().graphicsLayer {translationX=offset}.testTag("conversation-${c.id}").semantics {
-            customActions=listOf(CustomAccessibilityAction("删除对话") {if(!busy)remove();!busy})
+        Row(Modifier.align(Alignment.CenterEnd).width(controlsWidth),verticalAlignment=Alignment.CenterVertically) {
+            if(pin!=null)TextButton(onClick=togglePin,enabled=!busy && expanded,modifier=Modifier.width(80.dp).heightIn(min=64.dp)) {Text(if(c.pinned)"取消置顶"else"置顶",color=Brand)}
+            TextButton(onClick=remove,enabled=!busy && expanded,modifier=Modifier.width(80.dp).heightIn(min=64.dp)) {Text("删除",color=Danger)}
+        }
+        Surface(shape=MaterialTheme.shapes.medium,color=if(c.pinned)BrandSoft else CardSurface,modifier=Modifier.fillMaxWidth().graphicsLayer {translationX=offset}.testTag("conversation-${c.id}").semantics {
+            customActions=listOf(CustomAccessibilityAction("删除对话") {if(!busy)remove();!busy})+if(pin==null)emptyList() else listOf(CustomAccessibilityAction(if(c.pinned)"取消置顶"else"置顶对话") {if(!busy)togglePin();!busy})
         }.pointerInput(c.id,busy,width) {
             if(!busy)detectHorizontalDragGestures(onDragStart={settling?.cancel()},onDragCancel={settle(expanded)},onDragEnd={settle(offset < -width*.35f)}) {change,amount->change.consume();offset=(offset+amount).coerceIn(-width,0f)}
         }) {
             Column(Modifier.clickable(enabled=!expanded,onClick=open).padding(RideSpace.card),verticalArrangement=Arrangement.spacedBy(RideSpace.small)) {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(RideSpace.small)) {
                     Text(bracketedName(c.other_name),Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
+                    if(c.pinned)Icon(Icons.Outlined.PushPin,"已置顶",Modifier.size(16.dp),tint=Brand)
                     if(kind.isNotBlank())Text(kind,color=TextSecondary,style=MaterialTheme.typography.labelSmall)
                     if(c.unread>0)Badge {Text(c.unread.toString())}
                 }

@@ -499,3 +499,9 @@ Android assembleDebug、lintDebug、testDebugUnitTest、assembleDebugAndroidTest
 乘客及车主两侧云端API读取复核通过：约定pending、意向open、报价13800分、指定三条消息已移除。核验脚本误调用服务端退出接口（其行为是撤销该演示账号所有会话），影响手机登录；已恢复这台手机原有会话，手机设置文件未改动，随后将相关本机核验脚本改为精确删除自己创建的临时令牌。未将首次未找到导航的真机检查记为通过；其他设备如原来登录这两个演示账号，可能需要重新登录。证据：artifacts/chat-entry-label-build.log、chat-entry-label-emulator.log、chat-entry-label-phone-install.json、demo-intent-reset-transaction-test.log、demo-intent-reset-result.json、demo-intent-reset-api.json、chat-entry-phone-session-restore.log。
 
 最终以本轮手机实际存储会话为准恢复（chat-entry-current-phone-session-restore.log），移除排查中从上轮备份误恢复的旧会话。真机只读复核通过（8.784秒）：原账号对话显示“查看搭载意向”，点击仍进入原意向详情，“同意报价并约好”按钮存在但未点击，保留重新验收条件。本轮手机实际设置文件最终仍为1520字节、逐字节一致。截图：chat-entry-restored-phone-chat.png、chat-entry-restored-phone-intent.png；结果：chat-entry-restored-phone-review-verified.log。两次未找到导航的检查不记为通过。
+
+## 2027-01-01 指定行程、置顶与新消息排序
+
+详见[对话工具与同车演示记录](CONVERSATION_TOOLS_2027-01-01.md)。车主“全部”下增加“指定行程”，可选择自己的行程并查看关联对话；双方对话左滑增加置顶／取消置顶，按账号独立持久保存。排序为置顶优先、各组最新消息优先；优化对话先刷新和顶部锚点。小梅已构造为2027-02-01行程10的生效乘客，138元，占1座；小谢待同意约定42保持不变，同一行程筛选可同时看见两人。云端全局座位账差异0。
+
+已验证：专用PostgreSQL完整128项通过（237.59秒），新增确认消息上移、双方普通消息上移、已读排名不变、独立置顶／取消及越权拒绝、同行程待同意与生效对话过滤。e411迁移升级／降级／再升级保留原对话。Android五项组合构建通过（1分24秒），50项单测全绿。独立模拟器完整网络交互通过（12.73秒），实际左滑置顶、取消、同车筛选和新消息移到可见顶部。证据：artifacts/conversation-tools-pg.log、conversation-tools-migration.log、conversation-tools-build-final.log、conversation-tools-emulator.log、same-trip-xiaomei-demo.json。云端发布和真机覆盖结果后补。

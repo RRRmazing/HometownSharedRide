@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from .db import session
 from .models import User,Interest,Occurrence,Conversation,ChatMessage,InterestVoice,Agreement,Trip
 from .security import current_user,lock_account,passenger
-from .services import get
+from .services import get,require_trip_owner
 router=APIRouter()
 
 def party(db,cid,u,lock=False):
@@ -32,7 +32,9 @@ def conversation_view(db,c,u):
     i=db.get(Interest,c.interest_id) if c.interest_id else None
     order=db.scalar(select(Agreement).join(Trip,Trip.id==Agreement.trip_id).where(Agreement.occurrence_id==o.id,Trip.driver_id==c.driver_id,Agreement.passenger_id==c.passenger_id,Agreement.status.in_(('pending','confirmed','completed'))).order_by(Agreement.id.desc()))
     current_quote=i.total_price_cents if i and i.source=='driver_interest' and i.demand_revision==o.revision else None
-    return {'date_flexible':o.date_flexible,'date_end':o.date_end,'can_confirm_date':o.date_flexible and o.status=='open' and u.id==o.owner_id,'id':c.id,'other_id':other.id,'other_name':other.name,'interest_id':c.interest_id,'occurrence_id':o.id,'date':o.date,'time_window':o.time_window,'origin':o.origin,'destination':o.destination,'people':o.people,'total_price_cents':order.total_price_cents if order else current_quote,'last_text':('[语音]' if last.duration_ms else '[图片]' if last.kind=='image' else '[位置]'+last.payload.get('title','') if last.kind=='location' else last.text) if last else '开始交流','last_id':last.id if last else 0,'unread':unread}
+    trip_id=order.trip_id if order else i.trip_id if i and i.source!='closed' and o.status=='open' else None
+    pinned=c.driver_pinned if u.id==c.driver_id else c.passenger_pinned
+    return {'pinned':pinned,'trip_id':trip_id,'date_flexible':o.date_flexible,'date_end':o.date_end,'can_confirm_date':o.date_flexible and o.status=='open' and u.id==o.owner_id,'id':c.id,'other_id':other.id,'other_name':other.name,'interest_id':c.interest_id,'occurrence_id':o.id,'date':o.date,'time_window':o.time_window,'origin':o.origin,'destination':o.destination,'people':o.people,'total_price_cents':order.total_price_cents if order else current_quote,'last_text':('[语音]' if last.duration_ms else '[图片]' if last.kind=='image' else '[位置]'+last.payload.get('title','') if last.kind=='location' else last.text) if last else '开始交流','last_id':last.id if last else 0,'unread':unread}
 
 @router.post('/interests/{interest_id}/conversation')
 def open_conversation(interest_id:int,u:User=Depends(current_user),db:Session=Depends(session)):
@@ -70,14 +72,26 @@ def agreement_conversation(agreement_id:int,u:User=Depends(current_user),db:Sess
     return conversation_view(db,c,u)
 
 @router.get('/conversations')
-def conversations(u:User=Depends(current_user),db:Session=Depends(session)):
+def conversations(trip_id:int|None=None,u:User=Depends(current_user),db:Session=Depends(session)):
+    if trip_id is not None:require_trip_owner(get(db,Trip,trip_id),u)
     rows=db.scalars(select(Conversation).where((Conversation.driver_id==u.id)|(Conversation.passenger_id==u.id)))
     result=[]
     for c in rows:
         view=conversation_view(db,c,u)
         hidden=c.driver_hidden_id if u.id==c.driver_id else c.passenger_hidden_id
-        if view['last_id']>hidden:result.append(view)
-    return sorted(result,key=lambda c:(c['last_id'],c['id']),reverse=True)
+        if view['last_id']>hidden and (trip_id is None or view['trip_id']==trip_id):result.append(view)
+    return sorted(result,key=lambda c:(c['pinned'],c['last_id'],c['id']),reverse=True)
+
+class Pin(BaseModel):
+    pinned:bool
+
+@router.put('/conversations/{cid}/pin')
+def pin_conversation(cid:int,body:Pin,u:User=Depends(current_user),db:Session=Depends(session)):
+    c=party(db,cid,u,True)
+    if u.id==c.driver_id:c.driver_pinned=body.pinned
+    else:c.passenger_pinned=body.pinned
+    db.commit()
+    return conversation_view(db,c,u)
 
 @router.delete('/conversations/{cid}')
 def hide_conversation(cid:int,u:User=Depends(current_user),db:Session=Depends(session)):

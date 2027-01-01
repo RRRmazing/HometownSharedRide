@@ -39,6 +39,21 @@ class SafePhoneReviewTest:NativeUiHarness() {
         action("返回")
         status("Restored demo remains a driver intent; existing entry opens the original intent details; acceptance button was inspected but never clicked")
     }
+    @Test fun reviewConversationPinActionsWithoutChangingData() {
+        check(arguments.getString("allowPhoneReadOnly")=="yes")
+        check(packageName=="cn.hometown.ride.devicecheck")
+        ParcelFileDescriptorReader.run(automation,"am start --user 0 -W --activity-single-top -n $packageName/cn.hometown.ride.MainActivity")
+        val until=System.currentTimeMillis()+30000
+        while(visible().none {it.contentDescription?.toString()=="导航：对话"} && System.currentTimeMillis()<until)Thread.sleep(300)
+        action("导航：对话")
+        val loaded=System.currentTimeMillis()+30000
+        fun controlsReady()=visible().any {node->node.actionList.any {it.label?.toString() in listOf("置顶对话","取消置顶")}}
+        while(!controlsReady() && System.currentTimeMillis()<loaded)Thread.sleep(300)
+        check(controlsReady()) {"Conversation pin control not available"}
+        check(visible().any {node->node.actionList.any {it.label?.toString()=="删除对话"}})
+        capture("conversation-pin-controls")
+        status("Original phone account: conversation list exposes independent pin/unpin and delete actions; no pin, delete, account switch or order action was performed")
+    }
     @Test fun reviewExistingPassengerPagesWithoutBusinessWrites() {
         check(arguments.getString("allowPhoneReadOnly")=="yes")
         check(packageName=="cn.hometown.ride.devicecheck")

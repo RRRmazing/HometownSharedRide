@@ -237,6 +237,8 @@ class Conversation(Base):
     passenger_read_id: Mapped[int] = mapped_column(default=0)
     driver_hidden_id: Mapped[int] = mapped_column(default=-1)
     passenger_hidden_id: Mapped[int] = mapped_column(default=-1)
+    driver_pinned: Mapped[bool] = mapped_column(default=False, server_default=text('false'))
+    passenger_pinned: Mapped[bool] = mapped_column(default=False, server_default=text('false'))
     __table_args__ = (UniqueConstraint("driver_id","occurrence_id"),)
 
 

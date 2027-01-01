@@ -216,7 +216,14 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
     fun refreshBusinessSnapshot() {
         if(mutable.value.user==null || mutable.value.busy || conversationsLoading)return
         conversationsLoading=true
+        val owner=mutable.value.user?.id
+        val token=repository.token
+        val generation=snapshotGeneration
         viewModelScope.launch {try {
+        if(mutable.value.user?.isAdmin==false) {
+            val chats=repository.decode<List<Conversation>>(repository.get("conversations"))
+            mutable.update {if(it.user?.id==owner && repository.token==token && snapshotGeneration==generation && !it.busy)it.copy(conversations=sortedConversations(chats))else it}
+        }
         loadAll()
     } catch(e:CancellationException){throw e} catch(_:Exception) {} finally {conversationsLoading=false}}}
     fun enterChat(id:Int,foreground:Boolean=true) {chatLoadJob?.cancel();chatForeground=foreground;mutable.update {it.copy(chatId=id,chatMessages=if(it.chatId==id)it.chatMessages else emptyList())};loadChat(id)}
@@ -306,6 +313,10 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteNotice(id: Int) = task("消息已删除", onSuccess = { mutable.update { it.copy(undoNoticeId = id) } }) { repository.delete("notices/$id") }
     fun restoreNotice(id: Int) = post("notices/$id/restore", success = "消息已恢复")
     fun deleteConversation(id: Int) = task("对话已删除", onSuccess = { mutable.update { it.copy(undoConversationId = id) } }) { repository.delete("conversations/$id") }
+    fun pinConversation(c:Conversation)=task(if(c.pinned)"已取消置顶"else"已置顶对话") {
+        val changed=repository.decode<Conversation>(repository.put("conversations/${c.id}/pin",mapOf("pinned" to !c.pinned)))
+        mutable.update {it.copy(conversations=sortedConversations(it.conversations.map {old->if(old.id==changed.id)changed else old}))}
+    }
     fun restoreConversation(id: Int) = post("conversations/$id/restore", success = "对话已恢复")
     fun publishDemand(body: Any, finished: (Int) -> Unit) {
         var id = 0

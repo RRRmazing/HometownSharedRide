@@ -65,7 +65,7 @@ class RideFlowsTest {
         assertEquals("历史订单",conversationKind(chat,state))
     }
     @Test fun typeFiltersAreDifferentForEachRoleAndNamesAreBracketedOnce() {
-        assertEquals(listOf("全部","有效订单","乘客意向","我的意向","熟人认证"),conversationKinds(true))
+        assertEquals(listOf("全部","指定行程","有效订单","乘客意向","我的意向","熟人认证"),conversationKinds(true))
         assertEquals(listOf("全部","有效订单","车主意向","我的邀请"),conversationKinds(false))
         assertEquals("【小谢】",bracketedName("小谢"))
         assertEquals("【小谢】",bracketedName("【小谢】"))
@@ -77,5 +77,19 @@ class RideFlowsTest {
         assertFalse(hasConversationOrder(chat.copy(other_id=4),passenger))
         assertFalse(hasConversationOrder(chat.copy(other_id=3),passenger.copy(agreements=listOf(order))))
         assertFalse(hasConversationOrder(chat.copy(other_id=3),passenger.copy(agreements=listOf(order.copy(status="cancelled")))))
+    }
+    @Test fun pinsPrecedeMessagesAndNewMessagesPrecedeOlderThreads() {
+        val older=chat.copy(id=1,last_id=10,pinned=true)
+        val newer=chat.copy(id=2,last_id=20)
+        assertEquals(listOf(1,2),sortedConversations(listOf(newer,older)).map {it.id})
+        assertEquals(listOf(2,1),sortedConversations(listOf(older.copy(pinned=false),newer)).map {it.id})
+    }
+    @Test fun tripFilterGroupsPendingAndConfirmedPassengersOnlyForOwnedTrip() {
+        val trip=Trip(2,3,"车主","2027-02-01","下午","起点","终点",3,0,3,"open","","")
+        val state=driver.copy(myTrips=listOf(trip),agreements=listOf(order,order.copy(id=21,passenger_id=2,occurrence_id=12,status="confirmed")))
+        assertEquals(2,conversationTripId(chat,state))
+        assertEquals(2,conversationTripId(chat.copy(id=2,other_id=2,occurrence_id=12),state))
+        assertNull(conversationTripId(chat.copy(other_id=4),state))
+        assertNull(conversationTripId(chat.copy(trip_id=99),state))
     }
 }

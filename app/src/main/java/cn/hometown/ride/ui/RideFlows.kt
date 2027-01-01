@@ -32,7 +32,13 @@ fun findingPassengerDemands(state:RideState):List<Demand> {
     return state.demands.filter {it.status=="open" && it.id !in handling}
 }
 
-fun conversationKinds(driver:Boolean)=if(driver)listOf("全部","有效订单","乘客意向","我的意向","熟人认证")else listOf("全部","有效订单","车主意向","我的邀请")
+fun conversationKinds(driver:Boolean)=if(driver)listOf("全部","指定行程","有效订单","乘客意向","我的意向","熟人认证")else listOf("全部","有效订单","车主意向","我的邀请")
+fun sortedConversations(rows:List<Conversation>)=rows.sortedWith(compareByDescending<Conversation> {it.pinned}.thenByDescending {it.last_id}.thenByDescending {it.id})
+fun conversationTripId(c:Conversation,state:RideState):Int? {
+    val owner=state.user?.takeIf {it.isDriver} ?: return null
+    val id=c.trip_id ?: state.agreements.filter {it.occurrence_id==c.occurrence_id && it.driver_id==owner.id && it.passenger_id==c.other_id && it.status in listOf("pending","confirmed","completed")}.maxByOrNull {it.id}?.trip_id
+    return id?.takeIf {trip->state.myTrips.any {it.id==trip && it.driver_id==owner.id}}
+}
 fun conversationKind(c:Conversation,state:RideState):String {
     val driver=state.user?.isDriver==true
     val related=state.agreements.filter {it.occurrence_id==c.occurrence_id &&
