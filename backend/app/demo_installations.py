@@ -42,7 +42,8 @@ def provision(credential, database_engine=None):
             if table.name == 'tokens':
                 continue
             name = table.name
-            conn.exec_driver_sql(f'INSERT INTO "{target}"."{name}" SELECT * FROM "{TEMPLATE}"."{name}"')
+            columns = ','.join(f'"{column.name}"' for column in table.columns)
+            conn.exec_driver_sql(f'INSERT INTO "{target}"."{name}" ({columns}) SELECT {columns} FROM "{TEMPLATE}"."{name}"')
             if 'id' in table.c and table.c.id.primary_key:
                 maximum = conn.exec_driver_sql(f'SELECT max(id) FROM "{target}"."{name}"').scalar_one()
                 if maximum:

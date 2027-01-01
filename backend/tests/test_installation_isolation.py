@@ -63,3 +63,19 @@ def test_concurrent_first_access_initializes_once_and_rejects_bad_keys(isolated)
     assert all(c.get('/me',headers=h).status_code==200 for h in results)
     assert c.get('/me',headers={'X-Demo-Installation':'public','Authorization':s['headers'][3]['Authorization']}).status_code==400
     assert c.get('/me',headers={'X-Demo-Installation':secrets.token_hex(32),'Authorization':s['headers'][3]['Authorization']}).status_code==401
+
+
+def test_template_column_order_can_differ_after_historical_migrations(isolated,monkeypatch):
+    eng=isolated['factory'].kw['bind']
+    original=demo.TEMPLATE
+    reordered='demo_template_test_'+secrets.token_hex(6)
+    with eng.begin() as c:
+        c.exec_driver_sql(f'CREATE SCHEMA "{reordered}"')
+        for table in Base.metadata.sorted_tables:
+            if table.name=='tokens':continue
+            columns=','.join(f'"{col.name}"' for col in reversed(list(table.columns)))
+            c.exec_driver_sql(f'CREATE TABLE "{reordered}"."{table.name}" AS SELECT {columns} FROM "{original}"."{table.name}"')
+        c.exec_driver_sql(f'CREATE TABLE "{reordered}".manifest (version text)')
+    monkeypatch.setattr(demo,'TEMPLATE',reordered)
+    header=login(isolated,secrets.token_hex(32),3)
+    assert isolated['client'].get('/me',headers=header).json()['name']=='车主甲'
