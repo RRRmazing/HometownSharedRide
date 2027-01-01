@@ -21,6 +21,24 @@ class SafePhoneReviewTest:NativeUiHarness() {
         File(instrumentation.targetContext.filesDir,"phone-review-$name.png").outputStream().use {image.compress(Bitmap.CompressFormat.PNG,100,it)}
         image.recycle()
     }
+    @Test fun reviewDirectLogoutWithoutLoggingOut() {
+        check(arguments.getString("allowPhoneReadOnly")=="yes")
+        check(packageName=="cn.hometown.ride.devicecheck")
+        ParcelFileDescriptorReader.run(automation,"am start --user 0 -W --activity-single-top -n $packageName/cn.hometown.ride.MainActivity")
+        val until=System.currentTimeMillis()+90000
+        val labels=listOf("导航：我的","导航：管理")
+        while(visible().none {it.contentDescription?.toString() in labels} && System.currentTimeMillis()<until)Thread.sleep(400)
+        val navigation=visible().firstOrNull {it.contentDescription?.toString() in labels}
+        org.junit.Assume.assumeTrue("Existing account not ready; no login or account switch performed",navigation!=null)
+        action(navigation!!.contentDescription.toString())
+        check(visible().none {it.text?.toString()=="账号" || it.text?.toString()=="当前服务" || it.text?.toString()?.contains("onrender.com")==true})
+        click("退出登录",scroll=true)
+        find("确定退出当前账号？")
+        capture("direct-logout-confirmation")
+        click("返回",scroll=false)
+        check(visible().none {it.text?.toString()=="确定退出当前账号？"})
+        status("Direct logout entry and confirmation checked; cancelled without logging out; server address is absent")
+    }
     @Test fun reviewRestoredDemoIntentWithoutAccepting() {
         check(arguments.getString("allowPhoneReadOnly")=="yes")
         check(packageName=="cn.hometown.ride.devicecheck")

@@ -535,3 +535,9 @@ Android assembleDebug、lintDebug、testDebugUnitTest、assembleDebugAndroidTest
 已验证压缩数据、配套APK及ZIP校验；在新建空本机专用PostgreSQL库完整导入，外键有效、座位账差异0、登录令牌导入数0。工具只允许本机test_*空库演练，不执行删除或清空。母版校验点为小谢42待同意、小梅43生效、行程10占1／容量3，并保留1个待审核车主申请和1个待处理熟人请求。存档及演练没有修改当前云端或手机数据。证据：artifacts/demo-fixed-master-save.log、demo-fixed-master-freeze.log、demo-fixed-master-rehearsal.log、demo-fixed-master-verification.json。
 
 **正式APK尚待实现：按安装实例隔离演示空间。** 同一安装内三端共用其副本；不同安装即使用同一组演示账号也不得互相影响。首次初始化复制固定母版，后续不自动恢复。当前APK仍连接共享云端；仅封存或向共享库导入一次不代表安装隔离已经实现。此项必须在用户要求制作正式交付APK时完成并验证A、B互不影响。
+
+## 2027-01-01 我的页直接退出登录
+
+三端“我的／管理”页原“账号”设置项替换为“退出登录”，点击先显示退出确认；原显示当前服务地址及版本的账号面板已移除，旧account导航栈兼容跳转到我的页，不再展示旧页面。保留社区管理员隐藏留言的原确认行为。退出复用原有退出逻辑，本次未改后端、数据库或固定三端母版。
+
+验证：Android assembleDebug／lintDebug／testDebugUnitTest／assembleDebugAndroidTest／assembleDeviceCheck通过（3分23秒），51项单元测试零失败。独立模拟器AccountHomeLayoutTest三项通过（26.187秒），覆盖乘客、车主、管理员320dp／1.5倍字体的入口可达、无账号项／服务地址、返回不退出、确认只调用一次退出回调；使用虚构状态，不调用真实账号退出。新版已覆盖主空间user 0，安装前后5391字节当前账号设置逐字节一致；APK SHA256 377adc1c265c91fc682f3d34182d75789d84955efd170bff6aaaea339c011383。真机只读复查通过（40.89秒）：进入我的页，打开退出确认再点返回，地址不显示，未实际退出、切号或改订单。证据：artifacts/account-logout-build-final.log、account-logout-emulator.log、account-logout-phone-install.json、account-logout-phone-review.log、account-logout-phone-confirmation.png。

@@ -21,7 +21,7 @@ import cn.hometown.ride.data.*
 @Composable fun MeScreen(state: RideState, vm: RideViewModel, selectedPage: Int = 0, hideHeader: Boolean = false, onVouch: (User) -> Unit = {}) {
     val user = state.user ?: return
     var post by rememberSaveable { mutableStateOf("") }
-    var page by rememberSaveable(selectedPage) { mutableIntStateOf(selectedPage) }
+    var page by rememberSaveable(selectedPage) { mutableIntStateOf(selectedPage.coerceIn(0,1)) }
     var confirmation by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(RideSpace.page), verticalArrangement = Arrangement.spacedBy(RideSpace.gap)) {
         if (!hideHeader) {
@@ -36,7 +36,7 @@ import cn.hometown.ride.data.*
             if (user.vehicle.isNotBlank()) Text(user.vehicle)
             TextButton(onClick = { vm.profile(user.id) }, enabled = !state.busy) { Text("查看我的公开主页") }
         }
-        Choices(if (user.isAdmin) listOf("社区留言", "成员管理", "账号") else if (user.isDriver) listOf("社区留言", "车辆与准入", "账号") else listOf("社区留言", "申请成为车主", "账号"), page) { page = it }
+        Choices(if (user.isAdmin) listOf("社区留言", "成员管理") else if (user.isDriver) listOf("社区留言", "车辆与准入") else listOf("社区留言", "申请成为车主"), page) { page = it }
         }
         when (page) {
             0 -> {
@@ -63,14 +63,6 @@ import cn.hometown.ride.data.*
                     Text("申请备注", style = MaterialTheme.typography.titleMedium)
                     Text(user.vehicle_evidence.ifBlank { "暂无申请备注" })
                     Text(if (user.canDrive) "你已可以发布出行计划和承接需求。" else "当前准入不可用，请联系管理员；账号仍为车主身份。")
-                }
-            }
-            else -> {
-                Panel {
-                    Text("当前服务", fontWeight = FontWeight.Bold)
-                    Text(state.server, color = TextSecondary)
-                    Text("家乡顺风车 ${cn.hometown.ride.BuildConfig.VERSION_NAME}", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-                    TextButton(onClick = { confirmation = "退出当前账号？" to vm::logout }, enabled = !state.busy) { Text("退出登录", color = MaterialTheme.colorScheme.error) }
                 }
             }
         }

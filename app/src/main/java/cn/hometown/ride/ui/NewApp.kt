@@ -157,8 +157,9 @@ import cn.hometown.ride.BuildConfig
                 composable("demand-series/{key}") {e -> DemandSeriesPage(e.arguments?.getString("key").orEmpty(),state,vm,back,open)}
                 composable("notices") {LaunchedEffect(Unit){open("dialogs")}}
                 composable("me") {}
+                // Old saved navigation stacks may still contain this route.
+                composable("account") {LaunchedEffect(Unit) {nav.navigate("me") {popUpTo("account") {inclusive=true};launchSingleTop=true}}}
                 composable("order-contact-settings") { OrderContactSettingsPage(state,vm,back) }
-                composable("account") { Column { PageBar("账号", back); MeScreen(state, vm, 2, true) } }
                 composable("community") { Column { PageBar("社区留言", back); MeScreen(state, vm, 0, true) } }
                 composable("admission") {
                     if(user.isPassenger) DriverAdmissionPage(user,state.busy,back,onError={vm.message(it)}) { note, photos ->
@@ -302,8 +303,10 @@ import cn.hometown.ride.BuildConfig
     }
 }
 
-@Composable private fun AccountHome(state: RideState, vm: RideViewModel, open: (String) -> Unit) {
+@Composable internal fun AccountHome(state: RideState, vm: RideViewModel, open: (String) -> Unit, logout:()->Unit=vm::logout) {
     val user = state.user ?: return
+    var confirmLogout by rememberSaveable(user.id) {mutableStateOf(false)}
+    if(confirmLogout)ConfirmDialog("退出登录","确定退出当前账号？",{confirmLogout=false},logout)
     if (user.isAdmin) {
         Column(Modifier.fillMaxSize().background(Canvas).verticalScroll(rememberScrollState())) {
             Row(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Canvas, SkyMist, MintSoft, ButterSoft.copy(alpha=.45f)))).padding(20.dp), verticalAlignment=Alignment.CenterVertically) {
@@ -319,7 +322,7 @@ import cn.hometown.ride.BuildConfig
                     val messageCount = state.notices.count { it.isAdminMessage() && !it.read }
                     AccountMenu("系统消息",Icons.Outlined.Notifications,if(messageCount>0)"$messageCount 条待查看" else "") {open("messages")}
                     AccountMenu("在订单中提供联系方式",Icons.Outlined.Call) {open("order-contact-settings")}
-                    AccountMenu("账号",Icons.Outlined.Settings,user.phone) {open("account")}
+                    AccountMenu("退出登录",Icons.Outlined.Logout,enabled=!state.busy) {confirmLogout=true}
                 }
             }
             Spacer(Modifier.height(24.dp))
@@ -357,7 +360,7 @@ import cn.hometown.ride.BuildConfig
                 val messageCount = state.notices.count { it.isAdminMessage() && !it.read }
                 AccountMenu("系统消息",Icons.Outlined.Notifications,if(messageCount>0)"$messageCount 条待查看" else "") {open("messages")}
                 AccountMenu("在订单中提供联系方式",Icons.Outlined.Call) {open("order-contact-settings")}
-                AccountMenu("账号",Icons.Outlined.Settings,user.phone) {open("account")}
+                AccountMenu("退出登录",Icons.Outlined.Logout,enabled=!state.busy) {confirmLogout=true}
             }
         }
         Spacer(Modifier.height(24.dp))
@@ -374,8 +377,8 @@ import cn.hometown.ride.BuildConfig
     }
 }
 
-@Composable private fun AccountMenu(title:String,icon:androidx.compose.ui.graphics.vector.ImageVector,detail:String="",click:()->Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick=click).padding(horizontal=20.dp,vertical=18.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
+@Composable private fun AccountMenu(title:String,icon:androidx.compose.ui.graphics.vector.ImageVector,detail:String="",enabled:Boolean=true,click:()->Unit) {
+    Row(Modifier.fillMaxWidth().clickable(enabled=enabled,onClick=click).padding(horizontal=20.dp,vertical=18.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
         Icon(icon,null,tint=TextSecondary);Text(title,Modifier.weight(1f));if(detail.isNotBlank())Text(detail,style=MaterialTheme.typography.bodySmall,color=TextSecondary);Icon(Icons.Outlined.ChevronRight,null,Modifier.size(18.dp),tint=TextSecondary)
     }
 }
