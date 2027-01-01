@@ -555,3 +555,9 @@ Android assembleDebug、lintDebug、testDebugUnitTest、assembleDebugAndroidTest
 已安装APK：artifacts/HometownSharedRide-role-spaces-devicecheck.apk，SHA256为1be307b8b485787a088e0cc037adc53a69272ae8bea41d27ab883606cd00f682。主空间user 0仅覆盖安装本应用，安装前后5391字节账号设置逐字节一致。真机reviewRoleSpaceEntryAndReturnToOriginalSpace通过（54.274秒）：从盛开的花车主空间进入用户空间，再返回原车主空间。复查确认同一账号、同一原身份ID 3／driver；原有非令牌设置全部保留，仅正常更新会话并新增空间19自己的草稿／地点缓存。真机核验后再次逐行比对云端原记录，所有原业务未变、座位账差异0，只有预期的新增空白身份19。全程没有清除应用数据、操作其他应用或共享存储文件。证据：artifacts/role-spaces-postgresql-all.log、role-spaces-postgresql-focused.log、role-spaces-sqlite-focused.log、role-spaces-seed-compatibility.log、role-spaces-android-layout-final.log、role-spaces-emulator-layout-final.log、role-spaces-master-upgrade.log、role-spaces-local-release.json、role-space-driver-large-font.png、role-space-passenger-large-font.png。
 
 发布证据：artifacts/role-spaces-predeploy-backup.log、role-spaces-cloud-release-check.json、role-spaces-phone-test-build.log、role-spaces-phone-install.json、role-spaces-phone-review.log、role-spaces-phone-account-preservation.json、role-spaces-final-preservation.json、role-spaces-phone-before.png、role-spaces-phone-switched.png、role-spaces-phone-returned.png。私有发布前备份位于.runtime/demo-archives/20270101-122742-before-role-space-release，未提交到仓库。
+
+## 2027-01-01 角色切换入口实心主题蓝
+
+按用户要求将两个角色切换入口从描边按钮改为实心按钮，沿用RideTheme主题蓝Brand（#4F72AA）和白色文字，保持原圆角、尺寸、禁用状态及业务行为。不改后端或母版。Android assembleDebug／lintDebug／testDebugUnitTest／assembleDebugAndroidTest／assembleDeviceCheck通过（4分35秒），51项单元测试零失败。新版已覆盖安装真机主空间本应用，安装前后6081字节账号设置逐字节一致；复用现有真机角色往返流程通过（57.654秒），最终回到原车主空间。已查看实际真机截图确认蓝底白字效果，未操作订单或其他应用数据。
+
+APK：artifacts/HometownSharedRide-blue-role-button-devicecheck.apk，SHA256为016290d2a0639e3252743ed4476be3394682a68e7f67a60685a4ea0e9fdf1f40。证据：artifacts/role-button-color-build.log、role-button-color-phone-install.json、role-button-color-phone-review.log、role-button-color-phone-preview.png。

@@ -341,7 +341,7 @@ import cn.hometown.ride.BuildConfig
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         Text(user.name,Modifier.weight(1f),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,
                             maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                        OutlinedButton(onClick=switchSpace,enabled=!state.busy,
+                        Button(onClick=switchSpace,enabled=!state.busy,
                             shape=androidx.compose.foundation.shape.RoundedCornerShape(RideShape.field),
                             contentPadding=PaddingValues(horizontal=8.dp,vertical=10.dp),
                             modifier=Modifier.widthIn(max=124.dp).testTag("switch-role-space")) {
