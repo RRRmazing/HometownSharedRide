@@ -21,6 +21,43 @@ class SafePhoneReviewTest:NativeUiHarness() {
         File(instrumentation.targetContext.filesDir,"phone-review-$name.png").outputStream().use {image.compress(Bitmap.CompressFormat.PNG,100,it)}
         image.recycle()
     }
+    @Test fun reviewRoleSpaceEntryAndReturnToOriginalSpace() {
+        check(arguments.getString("allowPhoneRoleSpace")=="yes")
+        check(packageName=="cn.hometown.ride.devicecheck")
+        ParcelFileDescriptorReader.run(automation,"am start --user 0 -W --activity-single-top -n $packageName/cn.hometown.ride.MainActivity")
+        fun waitUntilReady(condition:()->Boolean) {
+            val end=System.currentTimeMillis()+90000
+            while(!condition() && System.currentTimeMillis()<end)Thread.sleep(300)
+            check(condition()) {"Own app role-space screen not ready; stop without any fallback taps"}
+        }
+        fun hasNavigation(label:String)=visible().any {it.contentDescription?.toString()=="导航：$label"}
+        fun hasText(label:String)=visible().any {it.text?.toString()==label}
+        waitUntilReady {hasNavigation("我的")}
+        action("导航：我的")
+        val wasDriver=hasText("切换成用户")
+        check(wasDriver || hasText("切换成车主"))
+        capture("role-space-before")
+        click(if(wasDriver)"切换成用户"else"切换成车主",scroll=false)
+        fun applicationHint()=visible().any {it.text?.toString()?.contains("请先申请成为车主")==true}
+        val targetNavigation=if(wasDriver)"找车"else"找乘客"
+        waitUntilReady {hasNavigation(targetNavigation) || applicationHint()}
+        if(applicationHint()) {
+            check(!wasDriver && hasText("切换成车主"))
+            capture("role-space-application-hint")
+            status("Passenger role-space entry checked: application hint shown, original account and space retained; no application, logout or business changes")
+            return
+        }
+        action("导航：我的")
+        val returnLabel=if(wasDriver)"切换成车主"else"切换成用户"
+        find(returnLabel)
+        capture("role-space-switched")
+        click(returnLabel,scroll=false)
+        waitUntilReady {hasNavigation(if(wasDriver)"找乘客"else"找车")}
+        action("导航：我的")
+        find(if(wasDriver)"切换成用户"else"切换成车主")
+        capture("role-space-returned")
+        status("Role spaces switched and returned to original ${if(wasDriver)"driver"else"passenger"} space; same login account retained; no orders, demands, messages or other-app data modified")
+    }
     @Test fun reviewDirectLogoutWithoutLoggingOut() {
         check(arguments.getString("allowPhoneReadOnly")=="yes")
         check(packageName=="cn.hometown.ride.devicecheck")
