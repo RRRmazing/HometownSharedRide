@@ -583,3 +583,7 @@ APK：artifacts/HometownSharedRide-blue-role-button-devicecheck.apk，SHA256为0
 公开发布已完成：仓库https://github.com/RRRmazing/HometownSharedRide为public，版本https://github.com/RRRmazing/HometownSharedRide/releases/tag/v1.5.1-coursework正式发布。GitHub附件名会过滤中文，实际下载名为HometownSharedRide-Coursework.apk，显示标签为“家乡顺风车-作业提交版.apk”。附件83955284字节，GitHub返回SHA256为18d83d5fa0a8190442bb3d5f267fb1c78f664a8c27747c32445d6f850440acd2，与原正式APK一致。README链接与实际版本一致。
 
 匿名普通网页检查仓库及版本页均200，APK无登录Range下载206且文件头为APK ZIP，确认不依赖作者登录权限。匿名API共享IP配额耗尽时未将API限流误判为仓库私有，改用老师实际访问的网页和下载入口验证。补查历史1076个blob未发现已知凭据；两份路径匹配的cloud测试JSON经结构检查仅含统计、布尔结果及本机备份路径，不是私有快照。云端已实测无安装标识登录403，正式副本登录200且原副本订单保持。证据：artifacts/github-public-audit.json、github-public-cloud-guard.json、github-published-release.json、github-anonymous-verification.json。
+
+## 2027-01-01 发布名称统一
+
+按用户确认，将GitHub发布标题统一为HometownSharedRide，附件改名HometownSharedRide.apk，版本标签使用v1.5.1。仅调整发布元数据及README下载链接，APK字节、内部1.5.1-classroom版本和签名均不改变。原发布ID保留，不另建重复发布。

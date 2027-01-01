@@ -4,9 +4,9 @@
 
 ## 下载与使用
 
-**[下载作业提交版 APK（Android 8.0及以上）](https://github.com/RRRmazing/HometownSharedRide/releases/download/v1.5.1-coursework/HometownSharedRide-Coursework.apk)** · [版本发布页](https://github.com/RRRmazing/HometownSharedRide/releases/tag/v1.5.1-coursework)
+**[下载 HometownSharedRide APK（Android 8.0及以上）](https://github.com/RRRmazing/HometownSharedRide/releases/download/v1.5.1/HometownSharedRide.apk)** · [版本发布页](https://github.com/RRRmazing/HometownSharedRide/releases/tag/v1.5.1)
 
-当前版本 **1.5.1-classroom**。发布显示名称：`家乡顺风车-作业提交版`，实际下载文件名为 `HometownSharedRide-Coursework.apk`（GitHub附件名采用英文）。安装时允许所用浏览器或文件管理器安装未知来源应用即可；无需连接电脑或配置数据库。
+当前版本 **1.5.1-classroom**。发布名称：`HometownSharedRide`，下载文件名为 `HometownSharedRide.apk`。安装时允许所用浏览器或文件管理器安装未知来源应用即可；无需连接电脑或配置数据库。
 
 除了本文，还可以观看作者提交的演示视频，完整了解APP使用方法。视频另随课程作业提供，未包含在本仓库中。
 
